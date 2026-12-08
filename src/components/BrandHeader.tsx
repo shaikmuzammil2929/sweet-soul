@@ -1,0 +1,101 @@
+import React from 'react';
+import { ArrowLeft, Bell, Menu, Search } from 'lucide-react';
+import { useApp } from '../context/AppContext';
+
+interface BrandHeaderProps {
+  leftAction?: 'menu' | 'back' | 'none';
+  rightAction?: 'notifications' | 'search' | 'none';
+  onSearchClick?: () => void;
+}
+
+export const BrandHeader: React.FC<BrandHeaderProps> = ({
+  leftAction = 'back',
+  rightAction = 'none',
+  onSearchClick,
+}) => {
+  const { goBack, setDrawerOpen, navigate, notifications } = useApp();
+  const unreadCount = notifications.filter((n) => !n.read).length;
+
+  return (
+    <header className="relative bg-sweet-header pt-3 pb-7 px-4 text-white shrink-0 select-none overflow-hidden">
+      <div className="relative z-10 flex items-center justify-between">
+        {/* Left button */}
+        <div className="w-10 flex items-center justify-start">
+          {leftAction === 'menu' && (
+            <button
+              onClick={() => setDrawerOpen(true)}
+              aria-label="Open menu"
+              className="p-2 -ml-2 rounded-full hover:bg-white/15 active:scale-95 transition"
+            >
+              <Menu className="w-6 h-6 text-white" />
+            </button>
+          )}
+          {leftAction === 'back' && (
+            <button
+              onClick={goBack}
+              aria-label="Go back"
+              className="p-2 -ml-2 rounded-full hover:bg-white/15 active:scale-95 transition"
+            >
+              <ArrowLeft className="w-6 h-6 text-white" />
+            </button>
+          )}
+        </div>
+
+        {/* Center Logo Section (uses provided image.png) */}
+        <button
+          onClick={() => navigate('home')}
+          className="flex items-center justify-center bg-white/95 backdrop-blur-sm px-3.5 py-1 rounded-full shadow-md border border-white/60 active:scale-95 transition"
+        >
+          <img
+            src="/assets/logo.png"
+            alt="Sweet Souls Matrimony"
+            className="h-8 w-auto object-contain"
+          />
+        </button>
+
+        {/* Right button */}
+        <div className="w-10 flex items-center justify-end">
+          {rightAction === 'notifications' && (
+            <button
+              onClick={() => navigate('notifications')}
+              aria-label="Notifications"
+              className="relative p-2 -mr-2 rounded-full hover:bg-white/15 active:scale-95 transition"
+            >
+              <Bell className="w-6 h-6 text-white" />
+              {unreadCount > 0 && (
+                <span className="absolute top-1 right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[#ff1b8d] text-white text-[10px] font-bold flex items-center justify-center ring-2 ring-[#1c4eb8]">
+                  {unreadCount}
+                </span>
+              )}
+            </button>
+          )}
+          {rightAction === 'search' && (
+            <button
+              onClick={onSearchClick || (() => navigate('matches'))}
+              aria-label="Search"
+              className="p-2 -mr-2 rounded-full hover:bg-white/15 active:scale-95 transition"
+            >
+              <Search className="w-6 h-6 text-white" />
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Signature curved pink/white bottom wave */}
+      <svg
+        viewBox="0 0 400 28"
+        preserveAspectRatio="none"
+        className="absolute bottom-0 left-0 w-full h-6 pointer-events-none"
+      >
+        <path
+          d="M0,8 C90,28 190,0 285,12 C340,18 375,14 400,6 L400,28 L0,28 Z"
+          fill="rgba(255, 42, 146, 0.45)"
+        />
+        <path
+          d="M0,15 C110,32 220,4 315,16 C360,21 385,18 400,12 L400,28 L0,28 Z"
+          fill="#fcf4fa"
+        />
+      </svg>
+    </header>
+  );
+};

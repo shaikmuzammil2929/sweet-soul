@@ -1,0 +1,282 @@
+import React, { useState } from 'react';
+import {
+  Bell,
+  CheckCircle2,
+  Crown,
+  FileText,
+  Heart,
+  HelpCircle,
+  Home,
+  LogOut,
+  MessageCircle,
+  Send,
+  ShieldCheck,
+  Sparkles,
+  User,
+  X,
+} from 'lucide-react';
+import { BrandHeader } from '../components/BrandHeader';
+import { useApp } from '../context/AppContext';
+
+export const NotificationsScreen: React.FC = () => {
+  const { notifications, markAllNotificationsRead } = useApp();
+
+  return (
+    <div className="flex flex-col min-h-[100dvh] sm:min-h-[780px] bg-sweet-canvas">
+      <BrandHeader leftAction="back" />
+      <main className="flex-1 px-4 pb-6 space-y-3 overflow-y-auto">
+        <div className="flex items-center justify-between">
+          <h1 className="text-xl font-extrabold text-[#0c1f57]">Notifications</h1>
+          <button
+            onClick={markAllNotificationsRead}
+            className="text-xs font-bold text-[#ec0075] hover:underline"
+          >
+            Mark all read
+          </button>
+        </div>
+
+        <div className="space-y-2.5">
+          {notifications.map((n) => (
+            <div
+              key={n.id}
+              className={`bg-white rounded-2xl p-3.5 shadow-sm border flex items-start gap-3 ${
+                n.read ? 'border-slate-100' : 'border-pink-200 bg-pink-50/30'
+              }`}
+            >
+              <div className="w-9 h-9 rounded-full bg-pink-100 text-[#ec0075] flex items-center justify-center shrink-0">
+                <Bell className="w-4 h-4" />
+              </div>
+              <div className="flex-1">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="text-sm font-extrabold text-[#0c1f57]">{n.title}</h3>
+                  <span className="text-[10px] font-semibold text-slate-400">{n.time}</span>
+                </div>
+                <p className="text-xs text-[#0c1f57]/75 mt-0.5">{n.message}</p>
+              </div>
+            </div>
+          ))}
+        </div>
+      </main>
+    </div>
+  );
+};
+
+export const SupportScreen: React.FC = () => {
+  const { tickets, createTicket } = useApp();
+  const [subject, setSubject] = useState('');
+  const [category, setCategory] = useState('Subscription & Billing');
+  const [message, setMessage] = useState('');
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!subject.trim() || !message.trim()) return;
+    createTicket(subject, category, message);
+    setSubject('');
+    setMessage('');
+  };
+
+  return (
+    <div className="flex flex-col min-h-[100dvh] sm:min-h-[780px] bg-sweet-canvas">
+      <BrandHeader leftAction="back" />
+      <main className="flex-1 px-4 pb-8 space-y-4 overflow-y-auto">
+        <h1 className="text-xl font-extrabold text-center text-[#0c1f57]">Help & Support</h1>
+
+        {/* Raise a Ticket */}
+        <form
+          onSubmit={handleSubmit}
+          className="bg-white rounded-2xl p-4 shadow-sm border border-pink-100 space-y-3"
+        >
+          <h2 className="text-sm font-extrabold text-[#0c1f57]">Raise a Query / Ticket</h2>
+          <select
+            value={category}
+            onChange={(e) => setCategory(e.target.value)}
+            className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold text-[#0c1f57]"
+          >
+            <option>Subscription & Billing</option>
+            <option>Profile & Verification</option>
+            <option>Report Misuse</option>
+            <option>Technical Issue</option>
+          </select>
+          <input
+            type="text"
+            value={subject}
+            onChange={(e) => setSubject(e.target.value)}
+            placeholder="Subject"
+            className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold"
+          />
+          <textarea
+            rows={3}
+            value={message}
+            onChange={(e) => setMessage(e.target.value)}
+            placeholder="Describe your issue..."
+            className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold resize-none"
+          />
+          <button
+            type="submit"
+            className="w-full bg-sweet-btn text-white font-bold text-xs py-2.5 rounded-full flex items-center justify-center gap-1.5 shadow"
+          >
+            <Send className="w-3.5 h-3.5" /> Submit Ticket
+          </button>
+        </form>
+
+        {/* Recent Tickets */}
+        <div className="space-y-2">
+          <h2 className="text-sm font-extrabold text-[#0c1f57]">Your Tickets</h2>
+          {tickets.map((t) => (
+            <div key={t.id} className="bg-white rounded-2xl p-3.5 border border-pink-100 space-y-1">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-extrabold text-[#0c1f57]">
+                  {t.id}: {t.subject}
+                </span>
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700">
+                  {t.status}
+                </span>
+              </div>
+              <p className="text-xs text-[#0c1f57]/75">{t.message}</p>
+              {t.reply && (
+                <p className="text-[11px] bg-pink-50/60 p-2 rounded-xl text-[#0c1f57] font-medium">
+                  <span className="font-bold text-[#ec0075]">Support:</span> {t.reply}
+                </p>
+              )}
+            </div>
+          ))}
+        </div>
+
+        {/* FAQs */}
+        <div className="bg-white rounded-2xl p-4 border border-pink-100 space-y-2">
+          <h2 className="text-sm font-extrabold text-[#0c1f57]">Frequently Asked Questions</h2>
+          <div className="text-xs space-y-2 text-[#0c1f57]/80">
+            <div>
+              <p className="font-bold text-[#0c1f57]">How do I verify my profile?</p>
+              <p>Upload a government ID in Onboarding Step 5 or My Profile for a green verified badge.</p>
+            </div>
+            <div>
+              <p className="font-bold text-[#0c1f57]">When is chat unlocked?</p>
+              <p>In-app chat is available for mutually accepted interests from Silver plan and above.</p>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+  );
+};
+
+export const StaticPageScreen: React.FC = () => {
+  const { staticSlug } = useApp();
+
+  const contentMap: Record<string, { title: string; body: string[] }> = {
+    about: {
+      title: 'About Sweet Souls Matrimony',
+      body: [
+        'Sweet Souls Matrimony is a trusted matchmaking platform designed to help individuals and families find compatible life partners with dignity, privacy, and verified profiles.',
+        'Every profile undergoes verification checks, and our smart preference matching ensures meaningful connections.',
+      ],
+    },
+    stories: {
+      title: 'Success Stories',
+      body: [
+        'Karthik & Divya (Chennai) — "We connected on Sweet Souls Matrimony in October and our families met within two weeks. Thank you for making our journey effortless!"',
+        'Rohan & Sneha (Bengaluru) — "The verified badges and detailed family sections gave our parents complete confidence."',
+      ],
+    },
+    terms: {
+      title: 'Terms & Conditions',
+      body: [
+        '1. Members must be 18+ (female) or 21+ (male) and legally eligible for marriage.',
+        '2. Subscription plans are valid for the selected duration (3, 6, or 12 months) with defined profile and contact view quotas.',
+        '3. Misuse, harassment, or fake profiles result in immediate account termination.',
+      ],
+    },
+    privacy: {
+      title: 'Privacy Policy',
+      body: [
+        'Your personal details, photos, and contact numbers are protected with strict role-based and subscription-based access controls.',
+        'You can choose to show photos to all members, subscribers only, or on request.',
+      ],
+    },
+    refund: {
+      title: 'Refund Policy',
+      body: [
+        'Subscription fees are non-refundable once contact views or chat benefits have been utilized. Duplicate transactions are refunded within 5–7 business days.',
+      ],
+    },
+  };
+
+  const doc = contentMap[staticSlug] || contentMap.about;
+
+  return (
+    <div className="flex flex-col min-h-[100dvh] sm:min-h-[780px] bg-sweet-canvas">
+      <BrandHeader leftAction="back" />
+      <main className="flex-1 px-4 pb-8 space-y-4 overflow-y-auto">
+        <div className="bg-white rounded-3xl p-5 shadow-sm border border-pink-100 space-y-3">
+          <h1 className="text-xl font-extrabold text-[#0c1f57]">{doc.title}</h1>
+          {doc.body.map((p, idx) => (
+            <p key={idx} className="text-xs sm:text-sm text-[#0c1f57]/80 leading-relaxed">
+              {p}
+            </p>
+          ))}
+        </div>
+      </main>
+    </div>
+  );
+};
+
+export const SideDrawer: React.FC = () => {
+  const { drawerOpen, setDrawerOpen, navigate, logoutUser } = useApp();
+  if (!drawerOpen) return null;
+
+  const links = [
+    { label: 'Home Dashboard', icon: Home, action: () => navigate('home') },
+    { label: 'Search Matches', icon: Sparkles, action: () => navigate('matches') },
+    { label: 'Interests', icon: Heart, action: () => navigate('interests') },
+    { label: 'Messages / Chat', icon: MessageCircle, action: () => navigate('chats') },
+    { label: 'Subscription Plans', icon: Crown, action: () => navigate('subscriptions') },
+    { label: 'My Profile & Privacy', icon: User, action: () => navigate('my-profile') },
+    { label: 'Help & Support', icon: HelpCircle, action: () => navigate('support') },
+    { label: 'Success Stories', icon: CheckCircle2, action: () => navigate('static-page', { staticSlug: 'stories' }) },
+    { label: 'About & Policies', icon: FileText, action: () => navigate('static-page', { staticSlug: 'about' }) },
+    { label: 'Admin Panel (Web)', icon: ShieldCheck, action: () => navigate('admin') },
+  ];
+
+  return (
+    <div className="fixed inset-0 z-50 flex">
+      <div
+        onClick={() => setDrawerOpen(false)}
+        className="flex-1 bg-black/40 backdrop-blur-xs"
+      />
+      <aside className="w-72 bg-white h-full shadow-2xl flex flex-col justify-between p-5 overflow-y-auto">
+        <div>
+          <div className="flex items-center justify-between pb-4 border-b border-pink-100">
+            <img src="/assets/logo.png" alt="Sweet Souls" className="h-9 w-auto object-contain" />
+            <button onClick={() => setDrawerOpen(false)} className="p-1.5 rounded-full hover:bg-slate-100">
+              <X className="w-5 h-5 text-[#0c1f57]" />
+            </button>
+          </div>
+
+          <div className="mt-4 space-y-1">
+            {links.map((item) => {
+              const Icon = item.icon;
+              return (
+                <button
+                  key={item.label}
+                  onClick={item.action}
+                  className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-bold text-[#0c1f57] hover:bg-pink-50 hover:text-[#ec0075] transition text-left"
+                >
+                  <Icon className="w-4 h-4 shrink-0" />
+                  <span>{item.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <button
+          onClick={logoutUser}
+          className="mt-6 w-full flex items-center justify-center gap-2 py-2.5 rounded-full bg-rose-50 text-rose-600 text-sm font-bold"
+        >
+          <LogOut className="w-4 h-4" /> Logout
+        </button>
+      </aside>
+    </div>
+  );
+};

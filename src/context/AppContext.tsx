@@ -1,0 +1,427 @@
+import React, { createContext, useContext, useEffect, useState } from 'react';
+import {
+  ChatThread,
+  InterestRequest,
+  MatchFilters,
+  MemberProfile,
+  NotificationItem,
+  OnboardingData,
+  PaymentRecord,
+  PlanTier,
+  SavedSearch,
+  ScreenName,
+  SubscriptionPlan,
+  SupportTicket,
+} from '../types/matrimony';
+import {
+  INITIAL_CHATS,
+  INITIAL_INTERESTS,
+  INITIAL_NOTIFICATIONS,
+  INITIAL_ONBOARDING,
+  INITIAL_PAYMENTS,
+  INITIAL_PLANS,
+  INITIAL_PROFILES,
+  INITIAL_SAVED_SEARCHES,
+  INITIAL_TICKETS,
+} from '../data/mockData';
+
+interface AppContextType {
+  screen: ScreenName;
+  navigate: (screen: ScreenName, options?: { profileId?: string; chatId?: string; staticSlug?: string }) => void;
+  goBack: () => void;
+  selectedProfileId: string;
+  selectedChatId: string;
+  staticSlug: string;
+  drawerOpen: boolean;
+  setDrawerOpen: (open: boolean) => void;
+  // User & Auth
+  isAuthenticated: boolean;
+  loginUser: (phoneOrEmail: string) => void;
+  logoutUser: () => void;
+  currentPlan: PlanTier;
+  upgradePlan: (plan: PlanTier, method: PaymentRecord['method']) => void;
+  // Onboarding
+  onboarding: OnboardingData;
+  updateOnboarding: (patch: Partial<OnboardingData>) => void;
+  profileCompleteness: number;
+  // Usage quotas
+  matchesViewed: number;
+  contactViewsUsed: number;
+  viewedContacts: string[];
+  revealContact: (profileId: string) => { ok: boolean; reason?: string };
+  // Profiles & Matches
+  profiles: MemberProfile[];
+  shortlistedIds: string[];
+  blockedIds: string[];
+  toggleShortlist: (profileId: string) => void;
+  blockProfile: (profileId: string) => void;
+  reportProfile: (profileId: string, reason: string) => void;
+  filters: MatchFilters;
+  setFilters: React.Dispatch<React.SetStateAction<MatchFilters>>;
+  savedSearches: SavedSearch[];
+  saveCurrentSearch: (name: string) => void;
+  // Interests
+  interests: InterestRequest[];
+  sendInterest: (profileId: string) => void;
+  respondInterest: (interestId: string, action: 'accepted' | 'declined') => void;
+  withdrawInterest: (interestId: string) => void;
+  // Chats
+  chats: ChatThread[];
+  sendMessage: (chatId: string, text: string) => void;
+  // Plans & Payments
+  plans: SubscriptionPlan[];
+  updatePlan: (planId: PlanTier, patch: Partial<SubscriptionPlan>) => void;
+  payments: PaymentRecord[];
+  // Notifications & Support
+  notifications: NotificationItem[];
+  markAllNotificationsRead: () => void;
+  tickets: SupportTicket[];
+  createTicket: (subject: string, category: string, message: string) => void;
+  // Admin actions
+  approveMember: (profileId: string) => void;
+  toggleBlockMemberAdmin: (profileId: string) => void;
+  addMemberAdmin: (member: Omit<MemberProfile, 'id' | 'memberId'>) => void;
+  toast: string | null;
+  showToast: (msg: string) => void;
+}
+
+const DEFAULT_FILTERS: MatchFilters = {
+  query: '',
+  minAge: 22,
+  maxAge: 34,
+  religion: 'All',
+  motherTongue: 'All',
+  maritalStatus: 'All',
+  city: 'All',
+  diet: 'All',
+  verifiedOnly: false,
+  withPhotoOnly: true,
+  recentlyJoinedOnly: false,
+};
+
+const AppContext = createContext<AppContextType | undefined>(undefined);
+
+export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const [screen, setScreen] = useState<ScreenName>('splash');
+  const [history, setHistory] = useState<ScreenName[]>([]);
+  const [selectedProfileId, setSelectedProfileId] = useState<string>('p-priya');
+  const [selectedChatId, setSelectedChatId] = useState<string>('chat-rohit');
+  const [staticSlug, setStaticSlug] = useState<string>('about');
+  const [drawerOpen, setDrawerOpen] = useState(false);
+
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [currentPlan, setCurrentPlan] = useState<PlanTier>('free');
+  const [onboarding, setOnboarding] = useState<OnboardingData>(INITIAL_ONBOARDING);
+
+  const [profiles, setProfiles] = useState<MemberProfile[]>(INITIAL_PROFILES);
+  const [shortlistedIds, setShortlistedIds] = useState<string[]>(['p-priya', 'p-ananya']);
+  const [blockedIds, setBlockedIds] = useState<string[]>([]);
+  const [viewedContacts, setViewedContacts] = useState<string[]>([]);
+  const [matchesViewed, setMatchesViewed] = useState<number>(24);
+  const [contactViewsUsed, setContactViewsUsed] = useState<number>(5);
+
+  const [filters, setFilters] = useState<MatchFilters>(DEFAULT_FILTERS);
+  const [savedSearches, setSavedSearches] = useState<SavedSearch[]>(INITIAL_SAVED_SEARCHES);
+  const [interests, setInterests] = useState<InterestRequest[]>(INITIAL_INTERESTS);
+  const [chats, setChats] = useState<ChatThread[]>(INITIAL_CHATS);
+  const [plans, setPlans] = useState<SubscriptionPlan[]>(INITIAL_PLANS);
+  const [payments, setPayments] = useState<PaymentRecord[]>(INITIAL_PAYMENTS);
+  const [notifications, setNotifications] = useState<NotificationItem[]>(INITIAL_NOTIFICATIONS);
+  const [tickets, setTickets] = useState<SupportTicket[]>(INITIAL_TICKETS);
+  const [toast, setToast] = useState<string | null>(null);
+
+  const showToast = (msg: string) => {
+    setToast(msg);
+  };
+
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(null), 2800);
+    return () => clearTimeout(t);
+  }, [toast]);
+
+  const navigate = (
+    nextScreen: ScreenName,
+    options?: { profileId?: string; chatId?: string; staticSlug?: string }
+  ) => {
+    if (options?.profileId) {
+      setSelectedProfileId(options.profileId);
+      setMatchesViewed((prev) => prev + 1);
+    }
+    if (options?.chatId) {
+      setSelectedChatId(options.chatId);
+      setChats((prev) =>
+        prev.map((c) => (c.id === options.chatId ? { ...c, unread: 0 } : c))
+      );
+    }
+    if (options?.staticSlug) {
+      setStaticSlug(options.staticSlug);
+    }
+    setHistory((prev) => [...prev.slice(-15), screen]);
+    setScreen(nextScreen);
+    setDrawerOpen(false);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const goBack = () => {
+    setHistory((prev) => {
+      if (prev.length === 0) {
+        setScreen('home');
+        return prev;
+      }
+      const copy = [...prev];
+      const last = copy.pop()!;
+      setScreen(last);
+      return copy;
+    });
+  };
+
+  const loginUser = (_phoneOrEmail: string) => {
+    setIsAuthenticated(true);
+    showToast('Welcome back to Sweet Souls Matrimony!');
+    navigate('home');
+  };
+
+  const logoutUser = () => {
+    setIsAuthenticated(false);
+    setDrawerOpen(false);
+    setHistory([]);
+    setScreen('auth');
+    showToast('Logged out successfully');
+  };
+
+  const updateOnboarding = (patch: Partial<OnboardingData>) => {
+    setOnboarding((prev) => ({ ...prev, ...patch }));
+  };
+
+  // Calculate dynamic completeness starting at 82% to match reference screen
+  const profileCompleteness = Math.min(
+    100,
+    82 +
+      (onboarding.college ? 4 : 0) +
+      (onboarding.aboutMe.length > 20 ? 5 : 0) +
+      (onboarding.idVerified ? 5 : 0) +
+      (onboarding.horoscopeUploaded ? 4 : 0)
+  );
+
+  const toggleShortlist = (profileId: string) => {
+    setShortlistedIds((prev) => {
+      const exists = prev.includes(profileId);
+      showToast(exists ? 'Removed from Shortlist' : 'Added to My Shortlist');
+      return exists ? prev.filter((id) => id !== profileId) : [...prev, profileId];
+    });
+  };
+
+  const blockProfile = (profileId: string) => {
+    setBlockedIds((prev) => [...prev, profileId]);
+    showToast('Profile blocked and hidden from matches');
+    goBack();
+  };
+
+  const reportProfile = (_profileId: string, reason: string) => {
+    showToast(`Report submitted (${reason}). Our team will review.`);
+  };
+
+  const saveCurrentSearch = (name: string) => {
+    const newSearch: SavedSearch = {
+      id: `ss-${Date.now()}`,
+      name,
+      summary: `Age ${filters.minAge}–${filters.maxAge} • ${filters.religion} • ${filters.city}`,
+      filters: { ...filters },
+      createdAt: 'Just now',
+    };
+    setSavedSearches((prev) => [newSearch, ...prev]);
+    showToast('Search filter saved!');
+  };
+
+  const sendInterest = (profileId: string) => {
+    const already = interests.find((i) => i.profileId === profileId);
+    if (already) {
+      showToast('Interest already sent to this member');
+      return;
+    }
+    const req: InterestRequest = {
+      id: `int-${Date.now()}`,
+      profileId,
+      direction: 'sent',
+      status: 'pending',
+      timestamp: 'Just now',
+    };
+    setInterests((prev) => [req, ...prev]);
+    showToast('Interest sent successfully!');
+  };
+
+  const respondInterest = (interestId: string, action: 'accepted' | 'declined') => {
+    setInterests((prev) =>
+      prev.map((item) => (item.id === interestId ? { ...item, status: action } : item))
+    );
+    showToast(action === 'accepted' ? 'Interest accepted! You can now connect.' : 'Interest declined.');
+  };
+
+  const withdrawInterest = (interestId: string) => {
+    setInterests((prev) => prev.filter((item) => item.id !== interestId));
+    showToast('Interest withdrawn');
+  };
+
+  const sendMessage = (chatId: string, text: string) => {
+    if (!text.trim()) return;
+    setChats((prev) =>
+      prev.map((c) =>
+        c.id === chatId
+          ? {
+              ...c,
+              lastMessage: text,
+              time: 'Just now',
+              messages: [
+                ...c.messages,
+                { id: `m-${Date.now()}`, senderId: 'me', text: text.trim(), time: 'Just now' },
+              ],
+            }
+          : c
+      )
+    );
+  };
+
+  const upgradePlan = (planId: PlanTier, method: PaymentRecord['method']) => {
+    const planObj = plans.find((p) => p.id === planId);
+    if (!planObj) return;
+    setCurrentPlan(planId);
+    const rec: PaymentRecord = {
+      id: `pay-${Date.now()}`,
+      transactionId: `TXN_SS_${Math.floor(100000 + Math.random() * 900000)}`,
+      memberName: onboarding.fullName || 'Anjali',
+      memberId: 'SS1245689',
+      plan: planId,
+      amount: planObj.price,
+      method,
+      status: 'Success',
+      date: '08 Dec 2026',
+    };
+    setPayments((prev) => [rec, ...prev]);
+    showToast(`Upgraded to ${planObj.name} Plan!`);
+  };
+
+  const revealContact = (profileId: string) => {
+    if (currentPlan === 'free') {
+      return { ok: false, reason: 'Contact viewing requires Silver, Gold, or Platinum plan.' };
+    }
+    if (!viewedContacts.includes(profileId)) {
+      setViewedContacts((prev) => [...prev, profileId]);
+      setContactViewsUsed((prev) => prev + 1);
+    }
+    return { ok: true };
+  };
+
+  const updatePlan = (planId: PlanTier, patch: Partial<SubscriptionPlan>) => {
+    setPlans((prev) => prev.map((p) => (p.id === planId ? { ...p, ...patch } : p)));
+    showToast('Subscription plan updated');
+  };
+
+  const markAllNotificationsRead = () => {
+    setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
+  };
+
+  const createTicket = (subject: string, category: string, message: string) => {
+    const t: SupportTicket = {
+      id: `TKT-${Math.floor(1050 + Math.random() * 900)}`,
+      subject,
+      category,
+      status: 'Open',
+      createdAt: 'Just now',
+      message,
+    };
+    setTickets((prev) => [t, ...prev]);
+    showToast('Support ticket submitted!');
+  };
+
+  const approveMember = (profileId: string) => {
+    setProfiles((prev) =>
+      prev.map((p) => (p.id === profileId ? { ...p, status: 'Active', verified: true } : p))
+    );
+    showToast('Member profile approved & verified');
+  };
+
+  const toggleBlockMemberAdmin = (profileId: string) => {
+    setProfiles((prev) =>
+      prev.map((p) =>
+        p.id === profileId
+          ? { ...p, status: p.status === 'Blocked' ? 'Active' : 'Blocked' }
+          : p
+      )
+    );
+    showToast('Member status updated');
+  };
+
+  const addMemberAdmin = (member: Omit<MemberProfile, 'id' | 'memberId'>) => {
+    const newMember: MemberProfile = {
+      ...member,
+      id: `p-${Date.now()}`,
+      memberId: `SS${Math.floor(103000 + Math.random() * 9000)}`,
+    };
+    setProfiles((prev) => [newMember, ...prev]);
+    showToast('New member profile added by Admin');
+  };
+
+  return (
+    <AppContext.Provider
+      value={{
+        screen,
+        navigate,
+        goBack,
+        selectedProfileId,
+        selectedChatId,
+        staticSlug,
+        drawerOpen,
+        setDrawerOpen,
+        isAuthenticated,
+        loginUser,
+        logoutUser,
+        currentPlan,
+        upgradePlan,
+        onboarding,
+        updateOnboarding,
+        profileCompleteness,
+        matchesViewed,
+        contactViewsUsed,
+        viewedContacts,
+        revealContact,
+        profiles,
+        shortlistedIds,
+        blockedIds,
+        toggleShortlist,
+        blockProfile,
+        reportProfile,
+        filters,
+        setFilters,
+        savedSearches,
+        saveCurrentSearch,
+        interests,
+        sendInterest,
+        respondInterest,
+        withdrawInterest,
+        chats,
+        sendMessage,
+        plans,
+        updatePlan,
+        payments,
+        notifications,
+        markAllNotificationsRead,
+        tickets,
+        createTicket,
+        approveMember,
+        toggleBlockMemberAdmin,
+        addMemberAdmin,
+        toast,
+        showToast,
+      }}
+    >
+      {children}
+    </AppContext.Provider>
+  );
+};
+
+export const useApp = () => {
+  const ctx = useContext(AppContext);
+  if (!ctx) throw new Error('useApp must be used within AppProvider');
+  return ctx;
+};

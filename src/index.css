@@ -1,0 +1,65 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --brand-blue: #0a4bb5;
+    --brand-navy: #0c1f57;
+    --brand-pink: #ec0075;
+    --brand-pink-light: #ff2a92;
+    --brand-blush: #fdf4fa;
+  }
+
+  body {
+    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    color: #0c1f57;
+    -webkit-tap-highlight-color: transparent;
+  }
+}
+
+.font-serif-brand {
+  font-family: 'Playfair Display', Georgia, serif;
+}
+
+/* Sweet Souls Signature Gradients */
+.bg-sweet-header {
+  background: linear-gradient(125deg, #0644a8 0%, #0d62d9 45%, #e61c82 100%);
+}
+
+.bg-sweet-btn {
+  background: linear-gradient(90deg, #e1006f 0%, #ff238f 100%);
+}
+
+.bg-sweet-btn:hover {
+  background: linear-gradient(90deg, #cb0063 0%, #f11380 100%);
+}
+
+.bg-sweet-canvas {
+  background: linear-gradient(180deg, #fcf4fa 0%, #f5f2fc 50%, #fdf5fb 100%);
+}
+
+.bg-sweet-upgrade {
+  background: linear-gradient(115deg, #1b59d6 0%, #2a24a8 52%, #5c16a5 100%);
+}
+
+/* Hide scrollbars cleanly for horizontal carousels */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Safe area padding for iOS/Android mobile browsers */
+.pb-safe {
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+}
+
+@keyframes floatSlow {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-4px); }
+}
+
+.animate-float-slow {
+  animation: floatSlow 3.5s ease-in-out infinite;
+}
