@@ -24,6 +24,7 @@ import {
   INITIAL_SAVED_SEARCHES,
   INITIAL_TICKETS,
 } from '../data/mockData';
+import { api } from '../services/api';
 
 interface AppContextType {
   screen: ScreenName;
@@ -81,6 +82,9 @@ interface AppContextType {
   approveMember: (profileId: string) => void;
   toggleBlockMemberAdmin: (profileId: string) => void;
   addMemberAdmin: (member: Omit<MemberProfile, 'id' | 'memberId'>) => void;
+  // Live CMS Sections from Backend
+  sections: Record<string, { enabled: boolean; fields: Record<string, any> }>;
+  refreshPublicConfig: () => Promise<void>;
   toast: string | null;
   showToast: (msg: string) => void;
 }
@@ -128,7 +132,25 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [payments, setPayments] = useState<PaymentRecord[]>(INITIAL_PAYMENTS);
   const [notifications, setNotifications] = useState<NotificationItem[]>(INITIAL_NOTIFICATIONS);
   const [tickets, setTickets] = useState<SupportTicket[]>(INITIAL_TICKETS);
+  const [sections, setSections] = useState<Record<string, { enabled: boolean; fields: Record<string, any> }>>({});
   const [toast, setToast] = useState<string | null>(null);
+
+  const refreshPublicConfig = async () => {
+    try {
+      const [secRes, planRes] = await Promise.all([
+        api.getPublicSections(),
+        api.getPublicPlans(),
+      ]);
+      if (secRes?.sections) setSections(secRes.sections);
+      if (planRes?.plans?.length) setPlans(planRes.plans);
+    } catch {
+      // Fallback to local defaults if backend is offline
+    }
+  };
+
+  useEffect(() => {
+    refreshPublicConfig();
+  }, []);
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -411,6 +433,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         approveMember,
         toggleBlockMemberAdmin,
         addMemberAdmin,
+        sections,
+        refreshPublicConfig,
         toast,
         showToast,
       }}

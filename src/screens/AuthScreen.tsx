@@ -4,7 +4,8 @@ import { useApp } from '../context/AppContext';
 import { PHOTOS } from '../data/mockData';
 
 export const AuthScreen: React.FC = () => {
-  const { loginUser, navigate, showToast } = useApp();
+  const { loginUser, navigate, showToast, sections } = useApp();
+  const authSec = sections.auth_hero?.fields || {};
   const [authMode, setAuthMode] = useState<'otp' | 'email'>('otp');
   const [mobile, setMobile] = useState('9840123456');
   const [otpSent, setOtpSent] = useState(false);
@@ -75,7 +76,7 @@ export const AuthScreen: React.FC = () => {
       {/* Hero Couple Image + Floating Hearts */}
       <div className="relative -mt-4 h-56 sm:h-60 w-full overflow-hidden shrink-0">
         <img
-          src={PHOTOS.coupleHero}
+          src={authSec.heroImageUrl || PHOTOS.coupleHero}
           alt="Happy Couple"
           className="w-full h-full object-cover object-top"
         />
@@ -104,11 +105,11 @@ export const AuthScreen: React.FC = () => {
       <div className="relative z-10 -mt-8 flex-1 rounded-t-[34px] bg-gradient-to-b from-white/95 via-[#fdf4fa] to-[#fae8f6] px-6 pt-5 pb-10 shadow-[0_-10px_30px_rgba(12,31,87,0.08)] flex flex-col justify-between">
         <div>
           <h1 className="text-[26px] font-extrabold text-center text-[#0c1f57] tracking-tight">
-            Find Your Life Partner
+            {authSec.heading || 'Find Your Life Partner'}
           </h1>
           <div className="flex items-center justify-center gap-2 mt-1 mb-5 text-xs sm:text-[13px] font-semibold text-[#0c1f57]/80">
             <span className="text-[#0c1f57]/60">🌿</span>
-            <span>Trusted Matrimony for Serious Relationships</span>
+            <span>{authSec.subheading || 'Trusted Matrimony for Serious Relationships'}</span>
             <span className="text-[#0c1f57]/60">🌿</span>
           </div>
 

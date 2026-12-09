@@ -18,7 +18,13 @@ export const HomeScreen: React.FC = () => {
     currentPlan,
     plans,
     blockedIds,
+    sections,
   } = useApp();
+
+  const homeSec = sections.home_dashboard?.fields || {};
+  const bannerSec = sections.home_upgrade_banner;
+  const bannerFields = bannerSec?.fields || {};
+  const showBanner = bannerSec ? bannerSec.enabled : true;
 
   const activePlanObj = plans.find((p) => p.id === currentPlan) || plans[0];
   const recommended = profiles
@@ -47,7 +53,7 @@ export const HomeScreen: React.FC = () => {
           </button>
           <div>
             <h1 className="text-[20px] font-extrabold text-[#0c1f57] leading-tight">
-              Hello, Anjali 👋
+              {homeSec.greetingPrefix || 'Hello,'} Anjali 👋
             </h1>
             <p className="text-xs font-semibold text-[#0c1f57]/65 mt-0.5">
               Member ID: SS1245689 •{' '}
@@ -64,9 +70,11 @@ export const HomeScreen: React.FC = () => {
           <CircularProgress percent={profileCompleteness} size={66} strokeWidth={7} />
           <div className="h-10 w-px bg-slate-200/80" />
           <div className="flex-1 min-w-0">
-            <h2 className="text-[15px] font-extrabold text-[#0c1f57]">Profile Completeness</h2>
+            <h2 className="text-[15px] font-extrabold text-[#0c1f57]">
+              {homeSec.completenessTitle || 'Profile Completeness'}
+            </h2>
             <p className="text-xs text-[#0c1f57]/65 font-medium mt-0.5 leading-snug">
-              Complete your profile to get better matches
+              {homeSec.completenessSubtitle || 'Complete your profile to get better matches'}
             </p>
           </div>
           <ChevronRight className="w-5 h-5 text-[#0c1f57]/50 shrink-0" />
@@ -104,46 +112,52 @@ export const HomeScreen: React.FC = () => {
         </div>
 
         {/* Upgrade to Gold Banner */}
-        <div className="relative bg-sweet-upgrade rounded-[22px] p-4 text-white shadow-lg shadow-indigo-900/20 overflow-hidden">
-          <div className="relative z-10 max-w-[68%]">
-            <div className="flex items-center gap-1.5">
-              <Crown className="w-5 h-5 text-amber-300 fill-amber-300" />
-              <h3 className="text-[17px] font-extrabold tracking-tight">
-                {currentPlan === 'gold' || currentPlan === 'platinum'
-                  ? `${activePlanObj.name} Member Active`
-                  : 'Upgrade to Gold'}
-              </h3>
+        {showBanner && (
+          <div className="relative bg-sweet-upgrade rounded-[22px] p-4 text-white shadow-lg shadow-indigo-900/20 overflow-hidden">
+            <div className="relative z-10 max-w-[68%]">
+              <div className="flex items-center gap-1.5">
+                <Crown className="w-5 h-5 text-amber-300 fill-amber-300" />
+                <h3 className="text-[17px] font-extrabold tracking-tight">
+                  {currentPlan === 'gold' || currentPlan === 'platinum'
+                    ? `${activePlanObj.name} Member Active`
+                    : bannerFields.heading || 'Upgrade to Gold'}
+                </h3>
+              </div>
+              <p className="text-xs text-white/85 mt-1 leading-relaxed">
+                {bannerFields.description ||
+                  'Unlock full access, more matches, chat and many more benefits.'}
+              </p>
+              <button
+                onClick={() => navigate('subscriptions')}
+                className="mt-3 bg-sweet-btn text-white text-xs font-bold px-4 py-2 rounded-full shadow-md shadow-pink-600/30 inline-flex items-center gap-1.5 active:scale-95 transition"
+              >
+                <span>
+                  {currentPlan === 'free'
+                    ? bannerFields.ctaText || 'Upgrade Now'
+                    : 'Manage Plan'}
+                </span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
             </div>
-            <p className="text-xs text-white/85 mt-1 leading-relaxed">
-              Unlock full access, more matches, chat and many more benefits.
-            </p>
-            <button
-              onClick={() => navigate('subscriptions')}
-              className="mt-3 bg-sweet-btn text-white text-xs font-bold px-4 py-2 rounded-full shadow-md shadow-pink-600/30 inline-flex items-center gap-1.5 active:scale-95 transition"
-            >
-              <span>{currentPlan === 'free' ? 'Upgrade Now' : 'Manage Plan'}</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </button>
-          </div>
 
-          {/* Decorative 3D-style Gold Crown */}
-          <div className="absolute right-3 bottom-2 w-24 h-24 flex items-center justify-center pointer-events-none">
-            <div className="absolute inset-0 bg-amber-400/20 blur-xl rounded-full" />
-            <Crown className="w-20 h-20 text-amber-300 fill-amber-400 drop-shadow-[0_6px_12px_rgba(0,0,0,0.35)]" />
+            <div className="absolute right-3 bottom-2 w-24 h-24 flex items-center justify-center pointer-events-none">
+              <div className="absolute inset-0 bg-amber-400/20 blur-xl rounded-full" />
+              <Crown className="w-20 h-20 text-amber-300 fill-amber-400 drop-shadow-[0_6px_12px_rgba(0,0,0,0.35)]" />
+            </div>
           </div>
-        </div>
+        )}
 
         {/* Recommended Matches Section */}
         <div className="pt-1">
           <div className="flex items-center justify-between mb-2.5">
             <h2 className="text-[16px] font-extrabold text-[#0c1f57]">
-              Recommended Matches for You
+              {homeSec.recommendedTitle || 'Recommended Matches for You'}
             </h2>
             <button
               onClick={() => navigate('matches')}
               className="text-xs font-bold text-[#ec0075] inline-flex items-center gap-0.5 hover:underline"
             >
-              <span>View All</span>
+              <span>{homeSec.viewAllText || 'View All'}</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </button>
           </div>

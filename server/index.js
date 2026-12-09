@@ -1,0 +1,49 @@
+import 'dotenv/config';
+import express from 'express';
+import cors from 'cors';
+import path from 'node:path';
+import fs from 'node:fs';
+import { initDatabase } from './db.js';
+import { initRedis } from './redis.js';
+import authRoutes from './routes/auth.js';
+import sectionRoutes from './routes/sections.js';
+import planRoutes from './routes/plans.js';
+import keyRoutes from './routes/keys.js';
+import paymentRoutes from './routes/payments.js';
+import monitoringRoutes from './routes/monitoring.js';
+
+initDatabase();
+initRedis();
+
+const app = express();
+const PORT = Number(process.env.PORT) || 4000;
+
+app.use(cors());
+app.use(express.json({ limit: '5mb' }));
+
+// Health check
+app.get('/api/health', (_req, res) => {
+  res.json({ ok: true, service: 'sweet-souls-backend', timestamp: new Date().toISOString() });
+});
+
+// Public & Admin API routes
+app.use('/api/admin', authRoutes);
+app.use('/api/sections', sectionRoutes);
+app.use('/api/plans', planRoutes);
+app.use('/api/admin/integrations', keyRoutes);
+app.use('/api/payments', paymentRoutes);
+app.use('/api/admin/monitoring', monitoringRoutes);
+
+// Serve built frontend in production if dist/ exists
+const distDir = path.resolve(process.cwd(), 'dist');
+if (fs.existsSync(distDir)) {
+  app.use(express.static(distDir));
+  app.get('/{*splat}', (req, res, next) => {
+    if (req.path.startsWith('/api')) return next();
+    res.sendFile(path.join(distDir, 'index.html'));
+  });
+}
+
+app.listen(PORT, () => {
+  console.log(`Sweet Souls backend running on http://localhost:${PORT}`);
+});

@@ -1,0 +1,175 @@
+import express from 'express';
+import crypto from 'node:crypto';
+import Razorpay from 'razorpay';
+import { db, logAudit } from '../db.js';
+import { decryptSecret } from '../crypto.js';
+import { requireAdmin } from '../middleware/auth.js';
+
+const router = express.Router();
+
+function getActiveRazorpayCreds() {
+  const row = db
+    .prepare("SELECT * FROM api_keys WHERE provider = 'razorpay' AND active = 1 ORDER BY updated_at DESC LIMIT 1")
+    .get();
+  if (row) {
+    return {
+      keyId: row.key_id,
+      keySecret: decryptSecret(row.encrypted_secret),
+      mode: row.mode,
+    };
+  }
+  return {
+    keyId: process.env.RAZORPAY_KEY_ID || '',
+    keySecret: process.env.RAZORPAY_KEY_SECRET || '',
+    mode: 'test',
+  };
+}
+
+// Public config: exposes ONLY public keyId and mode (never secret!)
+router.get('/config', (_req, res) => {
+  const creds = getActiveRazorpayCreds();
+  res.json({
+    configured: Boolean(creds.keyId && creds.keySecret),
+    keyId: creds.keyId,
+    mode: creds.mode,
+  });
+});
+
+// Create Razorpay Order on backend
+router.post('/create-order', async (req, res) => {
+  const { planId, memberId = 'SS1245689', memberName = 'Anjali' } = req.body || {};
+  const plan = db.prepare('SELECT * FROM subscription_plans WHERE id = ? AND active = 1').get(planId);
+  if (!plan || plan.price <= 0) {
+    return res.status(400).json({ error: 'Invalid paid subscription plan' });
+  }
+
+  const creds = getActiveRazorpayCreds();
+  if (!creds.keyId || !creds.keySecret) {
+    return res.status(503).json({ error: 'Razorpay credentials are not configured' });
+  }
+
+  try {
+    const razorpay = new Razorpay({ key_id: creds.keyId, key_secret: creds.keySecret });
+    const order = await razorpay.orders.create({
+      amount: plan.price * 100, // paise
+      currency: 'INR',
+      receipt: `rcpt_${plan.id}_${Date.now()}`,
+      notes: { planId: plan.id, memberId, memberName },
+    });
+
+    const txnId = `txn-${Date.now()}`;
+    db.prepare(`
+      INSERT INTO payment_transactions
+      (id, razorpay_order_id, member_id, member_name, plan_id, amount, currency, status, mode)
+      VALUES (?, ?, ?, ?, ?, ?, 'INR', 'created', ?)
+    `).run(txnId, order.id, memberId, memberName, plan.id, plan.price, creds.mode);
+
+    res.json({
+      transactionId: txnId,
+      orderId: order.id,
+      amount: order.amount,
+      currency: order.currency,
+      keyId: creds.keyId,
+      mode: creds.mode,
+      planName: plan.name,
+    });
+  } catch (err) {
+    res.status(500).json({ error: err?.error?.description || err?.message || 'Failed to create Razorpay order' });
+  }
+});
+
+// Verify Razorpay Payment Signature on backend
+router.post('/verify', (req, res) => {
+  const { razorpay_order_id, razorpay_payment_id, razorpay_signature, method = 'Razorpay' } = req.body || {};
+  if (!razorpay_order_id || !razorpay_payment_id || !razorpay_signature) {
+    return res.status(400).json({ error: 'Missing Razorpay verification fields' });
+  }
+
+  const creds = getActiveRazorpayCreds();
+  const expected = crypto
+    .createHmac('sha256', creds.keySecret)
+    .update(`${razorpay_order_id}|${razorpay_payment_id}`)
+    .digest('hex');
+
+  const valid =
+    expected.length === razorpay_signature.length &&
+    crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(razorpay_signature));
+
+  if (!valid) {
+    db.prepare(`
+      UPDATE payment_transactions SET status = 'failed', updated_at = datetime('now')
+      WHERE razorpay_order_id = ?
+    `).run(razorpay_order_id);
+    return res.status(400).json({ verified: false, error: 'Invalid payment signature' });
+  }
+
+  db.prepare(`
+    UPDATE payment_transactions
+    SET razorpay_payment_id = ?, razorpay_signature = ?, method = ?, status = 'paid', updated_at = datetime('now')
+    WHERE razorpay_order_id = ?
+  `).run(razorpay_payment_id, razorpay_signature, method, razorpay_order_id);
+
+  const txn = db.prepare('SELECT * FROM payment_transactions WHERE razorpay_order_id = ?').get(razorpay_order_id);
+  logAudit('payment_gateway', 'PAYMENT_VERIFIED', razorpay_payment_id, `Order=${razorpay_order_id}`);
+  res.json({ verified: true, transaction: txn });
+});
+
+// Razorpay Webhook with HMAC verification
+router.post('/webhook', (req, res) => {
+  const signature = req.headers['x-razorpay-signature'];
+  const webhookSecret = process.env.RAZORPAY_WEBHOOK_SECRET || 'sweet_souls_webhook_secret';
+  const rawBody = JSON.stringify(req.body || {});
+  const expected = crypto.createHmac('sha256', webhookSecret).update(rawBody).digest('hex');
+
+  if (!signature || signature !== expected) {
+    return res.status(400).json({ error: 'Invalid webhook signature' });
+  }
+
+  const event = req.body.event;
+  const paymentEntity = req.body?.payload?.payment?.entity;
+  if (paymentEntity?.order_id) {
+    const newStatus = event === 'payment.failed' ? 'failed' : 'paid';
+    db.prepare(`
+      UPDATE payment_transactions
+      SET razorpay_payment_id = COALESCE(razorpay_payment_id, ?),
+          status = ?, webhook_verified = 1, updated_at = datetime('now')
+      WHERE razorpay_order_id = ?
+    `).run(paymentEntity.id || null, newStatus, paymentEntity.order_id);
+    logAudit('razorpay_webhook', event, paymentEntity.order_id, `Status=${newStatus}`);
+  }
+  res.json({ received: true });
+});
+
+// Admin payment history
+router.get('/admin/list', requireAdmin(), (_req, res) => {
+  const rows = db.prepare('SELECT * FROM payment_transactions ORDER BY created_at DESC').all();
+  res.json({ transactions: rows });
+});
+
+// Admin Refund
+router.post('/admin/:id/refund', requireAdmin(['super_admin']), async (req, res) => {
+  const txn = db.prepare('SELECT * FROM payment_transactions WHERE id = ?').get(req.params.id);
+  if (!txn) return res.status(404).json({ error: 'Transaction not found' });
+  if (txn.status !== 'paid' || !txn.razorpay_payment_id) {
+    return res.status(400).json({ error: 'Only paid transactions with a payment ID can be refunded' });
+  }
+
+  const creds = getActiveRazorpayCreds();
+  try {
+    const razorpay = new Razorpay({ key_id: creds.keyId, key_secret: creds.keySecret });
+    const refund = await razorpay.payments.refund(txn.razorpay_payment_id, {
+      amount: txn.amount * 100,
+    });
+    db.prepare(`
+      UPDATE payment_transactions
+      SET status = 'refunded', refund_id = ?, refund_status = ?, updated_at = datetime('now')
+      WHERE id = ?
+    `).run(refund.id, refund.status || 'processed', txn.id);
+    logAudit(req.admin.email, 'REFUND_ISSUED', txn.razorpay_payment_id, `Refund=${refund.id}`);
+    res.json({ ok: true, refundId: refund.id });
+  } catch (err) {
+    res.status(500).json({ error: err?.error?.description || err?.message || 'Refund failed' });
+  }
+});
+
+export default router;
