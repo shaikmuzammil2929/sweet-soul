@@ -34,9 +34,9 @@ app.use('/api/admin/integrations', keyRoutes);
 app.use('/api/payments', paymentRoutes);
 app.use('/api/admin/monitoring', monitoringRoutes);
 
-// Serve built frontend in production if dist/ exists
+// Serve built frontend in production if dist/ exists (non-Vercel)
 const distDir = path.resolve(process.cwd(), 'dist');
-if (fs.existsSync(distDir)) {
+if (!process.env.VERCEL && fs.existsSync(distDir)) {
   app.use(express.static(distDir));
   app.get('/{*splat}', (req, res, next) => {
     if (req.path.startsWith('/api')) return next();
@@ -44,6 +44,10 @@ if (fs.existsSync(distDir)) {
   });
 }
 
-app.listen(PORT, () => {
-  console.log(`Sweet Souls backend running on http://localhost:${PORT}`);
-});
+if (!process.env.VERCEL) {
+  app.listen(PORT, () => {
+    console.log(`Sweet Souls backend running on http://localhost:${PORT}`);
+  });
+}
+
+export default app;
