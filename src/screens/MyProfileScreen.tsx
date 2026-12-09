@@ -40,7 +40,7 @@ export const MyProfileScreen: React.FC = () => {
     <div className="flex flex-col min-h-[100dvh] sm:min-h-[780px] bg-sweet-canvas">
       <BrandHeader leftAction="back" />
 
-      <main className="flex-1 px-4 pb-4 space-y-3.5 overflow-y-auto">
+      <main className="flex-1 px-4 pb-24 space-y-3.5 overflow-y-auto">
         {/* Profile Header Card */}
         <div className="bg-white rounded-[24px] p-4 shadow-sm border border-pink-100 flex items-center gap-3.5">
           <img
@@ -216,17 +216,6 @@ export const MyProfileScreen: React.FC = () => {
               </button>
 
               <button
-                onClick={() => navigate('admin')}
-                className="w-full py-2.5 px-2 flex items-center justify-between text-xs font-bold text-[#0a4bb5]"
-              >
-                <span className="flex items-center gap-2.5">
-                  <ShieldCheck className="w-4 h-4" />
-                  Open Admin Panel (Web)
-                </span>
-                <span className="text-[10px] bg-blue-50 px-2 py-0.5 rounded-full">Admin</span>
-              </button>
-
-              <button
                 onClick={logoutUser}
                 className="w-full py-2.5 px-2 flex items-center gap-2.5 text-xs font-bold text-rose-600"
               >
@@ -237,8 +226,6 @@ export const MyProfileScreen: React.FC = () => {
           </>
         )}
       </main>
-
-      <BottomNav />
     </div>
   );
 };

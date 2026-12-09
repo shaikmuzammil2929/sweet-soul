@@ -26,7 +26,7 @@ export const ChatsScreen: React.FC = () => {
         onSearchClick={() => setShowSearch((s) => !s)}
       />
 
-      <main className="flex-1 px-4 pb-4 space-y-3.5 overflow-y-auto">
+      <main className="flex-1 px-4 pb-24 space-y-3.5 overflow-y-auto">
         <h1 className="text-[22px] font-extrabold text-center text-[#0c1f57]">Chats</h1>
 
         {showSearch && (
@@ -145,8 +145,6 @@ export const ChatsScreen: React.FC = () => {
           )}
         </div>
       </main>
-
-      <BottomNav />
     </div>
   );
 };
@@ -213,7 +211,7 @@ export const ChatThreadScreen: React.FC = () => {
       {/* Composer */}
       <form
         onSubmit={handleSend}
-        className="p-3 pb-safe bg-white border-t border-pink-100 flex items-center gap-2"
+        className="p-3 pb-24 bg-white border-t border-pink-100 flex items-center gap-2"
       >
         <input
           type="text"

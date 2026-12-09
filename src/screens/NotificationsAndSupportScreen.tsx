@@ -24,7 +24,7 @@ export const NotificationsScreen: React.FC = () => {
   return (
     <div className="flex flex-col min-h-[100dvh] sm:min-h-[780px] bg-sweet-canvas">
       <BrandHeader leftAction="back" />
-      <main className="flex-1 px-4 pb-6 space-y-3 overflow-y-auto">
+      <main className="flex-1 px-4 pb-24 space-y-3 overflow-y-auto">
         <div className="flex items-center justify-between">
           <h1 className="text-xl font-extrabold text-[#0c1f57]">Notifications</h1>
           <button
@@ -78,7 +78,7 @@ export const SupportScreen: React.FC = () => {
   return (
     <div className="flex flex-col min-h-[100dvh] sm:min-h-[780px] bg-sweet-canvas">
       <BrandHeader leftAction="back" />
-      <main className="flex-1 px-4 pb-8 space-y-4 overflow-y-auto">
+      <main className="flex-1 px-4 pb-24 space-y-4 overflow-y-auto">
         <h1 className="text-xl font-extrabold text-center text-[#0c1f57]">Help & Support</h1>
 
         {/* Raise a Ticket */}
@@ -207,7 +207,7 @@ export const StaticPageScreen: React.FC = () => {
   return (
     <div className="flex flex-col min-h-[100dvh] sm:min-h-[780px] bg-sweet-canvas">
       <BrandHeader leftAction="back" />
-      <main className="flex-1 px-4 pb-8 space-y-4 overflow-y-auto">
+      <main className="flex-1 px-4 pb-24 space-y-4 overflow-y-auto">
         <div className="bg-white rounded-3xl p-5 shadow-sm border border-pink-100 space-y-3">
           <h1 className="text-xl font-extrabold text-[#0c1f57]">{doc.title}</h1>
           {doc.body.map((p, idx) => (
@@ -235,7 +235,6 @@ export const SideDrawer: React.FC = () => {
     { label: 'Help & Support', icon: HelpCircle, action: () => navigate('support') },
     { label: 'Success Stories', icon: CheckCircle2, action: () => navigate('static-page', { staticSlug: 'stories' }) },
     { label: 'About & Policies', icon: FileText, action: () => navigate('static-page', { staticSlug: 'about' }) },
-    { label: 'Admin Panel (Web)', icon: ShieldCheck, action: () => navigate('admin') },
   ];
 
   return (

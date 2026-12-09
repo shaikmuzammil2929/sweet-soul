@@ -236,8 +236,8 @@ export const ProfileDetailScreen: React.FC = () => {
         </DetailAccordionCard>
       </div>
 
-      {/* Sticky Bottom Action Bar */}
-      <div className="sticky bottom-0 z-20 bg-white/95 backdrop-blur-md border-t border-pink-100 px-4 py-3 pb-safe grid grid-cols-2 gap-3">
+      {/* Action Bar above BottomNav */}
+      <div className="sticky bottom-[74px] z-20 bg-white/95 backdrop-blur-md border-t border-pink-100 px-4 py-3 mb-20 grid grid-cols-2 gap-3">
         <button
           onClick={() => sendInterest(member.id)}
           className="bg-sweet-btn text-white font-bold text-sm py-3.5 px-4 rounded-full shadow-lg shadow-pink-500/25 flex items-center justify-center gap-2 active:scale-95 transition"

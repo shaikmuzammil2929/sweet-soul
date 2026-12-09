@@ -32,6 +32,7 @@ export const MatchesScreen: React.FC = () => {
   } = useApp();
 
   const [tab, setTab] = useState<'search' | 'saved' | 'shortlist'>('search');
+  const [genderFilter, setGenderFilter] = useState<'All' | 'Female' | 'Male'>('All');
   const [sortBy, setSortBy] = useState<'recent' | 'match' | 'age'>('recent');
   const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
   const [showFilterModal, setShowFilterModal] = useState(false);
@@ -54,6 +55,10 @@ export const MatchesScreen: React.FC = () => {
 
     if (tab === 'shortlist') {
       list = list.filter((p) => shortlistedIds.includes(p.id));
+    }
+
+    if (genderFilter !== 'All') {
+      list = list.filter((p) => p.gender === genderFilter);
     }
 
     if (filters.query.trim()) {
@@ -80,7 +85,7 @@ export const MatchesScreen: React.FC = () => {
     if (sortBy === 'age') list = [...list].sort((a, b) => a.age - b.age);
 
     return list;
-  }, [profiles, blockedIds, tab, shortlistedIds, filters, sortBy]);
+  }, [profiles, blockedIds, tab, genderFilter, shortlistedIds, filters, sortBy]);
 
   return (
     <div className="flex flex-col min-h-[100dvh] sm:min-h-[780px] bg-sweet-canvas">
@@ -90,7 +95,7 @@ export const MatchesScreen: React.FC = () => {
         onSearchClick={() => setShowSearchBar((s) => !s)}
       />
 
-      <main className="flex-1 px-4 pb-4 space-y-3 overflow-y-auto">
+      <main className="flex-1 px-4 pb-24 space-y-3 overflow-y-auto">
         <h1 className="text-[22px] font-extrabold text-center text-[#0c1f57]">Matches</h1>
 
         {/* Quick Keyword / Profile ID Search Bar */}
@@ -112,36 +117,67 @@ export const MatchesScreen: React.FC = () => {
           </div>
         )}
 
-        {/* Segmented Tabs: Search | Saved Searches | My Shortlist */}
-        <div className="bg-white rounded-full p-1 shadow-sm border border-pink-100/80 grid grid-cols-3 gap-1">
+        {/* Segmented Boxes: Search | Saved Searches | My Shortlist */}
+        <div className="grid grid-cols-3 gap-2">
           <button
             onClick={() => setTab('search')}
-            className={`flex items-center justify-center gap-1.5 py-2 px-2 rounded-full text-xs font-bold transition ${
-              tab === 'search' ? 'bg-sweet-btn text-white shadow' : 'text-[#0c1f57]'
+            className={`flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-2xl text-[11px] font-bold border transition ${
+              tab === 'search'
+                ? 'bg-sweet-btn text-white border-transparent shadow-md shadow-pink-500/20'
+                : 'bg-white text-[#0c1f57] border-pink-100 shadow-xs'
             }`}
           >
-            <Search className="w-3.5 h-3.5" />
+            <Search className="w-3.5 h-3.5 shrink-0" />
             <span>Search</span>
           </button>
           <button
             onClick={() => setTab('saved')}
-            className={`flex items-center justify-center gap-1.5 py-2 px-2 rounded-full text-xs font-bold transition ${
-              tab === 'saved' ? 'bg-sweet-btn text-white shadow' : 'text-[#0c1f57]'
+            className={`flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-2xl text-[11px] font-bold border transition ${
+              tab === 'saved'
+                ? 'bg-sweet-btn text-white border-transparent shadow-md shadow-pink-500/20'
+                : 'bg-white text-[#0c1f57] border-pink-100 shadow-xs'
             }`}
           >
-            <Bookmark className="w-3.5 h-3.5" />
-            <span className="truncate">Saved Searches</span>
+            <Bookmark className="w-3.5 h-3.5 shrink-0" />
+            <span className="whitespace-nowrap">Saved Searches</span>
           </button>
           <button
             onClick={() => setTab('shortlist')}
-            className={`flex items-center justify-center gap-1.5 py-2 px-2 rounded-full text-xs font-bold transition ${
-              tab === 'shortlist' ? 'bg-sweet-btn text-white shadow' : 'text-[#0c1f57]'
+            className={`flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-2xl text-[11px] font-bold border transition ${
+              tab === 'shortlist'
+                ? 'bg-sweet-btn text-white border-transparent shadow-md shadow-pink-500/20'
+                : 'bg-white text-[#0c1f57] border-pink-100 shadow-xs'
             }`}
           >
-            <Star className="w-3.5 h-3.5" />
-            <span className="truncate">My Shortlist</span>
+            <Star className="w-3.5 h-3.5 shrink-0" />
+            <span className="whitespace-nowrap">My Shortlist</span>
           </button>
         </div>
+
+        {/* Gender Quick Toggle: All | Girls | Boys */}
+        {tab !== 'saved' && (
+          <div className="grid grid-cols-3 gap-2">
+            {(
+              [
+                { id: 'All', label: 'All Profiles' },
+                { id: 'Female', label: 'Brides (Girls)' },
+                { id: 'Male', label: 'Grooms (Boys)' },
+              ] as const
+            ).map((g) => (
+              <button
+                key={g.id}
+                onClick={() => setGenderFilter(g.id)}
+                className={`py-1.5 px-2 rounded-xl text-[11px] font-bold border transition ${
+                  genderFilter === g.id
+                    ? 'bg-pink-50 text-[#ec0075] border-[#ec0075]'
+                    : 'bg-white/90 text-[#0c1f57]/75 border-slate-200/80'
+                }`}
+              >
+                {g.label}
+              </button>
+            ))}
+          </div>
+        )}
 
         {tab === 'saved' ? (
           <div className="space-y-3 pt-1">
@@ -422,8 +458,6 @@ export const MatchesScreen: React.FC = () => {
           </div>
         </div>
       )}
-
-      <BottomNav />
     </div>
   );
 };

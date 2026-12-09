@@ -25,8 +25,8 @@ export const BottomNav: React.FC = () => {
   ];
 
   return (
-    <nav className="sticky bottom-0 z-30 px-3 pb-safe pt-2 bg-gradient-to-t from-[#fdf4fa] via-[#fdf4fa]/95 to-transparent shrink-0">
-      <div className="bg-white rounded-[24px] shadow-[0_6px_28px_rgba(12,31,87,0.12)] border border-pink-100/80 px-2 py-1.5 flex items-center justify-between">
+    <nav className="fixed sm:sticky bottom-0 left-0 right-0 z-40 px-3 pb-2.5 pt-1.5 bg-gradient-to-t from-[#fdf4fa] via-[#fdf4fa]/95 to-transparent shrink-0 pointer-events-none">
+      <div className="max-w-[420px] mx-auto bg-white rounded-[22px] shadow-[0_6px_28px_rgba(12,31,87,0.14)] border border-pink-100/90 px-2 py-1.5 flex items-center justify-between pointer-events-auto">
         {items.map((item) => {
           const Icon = item.icon;
           const active =
@@ -40,16 +40,16 @@ export const BottomNav: React.FC = () => {
               onClick={() => navigate(item.id)}
               className={`relative flex flex-col items-center justify-center py-1.5 px-3 rounded-2xl transition-all duration-200 ${
                 active
-                  ? 'bg-sweet-btn text-white shadow-md shadow-pink-500/25 scale-[1.03]'
+                  ? 'bg-sweet-btn text-white shadow-md shadow-pink-500/25'
                   : 'text-[#0c1f57]/75 hover:text-[#ec0075]'
               }`}
             >
               <Icon className={`w-5 h-5 ${active ? 'stroke-[2.3]' : 'stroke-[1.9]'}`} />
-              <span className="text-[11px] font-semibold mt-0.5 leading-tight">
+              <span className="text-[11px] font-semibold mt-0.5 leading-none">
                 {item.label}
               </span>
               {!active && item.badge !== undefined && item.badge > 0 && (
-                <span className="absolute top-1 right-2 min-w-[16px] h-[16px] px-1 rounded-full bg-[#ec0075] text-white text-[9px] font-bold flex items-center justify-center">
+                <span className="absolute top-0.5 right-2 min-w-[16px] h-[16px] px-1 rounded-full bg-[#ec0075] text-white text-[9px] font-bold flex items-center justify-center">
                   {item.badge}
                 </span>
               )}

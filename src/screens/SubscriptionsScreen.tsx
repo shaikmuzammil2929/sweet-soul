@@ -78,7 +78,7 @@ export const SubscriptionsScreen: React.FC = () => {
     <div className="flex flex-col min-h-[100dvh] sm:min-h-[780px] bg-sweet-canvas">
       <BrandHeader leftAction="back" />
 
-      <div className="flex-1 px-4 pb-8 space-y-4 overflow-y-auto">
+      <div className="flex-1 px-4 pb-24 space-y-4 overflow-y-auto">
         {/* Title Row */}
         <div className="text-center">
           <div className="inline-flex items-center justify-center gap-2">

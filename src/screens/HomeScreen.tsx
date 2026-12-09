@@ -32,7 +32,7 @@ export const HomeScreen: React.FC = () => {
     <div className="flex flex-col min-h-[100dvh] sm:min-h-[780px] bg-sweet-canvas">
       <BrandHeader leftAction="menu" rightAction="notifications" />
 
-      <main className="flex-1 px-4 pb-4 space-y-3.5 overflow-y-auto">
+      <main className="flex-1 px-4 pb-24 space-y-3.5 overflow-y-auto">
         {/* Greeting Row */}
         <div className="flex items-center gap-3.5 pt-1">
           <button
@@ -195,8 +195,6 @@ export const HomeScreen: React.FC = () => {
           </div>
         </div>
       </main>
-
-      <BottomNav />
     </div>
   );
 };

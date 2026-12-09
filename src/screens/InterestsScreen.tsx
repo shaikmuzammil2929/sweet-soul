@@ -38,7 +38,7 @@ export const InterestsScreen: React.FC = () => {
     <div className="flex flex-col min-h-[100dvh] sm:min-h-[780px] bg-sweet-canvas">
       <BrandHeader leftAction="back" />
 
-      <main className="flex-1 px-4 pb-4 space-y-3.5 overflow-y-auto">
+      <main className="flex-1 px-4 pb-24 space-y-3.5 overflow-y-auto">
         <h1 className="text-[22px] font-extrabold text-center text-[#0c1f57]">Interests</h1>
 
         {/* Segmented Tabs: Received (12) | Sent (8) | Accepted (5) */}
@@ -192,8 +192,6 @@ export const InterestsScreen: React.FC = () => {
           )}
         </div>
       </main>
-
-      <BottomNav />
     </div>
   );
 };
