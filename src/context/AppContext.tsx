@@ -172,7 +172,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       ]);
       if (secRes?.sections) setSections(secRes.sections);
       if (planRes?.plans?.length) setPlans(planRes.plans);
-      if (setRes?.settings) setPlatformSettings(setRes.settings);
+      if (setRes?.settings) {
+        setPlatformSettings(setRes.settings);
+        const iconEl = document.querySelector<HTMLLinkElement>("link[rel='icon']");
+        if (iconEl && setRes.settings.favicon_url) {
+          iconEl.href = setRes.settings.favicon_url;
+        }
+      }
     } catch {
       // Fallback to local defaults if backend is offline
     }

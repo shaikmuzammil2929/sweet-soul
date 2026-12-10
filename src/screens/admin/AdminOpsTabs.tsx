@@ -597,17 +597,52 @@ export const SettingsTab: React.FC<{
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-4 pt-2">
-            <div className="border border-dashed border-slate-300 rounded-2xl p-3 bg-slate-50">
-              <img src={form.logo_url || '/assets/logo.png'} alt="Logo" className="h-14 w-auto object-contain" />
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
+            <div className="flex flex-wrap items-center gap-4">
+              <div className="border border-dashed border-slate-300 rounded-2xl p-3 bg-slate-50">
+                <img src={form.logo_url || '/assets/logo.png'} alt="Logo" className="h-14 w-auto object-contain" />
+              </div>
+              <div className="space-y-1.5">
+                <div className="text-xs font-extrabold text-[#0c1f57]">Platform Logo</div>
+                <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-pink-50 text-xs font-bold text-[#0c1f57] cursor-pointer">
+                  <Upload className="w-3.5 h-3.5 text-[#ec0075]" />
+                  <span>{uploadingLogo ? 'Uploading to AWS S3...' : 'Change Logo (AWS S3)'}</span>
+                  <input type="file" accept="image/*" className="hidden" onChange={(e) => handleS3LogoUpload(e.target.files?.[0])} />
+                </label>
+                <p className="text-[10px] text-slate-400">Recommended: 512 × 512 px (PNG, JPG)</p>
+              </div>
             </div>
-            <div className="space-y-1.5">
-              <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-pink-50 text-xs font-bold text-[#0c1f57] cursor-pointer">
-                <Upload className="w-3.5 h-3.5 text-[#ec0075]" />
-                <span>{uploadingLogo ? 'Uploading to AWS S3...' : 'Upload Logo to AWS S3'}</span>
-                <input type="file" accept="image/*" className="hidden" onChange={(e) => handleS3LogoUpload(e.target.files?.[0])} />
-              </label>
-              <p className="text-[10px] text-slate-400">Uploads directly to S3 bucket &quot;sweetsoul&quot; & updates header live.</p>
+
+            <div className="flex flex-wrap items-center gap-4">
+              <div className="border border-dashed border-slate-300 rounded-2xl p-3 bg-slate-50">
+                <img src={form.favicon_url || '/assets/logo.png'} alt="Favicon" className="h-12 w-12 object-contain rounded-lg" />
+              </div>
+              <div className="space-y-1.5">
+                <div className="text-xs font-extrabold text-[#0c1f57]">Favicon</div>
+                <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-pink-50 text-xs font-bold text-[#0c1f57] cursor-pointer">
+                  <Upload className="w-3.5 h-3.5 text-[#ec0075]" />
+                  <span>Change Favicon</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={async (e) => {
+                      const f = e.target.files?.[0];
+                      if (!f) return;
+                      try {
+                        const res = await api.uploadToS3(f);
+                        setForm((prev) => ({ ...prev, favicon_url: res.url }));
+                        await api.patchSettings({ favicon_url: res.url });
+                        await refreshPublicConfig();
+                        showToast('Favicon uploaded & updated!');
+                      } catch (err: any) {
+                        showToast(err.message);
+                      }
+                    }}
+                  />
+                </label>
+                <p className="text-[10px] text-slate-400">Recommended: 32 × 32 px (ICO, PNG)</p>
+              </div>
             </div>
           </div>
 
