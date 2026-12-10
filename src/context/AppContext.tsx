@@ -121,7 +121,9 @@ const DEFAULT_FILTERS: MatchFilters = {
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [screen, setScreen] = useState<ScreenName>('splash');
+  const initialIsAdmin =
+    typeof window !== 'undefined' && window.location.pathname.startsWith('/admin');
+  const [screen, setScreen] = useState<ScreenName>(initialIsAdmin ? 'admin' : 'splash');
   const [history, setHistory] = useState<ScreenName[]>([]);
   const [selectedProfileId, setSelectedProfileId] = useState<string>('p-priya');
   const [selectedChatId, setSelectedChatId] = useState<string>('chat-rohit');
@@ -209,6 +211,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
     setHistory((prev) => [...prev.slice(-15), screen]);
     setScreen(nextScreen);
+    if (typeof window !== 'undefined') {
+      const targetPath = nextScreen === 'admin' ? '/admin' : '/';
+      if (window.location.pathname !== targetPath) {
+        window.history.pushState({}, '', targetPath);
+      }
+    }
     setDrawerOpen(false);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
