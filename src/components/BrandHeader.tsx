@@ -13,7 +13,7 @@ export const BrandHeader: React.FC<BrandHeaderProps> = ({
   rightAction = 'none',
   onSearchClick,
 }) => {
-  const { goBack, setDrawerOpen, navigate, notifications } = useApp();
+  const { goBack, setDrawerOpen, navigate, notifications, platformSettings } = useApp();
   const unreadCount = notifications.filter((n) => !n.read).length;
 
   return (
@@ -47,8 +47,8 @@ export const BrandHeader: React.FC<BrandHeaderProps> = ({
           className="flex items-center justify-center bg-white/95 backdrop-blur-sm px-3.5 py-1 rounded-full shadow-md border border-white/60 active:scale-95 transition"
         >
           <img
-            src="/assets/logo.png"
-            alt="Sweet Souls Matrimony"
+            src={platformSettings.logo_url || '/assets/logo.png'}
+            alt={platformSettings.platform_name || 'Sweet Souls Matrimony'}
             className="h-8 w-auto object-contain"
           />
         </button>

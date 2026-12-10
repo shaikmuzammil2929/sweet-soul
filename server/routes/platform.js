@@ -1,0 +1,185 @@
+import express from 'express';
+import multer from 'multer';
+import { S3Client, PutObjectCommand } from '@aws-sdk/client-s3';
+import { db, logAudit } from '../db.js';
+import { requireAdmin } from '../middleware/auth.js';
+import { decryptSecret } from '../crypto.js';
+import { invalidateCache } from '../redis.js';
+
+const router = express.Router();
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024 } });
+
+// Initialize extra tables for two-way sync (offers/coupons, notifications, tickets, settings)
+db.exec(`
+  CREATE TABLE IF NOT EXISTS offers_coupons (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    type TEXT NOT NULL,
+    discount TEXT NOT NULL,
+    applicable_on TEXT NOT NULL,
+    validity TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'Active',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS broadcast_notifications (
+    id TEXT PRIMARY KEY,
+    title TEXT NOT NULL,
+    message TEXT NOT NULL,
+    type TEXT NOT NULL,
+    audience TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'Sent',
+    reach TEXT NOT NULL DEFAULT '100%',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS support_tickets (
+    id TEXT PRIMARY KEY,
+    member_name TEXT NOT NULL,
+    member_id TEXT NOT NULL,
+    email TEXT,
+    phone TEXT,
+    subject TEXT NOT NULL,
+    category TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'Open',
+    messages_json TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS general_settings (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    platform_name TEXT NOT NULL,
+    tagline TEXT NOT NULL,
+    admin_email TEXT NOT NULL,
+    support_email TEXT NOT NULL,
+    contact_number TEXT NOT NULL,
+    timezone TEXT NOT NULL,
+    logo_url TEXT NOT NULL,
+    favicon_url TEXT NOT NULL,
+    seo_description TEXT NOT NULL,
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+`);
+
+// Seed defaults if empty
+const offerCount = db.prepare('SELECT COUNT(*) as c FROM offers_coupons').get().c;
+if (offerCount === 0) {
+  const ins = db.prepare('INSERT INTO offers_coupons (id, name, type, discount, applicable_on, validity, status) VALUES (?, ?, ?, ?, ?, ?, ?)');
+  ins.run('off-1', 'New Year Special', 'Offer', '30% OFF', 'All Plans', 'Dec 01, 2026 - Jan 15, 2027', 'Active');
+  ins.run('off-2', 'FESTIVE50', 'Coupon', '₹500 OFF', 'Gold & Above', 'Dec 05, 2026 - Dec 31, 2026', 'Active');
+  ins.run('off-3', 'WELCOME10', 'Coupon', '10% OFF', 'All Plans', 'Dec 01, 2026 - Dec 31, 2026', 'Active');
+  ins.run('off-4', 'COUPLE20', 'Coupon', '20% OFF', 'Gold & Platinum', 'Dec 10, 2026 - Jan 10, 2027', 'Scheduled');
+}
+
+const settingsCount = db.prepare('SELECT COUNT(*) as c FROM general_settings').get().c;
+if (settingsCount === 0) {
+  db.prepare(`
+    INSERT INTO general_settings (id, platform_name, tagline, admin_email, support_email, contact_number, timezone, logo_url, favicon_url, seo_description)
+    VALUES (1, 'Sweet Souls Matrimony', 'Find Your Perfect Life Partner', 'admin@sweetsouls.com', 'support@sweetsouls.com', '+91 98765 43210', '(GMT+05:30) India Standard Time', '/assets/logo.png', '/assets/logo.png', 'A trusted matrimony platform to find your perfect life partner with verified profiles, safe communication and smart match suggestions.')
+  `).run();
+}
+
+// Public General Settings
+router.get('/settings/public', (_req, res) => {
+  const row = db.prepare('SELECT * FROM general_settings WHERE id = 1').get();
+  res.json({ settings: row });
+});
+
+router.patch('/settings', requireAdmin(), async (req, res) => {
+  const cur = db.prepare('SELECT * FROM general_settings WHERE id = 1').get();
+  const b = req.body || {};
+  db.prepare(`
+    UPDATE general_settings SET
+      platform_name = ?, tagline = ?, admin_email = ?, support_email = ?,
+      contact_number = ?, timezone = ?, logo_url = ?, favicon_url = ?,
+      seo_description = ?, updated_at = datetime('now')
+    WHERE id = 1
+  `).run(
+    b.platform_name ?? cur.platform_name,
+    b.tagline ?? cur.tagline,
+    b.admin_email ?? cur.admin_email,
+    b.support_email ?? cur.support_email,
+    b.contact_number ?? cur.contact_number,
+    b.timezone ?? cur.timezone,
+    b.logo_url ?? cur.logo_url,
+    b.favicon_url ?? cur.favicon_url,
+    b.seo_description ?? cur.seo_description
+  );
+  await invalidateCache('sections:public');
+  logAudit(req.admin.email, 'UPDATE_SETTINGS', 'general_settings', 'Updated platform settings');
+  res.json({ settings: db.prepare('SELECT * FROM general_settings WHERE id = 1').get() });
+});
+
+// Offers & Coupons
+router.get('/offers', (_req, res) => {
+  res.json({ offers: db.prepare('SELECT * FROM offers_coupons ORDER BY created_at DESC').all() });
+});
+
+router.post('/offers', requireAdmin(), (req, res) => {
+  const { name, type = 'Coupon', discount, applicable_on = 'All Plans', validity = 'Dec 2026', status = 'Active' } = req.body || {};
+  if (!name || !discount) return res.status(400).json({ error: 'Name and discount required' });
+  const id = `off-${Date.now()}`;
+  db.prepare('INSERT INTO offers_coupons (id, name, type, discount, applicable_on, validity, status) VALUES (?, ?, ?, ?, ?, ?, ?)').run(
+    id, name, type, discount, applicable_on, validity, status
+  );
+  logAudit(req.admin.email, 'CREATE_OFFER', name, discount);
+  res.status(201).json({ offer: db.prepare('SELECT * FROM offers_coupons WHERE id = ?').get(id) });
+});
+
+router.delete('/offers/:id', requireAdmin(), (req, res) => {
+  db.prepare('DELETE FROM offers_coupons WHERE id = ?').run(req.params.id);
+  res.json({ ok: true });
+});
+
+// Broadcast Notifications
+router.get('/notifications', (_req, res) => {
+  res.json({ notifications: db.prepare('SELECT * FROM broadcast_notifications ORDER BY created_at DESC').all() });
+});
+
+router.post('/notifications', requireAdmin(), (req, res) => {
+  const { title, message, type = 'Match', audience = 'All Members', status = 'Sent' } = req.body || {};
+  if (!title || !message) return res.status(400).json({ error: 'Title and message required' });
+  const id = `notif-${Date.now()}`;
+  db.prepare('INSERT INTO broadcast_notifications (id, title, message, type, audience, status, reach) VALUES (?, ?, ?, ?, ?, ?, ?)').run(
+    id, title, message, type, audience, status, '12,540 (100%)'
+  );
+  logAudit(req.admin.email, 'SEND_NOTIFICATION', title, audience);
+  res.status(201).json({ notification: db.prepare('SELECT * FROM broadcast_notifications WHERE id = ?').get(id) });
+});
+
+router.delete('/notifications/:id', requireAdmin(), (req, res) => {
+  db.prepare('DELETE FROM broadcast_notifications WHERE id = ?').run(req.params.id);
+  res.json({ ok: true });
+});
+
+// AWS S3 Background Upload (for Logo, Banners, Profile Photos)
+router.post('/s3/upload', requireAdmin(), upload.single('file'), async (req, res) => {
+  if (!req.file) return res.status(400).json({ error: 'No file uploaded' });
+  const awsRow = db.prepare("SELECT * FROM api_keys WHERE provider = 'aws_s3' AND active = 1 LIMIT 1").get();
+  const accessKeyId = awsRow?.key_id || process.env.AWS_ACCESS_KEY_ID;
+  const secretAccessKey = awsRow ? decryptSecret(awsRow.encrypted_secret) : process.env.AWS_SECRET_ACCESS_KEY;
+  const region = process.env.AWS_REGION || 'ap-south-2';
+  const bucket = process.env.AWS_S3_BUCKET || 'sweetsoul';
+
+  if (!accessKeyId || !secretAccessKey) {
+    return res.status(400).json({ error: 'AWS S3 credentials not configured' });
+  }
+
+  try {
+    const key = `uploads/${Date.now()}-${req.file.originalname.replace(/\s+/g, '_')}`;
+    const s3 = new S3Client({ region, credentials: { accessKeyId, secretAccessKey } });
+    await s3.send(new PutObjectCommand({
+      Bucket: bucket,
+      Key: key,
+      Body: req.file.buffer,
+      ContentType: req.file.mimetype,
+    }));
+    const url = `https://${bucket}.s3.${region}.amazonaws.com/${key}`;
+    logAudit(req.admin.email, 'S3_UPLOAD', key, bucket);
+    res.json({ ok: true, url, key });
+  } catch (err) {
+    res.status(500).json({ error: `S3 upload failed: ${err.message}` });
+  }
+});
+
+export default router;

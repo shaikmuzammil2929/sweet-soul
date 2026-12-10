@@ -162,13 +162,17 @@ export const SupportScreen: React.FC = () => {
 };
 
 export const StaticPageScreen: React.FC = () => {
-  const { staticSlug } = useApp();
+  const { staticSlug, sections } = useApp();
+
+  const aboutSec = sections.static_about?.fields || {};
+  const termsSec = sections.static_terms?.fields || {};
 
   const contentMap: Record<string, { title: string; body: string[] }> = {
     about: {
-      title: 'About Sweet Souls Matrimony',
+      title: aboutSec.heading || 'About Sweet Souls Matrimony',
       body: [
-        'Sweet Souls Matrimony is a trusted matchmaking platform designed to help individuals and families find compatible life partners with dignity, privacy, and verified profiles.',
+        aboutSec.body ||
+          'Sweet Souls Matrimony is a trusted matchmaking platform designed to help individuals and families find compatible life partners with dignity, privacy, and verified profiles.',
         'Every profile undergoes verification checks, and our smart preference matching ensures meaningful connections.',
       ],
     },
@@ -182,22 +186,22 @@ export const StaticPageScreen: React.FC = () => {
     terms: {
       title: 'Terms & Conditions',
       body: [
-        '1. Members must be 18+ (female) or 21+ (male) and legally eligible for marriage.',
-        '2. Subscription plans are valid for the selected duration (3, 6, or 12 months) with defined profile and contact view quotas.',
-        '3. Misuse, harassment, or fake profiles result in immediate account termination.',
+        termsSec.termsText ||
+          '1. Members must be 18+ (female) or 21+ (male) and legally eligible for marriage. Subscription plans are valid for the selected duration with defined profile and contact view quotas.',
       ],
     },
     privacy: {
       title: 'Privacy Policy',
       body: [
-        'Your personal details, photos, and contact numbers are protected with strict role-based and subscription-based access controls.',
-        'You can choose to show photos to all members, subscribers only, or on request.',
+        termsSec.privacyText ||
+          'Your personal details, photos, and contact numbers are protected with strict role-based and subscription-based access controls.',
       ],
     },
     refund: {
       title: 'Refund Policy',
       body: [
-        'Subscription fees are non-refundable once contact views or chat benefits have been utilized. Duplicate transactions are refunded within 5–7 business days.',
+        termsSec.refundText ||
+          'Subscription fees are non-refundable once contact views or chat benefits have been utilized. Duplicate transactions are refunded within 5–7 business days.',
       ],
     },
   };

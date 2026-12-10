@@ -11,6 +11,7 @@ import planRoutes from './routes/plans.js';
 import keyRoutes from './routes/keys.js';
 import paymentRoutes from './routes/payments.js';
 import monitoringRoutes from './routes/monitoring.js';
+import platformRoutes from './routes/platform.js';
 
 initDatabase();
 initRedis();
@@ -33,6 +34,7 @@ app.use('/api/plans', planRoutes);
 app.use('/api/admin/integrations', keyRoutes);
 app.use('/api/payments', paymentRoutes);
 app.use('/api/admin/monitoring', monitoringRoutes);
+app.use('/api/platform', platformRoutes);
 
 // Serve built frontend in production if dist/ exists (non-Vercel)
 const distDir = path.resolve(process.cwd(), 'dist');

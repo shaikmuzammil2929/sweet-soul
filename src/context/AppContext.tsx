@@ -78,12 +78,27 @@ interface AppContextType {
   markAllNotificationsRead: () => void;
   tickets: SupportTicket[];
   createTicket: (subject: string, category: string, message: string) => void;
-  // Admin actions
+  // Admin actions (two-way synced with website)
   approveMember: (profileId: string) => void;
   toggleBlockMemberAdmin: (profileId: string) => void;
+  featureProfileAdmin: (profileId: string) => void;
+  deleteProfileAdmin: (profileId: string) => void;
   addMemberAdmin: (member: Omit<MemberProfile, 'id' | 'memberId'>) => void;
-  // Live CMS Sections from Backend
+  sendAdminNotification: (title: string, message: string, type?: NotificationItem['type']) => void;
+  replyTicketAdmin: (ticketId: string, reply: string, status?: SupportTicket['status']) => void;
+  // Live CMS Sections & General Settings from Backend
   sections: Record<string, { enabled: boolean; fields: Record<string, any> }>;
+  platformSettings: {
+    platform_name: string;
+    tagline: string;
+    admin_email: string;
+    support_email: string;
+    contact_number: string;
+    timezone: string;
+    logo_url: string;
+    favicon_url: string;
+    seo_description: string;
+  };
   refreshPublicConfig: () => Promise<void>;
   toast: string | null;
   showToast: (msg: string) => void;
@@ -133,16 +148,29 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [notifications, setNotifications] = useState<NotificationItem[]>(INITIAL_NOTIFICATIONS);
   const [tickets, setTickets] = useState<SupportTicket[]>(INITIAL_TICKETS);
   const [sections, setSections] = useState<Record<string, { enabled: boolean; fields: Record<string, any> }>>({});
+  const [platformSettings, setPlatformSettings] = useState({
+    platform_name: 'Sweet Souls Matrimony',
+    tagline: 'Find Your Perfect Life Partner',
+    admin_email: 'admin@sweetsouls.com',
+    support_email: 'support@sweetsouls.com',
+    contact_number: '+91 98765 43210',
+    timezone: '(GMT+05:30) India Standard Time',
+    logo_url: '/assets/logo.png',
+    favicon_url: '/assets/logo.png',
+    seo_description: 'A trusted matrimony platform to find your perfect life partner with verified profiles, safe communication and smart match suggestions.',
+  });
   const [toast, setToast] = useState<string | null>(null);
 
   const refreshPublicConfig = async () => {
     try {
-      const [secRes, planRes] = await Promise.all([
+      const [secRes, planRes, setRes] = await Promise.all([
         api.getPublicSections(),
         api.getPublicPlans(),
+        api.getPublicSettings(),
       ]);
       if (secRes?.sections) setSections(secRes.sections);
       if (planRes?.plans?.length) setPlans(planRes.plans);
+      if (setRes?.settings) setPlatformSettings(setRes.settings);
     } catch {
       // Fallback to local defaults if backend is offline
     }
@@ -378,10 +406,41 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const newMember: MemberProfile = {
       ...member,
       id: `p-${Date.now()}`,
-      memberId: `SS${Math.floor(103000 + Math.random() * 9000)}`,
+      memberId: `SSM${Math.floor(10522 + Math.random() * 900)}`,
     };
     setProfiles((prev) => [newMember, ...prev]);
     showToast('New member profile added by Admin');
+  };
+
+  const featureProfileAdmin = (profileId: string) => {
+    setProfiles((prev) =>
+      prev.map((p) => (p.id === profileId ? { ...p, highlighted: !p.highlighted } : p))
+    );
+    showToast('Profile featured status updated on website');
+  };
+
+  const deleteProfileAdmin = (profileId: string) => {
+    setProfiles((prev) => prev.filter((p) => p.id !== profileId));
+    showToast('Member profile removed');
+  };
+
+  const sendAdminNotification = (title: string, message: string, type: NotificationItem['type'] = 'system') => {
+    const item: NotificationItem = {
+      id: `n-${Date.now()}`,
+      title,
+      message,
+      time: 'Just now',
+      type,
+      read: false,
+    };
+    setNotifications((prev) => [item, ...prev]);
+  };
+
+  const replyTicketAdmin = (ticketId: string, reply: string, status: SupportTicket['status'] = 'Resolved') => {
+    setTickets((prev) =>
+      prev.map((t) => (t.id === ticketId ? { ...t, reply, status } : t))
+    );
+    showToast(`Reply sent to ticket ${ticketId}`);
   };
 
   return (
@@ -432,8 +491,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         createTicket,
         approveMember,
         toggleBlockMemberAdmin,
+        featureProfileAdmin,
+        deleteProfileAdmin,
         addMemberAdmin,
+        sendAdminNotification,
+        replyTicketAdmin,
         sections,
+        platformSettings,
         refreshPublicConfig,
         toast,
         showToast,

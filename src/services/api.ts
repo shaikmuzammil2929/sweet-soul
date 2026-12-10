@@ -109,4 +109,24 @@ export const api = {
     request<{ ok: boolean; refundId: string }>(`/api/payments/admin/${id}/refund`, { method: 'POST' }, true),
   getMonitoring: () => request<{ services: any; redisLogs: any[]; auditLogs: any[] }>('/api/admin/monitoring', {}, true),
   testRedis: () => request<{ ok: boolean; status: string; pong?: string; error?: string }>('/api/admin/monitoring/test-redis', { method: 'POST' }, true),
+
+  // Platform Settings, Offers, Broadcast Notifications, AWS S3 Upload
+  getPublicSettings: () => request<{ settings: any }>('/api/platform/settings/public'),
+  patchSettings: (body: any) =>
+    request<{ settings: any }>('/api/platform/settings', { method: 'PATCH', body: JSON.stringify(body) }, true),
+  getOffers: () => request<{ offers: any[] }>('/api/platform/offers'),
+  createOffer: (body: any) =>
+    request<{ offer: any }>('/api/platform/offers', { method: 'POST', body: JSON.stringify(body) }, true),
+  deleteOffer: (id: string) =>
+    request(`/api/platform/offers/${id}`, { method: 'DELETE' }, true),
+  getBroadcastNotifications: () => request<{ notifications: any[] }>('/api/platform/notifications'),
+  sendBroadcastNotification: (body: any) =>
+    request<{ notification: any }>('/api/platform/notifications', { method: 'POST', body: JSON.stringify(body) }, true),
+  deleteBroadcastNotification: (id: string) =>
+    request(`/api/platform/notifications/${id}`, { method: 'DELETE' }, true),
+  uploadToS3: (file: File) => {
+    const fd = new FormData();
+    fd.append('file', file);
+    return request<{ ok: boolean; url: string; key: string }>('/api/platform/s3/upload', { method: 'POST', body: fd }, true);
+  },
 };
