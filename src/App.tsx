@@ -18,6 +18,8 @@ import {
 } from './screens/NotificationsAndSupportScreen';
 import { AdminPanelScreen } from './screens/AdminPanelScreen';
 import { BottomNav } from './components/BottomNav';
+import { TodayMatchesSwipeModal } from './components/TodayMatchesSwipeModal';
+import { InterestAcceptedModal } from './components/InterestAcceptedModal';
 import { ScreenName } from './types/matrimony';
 
 const AppRouter: React.FC = () => {
@@ -103,6 +105,8 @@ const AppRouter: React.FC = () => {
       <div className="relative w-full sm:max-w-[420px] min-h-[100dvh] sm:min-h-[780px] sm:max-h-[860px] bg-sweet-canvas sm:rounded-[38px] sm:shadow-[0_24px_60px_rgba(12,31,87,0.18)] sm:border-[6px] sm:border-white overflow-x-hidden overflow-y-auto no-scrollbar flex flex-col">
         {renderScreen()}
         {screen !== 'splash' && screen !== 'auth' && screen !== 'onboarding' && <BottomNav />}
+        <TodayMatchesSwipeModal />
+        <InterestAcceptedModal />
         <SideDrawer />
       </div>
 

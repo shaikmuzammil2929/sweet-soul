@@ -100,6 +100,11 @@ interface AppContextType {
     seo_description: string;
   };
   refreshPublicConfig: () => Promise<void>;
+  // Popups (Today's Matches Swipe & Interest Accepted Celebration)
+  showSwipeModal: boolean;
+  setShowSwipeModal: (open: boolean) => void;
+  acceptedPopupMemberId: string | null;
+  setAcceptedPopupMemberId: (id: string | null) => void;
   toast: string | null;
   showToast: (msg: string) => void;
 }
@@ -150,6 +155,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [notifications, setNotifications] = useState<NotificationItem[]>(INITIAL_NOTIFICATIONS);
   const [tickets, setTickets] = useState<SupportTicket[]>(INITIAL_TICKETS);
   const [sections, setSections] = useState<Record<string, { enabled: boolean; fields: Record<string, any> }>>({});
+  const [showSwipeModal, setShowSwipeModal] = useState(false);
+  const [acceptedPopupMemberId, setAcceptedPopupMemberId] = useState<string | null>(null);
   const [platformSettings, setPlatformSettings] = useState({
     platform_name: 'Sweet Souls Matrimony',
     tagline: 'Find Your Perfect Life Partner',
@@ -242,6 +249,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const loginUser = (_phoneOrEmail: string) => {
     setIsAuthenticated(true);
+    setShowSwipeModal(true);
     showToast('Welcome back to Sweet Souls Matrimony!');
     navigate('home');
   };
@@ -316,10 +324,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const respondInterest = (interestId: string, action: 'accepted' | 'declined') => {
+    const target = interests.find((i) => i.id === interestId);
     setInterests((prev) =>
       prev.map((item) => (item.id === interestId ? { ...item, status: action } : item))
     );
-    showToast(action === 'accepted' ? 'Interest accepted! You can now connect.' : 'Interest declined.');
+    if (action === 'accepted' && target) {
+      setAcceptedPopupMemberId(target.profileId);
+    } else {
+      showToast('Interest declined.');
+    }
   };
 
   const withdrawInterest = (interestId: string) => {
@@ -513,6 +526,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         sections,
         platformSettings,
         refreshPublicConfig,
+        showSwipeModal,
+        setShowSwipeModal,
+        acceptedPopupMemberId,
+        setAcceptedPopupMemberId,
         toast,
         showToast,
       }}
