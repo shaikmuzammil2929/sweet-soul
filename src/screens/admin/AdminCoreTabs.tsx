@@ -791,8 +791,13 @@ export const RevenueTab: React.FC<{
   const { payments, showToast } = useApp();
   const [filter, setFilter] = useState<'all' | 'paid' | 'created' | 'refunded'>('all');
   const [trendRange, setTrendRange] = useState<'week' | 'month' | 'year'>('week');
+  const [dateRange, setDateRange] = useState('Dec 01, 2026 – Dec 10, 2026');
+  const [showAddPay, setShowAddPay] = useState(false);
+  const [manualPays, setManualPays] = useState<any[]>([]);
+  const [payForm, setPayForm] = useState({ member: '', memberId: 'SS10522', plan: 'gold', amount: 1899, method: 'UPI' });
 
   const allRows = [
+    ...manualPays,
     ...transactions.map((t) => ({
       id: t.id,
       txnId: t.razorpay_payment_id || t.razorpay_order_id,
@@ -837,7 +842,20 @@ export const RevenueTab: React.FC<{
           <p className="text-xs text-slate-500">Track total revenue, Razorpay Test Mode transactions, invoices and refunds.</p>
         </div>
         <div className="inline-flex items-center gap-2 bg-white px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-bold text-[#0c1f57]">
-          <Calendar className="w-3.5 h-3.5" /> Dec 01, 2026 – Dec 10, 2026
+          <Calendar className="w-3.5 h-3.5 text-[#ec0075]" />
+          <select
+            value={dateRange}
+            onChange={(e) => {
+              setDateRange(e.target.value);
+              showToast(`Filtered revenue for ${e.target.value}`);
+            }}
+            className="bg-transparent focus:outline-none font-bold cursor-pointer"
+          >
+            <option>Dec 01, 2026 – Dec 10, 2026</option>
+            <option>Last 7 Days</option>
+            <option>This Month (Dec 2026)</option>
+            <option>This Year (2026)</option>
+          </select>
         </div>
       </div>
 
@@ -937,9 +955,12 @@ export const RevenueTab: React.FC<{
             </button>
           ))}
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <button onClick={exportCsv} className="px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold text-[#0c1f57] flex items-center gap-1.5">
             <Download className="w-3.5 h-3.5 text-[#ec0075]" /> Export (Excel / CSV)
+          </button>
+          <button onClick={() => setShowAddPay(true)} className="px-3.5 py-2 rounded-xl bg-sweet-btn text-white text-xs font-bold flex items-center gap-1.5 shadow">
+            <Plus className="w-3.5 h-3.5" /> Add Payment
           </button>
         </div>
       </div>
@@ -998,6 +1019,56 @@ export const RevenueTab: React.FC<{
           </tbody>
         </table>
       </div>
+
+      {showAddPay && (
+        <div className="fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-4">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              setManualPays((prev) => [
+                {
+                  id: `mpay-${Date.now()}`,
+                  txnId: `TXN_SS_${Math.floor(995000 + Math.random() * 4000)}`,
+                  member: payForm.member,
+                  memberId: payForm.memberId,
+                  plan: payForm.plan,
+                  amount: Number(payForm.amount),
+                  method: payForm.method,
+                  status: 'paid',
+                  date: '10 Dec 2026',
+                  canRefund: false,
+                },
+                ...prev,
+              ]);
+              setShowAddPay(false);
+              setPayForm({ member: '', memberId: 'SS10522', plan: 'gold', amount: 1899, method: 'UPI' });
+              showToast('Manual payment recorded');
+            }}
+            className="bg-white rounded-3xl p-5 w-full max-w-md space-y-3 shadow-2xl"
+          >
+            <div className="flex justify-between items-center">
+              <h3 className="text-base font-extrabold text-[#0c1f57]">Add Manual Payment</h3>
+              <button type="button" onClick={() => setShowAddPay(false)}><X className="w-5 h-5 text-slate-400" /></button>
+            </div>
+            <input required placeholder="Member Name" value={payForm.member} onChange={(e) => setPayForm({ ...payForm, member: e.target.value })} className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold" />
+            <div className="grid grid-cols-2 gap-2">
+              <select value={payForm.plan} onChange={(e) => setPayForm({ ...payForm, plan: e.target.value })} className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold">
+                <option value="silver">Silver (₹999)</option>
+                <option value="gold">Gold (₹1,899)</option>
+                <option value="platinum">Platinum (₹2,999)</option>
+              </select>
+              <input type="number" required value={payForm.amount} onChange={(e) => setPayForm({ ...payForm, amount: Number(e.target.value) })} className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold" />
+            </div>
+            <select value={payForm.method} onChange={(e) => setPayForm({ ...payForm, method: e.target.value })} className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold">
+              <option value="UPI">UPI</option>
+              <option value="Card">Credit / Debit Card</option>
+              <option value="Net Banking">Net Banking</option>
+              <option value="Cash">Cash / Bank Transfer</option>
+            </select>
+            <button type="submit" className="w-full bg-sweet-btn text-white font-bold py-2.5 rounded-full text-xs">Record Payment</button>
+          </form>
+        </div>
+      )}
     </div>
   );
 };

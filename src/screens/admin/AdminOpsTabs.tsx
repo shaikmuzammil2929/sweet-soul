@@ -2,16 +2,27 @@ import React, { useState } from 'react';
 import {
   Activity,
   Bell,
+  Calendar,
   Check,
   CheckCircle2,
   Clock,
+  Copy,
   Eye,
   FileSpreadsheet,
+  FileText,
+  Filter,
+  Flag,
   HelpCircle,
   KeyRound,
+  Layers,
+  Mail,
+  MessageSquare,
   MousePointerClick,
+  Plus,
+  Search,
   Send,
   ShieldAlert,
+  Star,
   Trash2,
   Upload,
   Users,
@@ -28,13 +39,42 @@ export const NotificationsTab: React.FC<{
   setBroadcasts: React.Dispatch<React.SetStateAction<any[]>>;
 }> = ({ broadcasts, setBroadcasts }) => {
   const { sendAdminNotification, showToast } = useApp();
+  const [subTab, setSubTab] = useState<'all' | 'sent' | 'scheduled' | 'drafts' | 'templates'>('all');
+  const [search, setSearch] = useState('');
+  const [typeFilter, setTypeFilter] = useState('All');
+  const [scheduleMode, setScheduleMode] = useState<'now' | 'later'>('now');
   const [form, setForm] = useState({ title: '', message: '', type: 'Match', audience: 'All Members' });
+
+  const defaultRows = [
+    { id: 'def-1', title: 'New Match Found! 💕', message: 'You have 5 new matches. Check now!', type: 'Match', audience: 'All Members', sentOn: 'Dec 09, 2026 10:24 AM', status: 'Sent', reach: '12,480 (98.9%)' },
+    { id: 'def-2', title: 'Plan Expiring Soon ⏰', message: 'Your subscription will expire in 3 days.', type: 'Subscription', audience: 'Subscribed Members', sentOn: 'Dec 08, 2026 06:18 PM', status: 'Sent', reach: '3,240 (96.1%)' },
+    { id: 'def-3', title: 'Special Offer - 30% OFF 🎉', message: 'Upgrade your plan now and save 30%!', type: 'Offer', audience: 'All Members', sentOn: 'Dec 07, 2026 05:43 PM', status: 'Sent', reach: '11,920 (94.8%)' },
+    { id: 'def-4', title: 'Profile Verified ✅', message: 'Your profile has been verified successfully.', type: 'Verification', audience: 'Selected Members', sentOn: 'Dec 07, 2026 02:11 PM', status: 'Sent', reach: '1,280 (100%)' },
+    { id: 'def-5', title: 'New Message Received ✉️', message: 'You have a new message from Priya.', type: 'Message', audience: 'All Members', sentOn: 'Dec 06, 2026 11:45 AM', status: 'Sent', reach: '9,840 (93.7%)' },
+    { id: 'def-6', title: 'Profile Viewed 👀', message: 'Someone viewed your profile.', type: 'Profile View', audience: 'All Members', sentOn: 'Dec 05, 2026 07:30 PM', status: 'Sent', reach: '8,760 (92.1%)' },
+  ];
+
+  const allNotifs = [
+    ...broadcasts.map((b) => ({
+      ...b,
+      sentOn: b.created_at || 'Just now',
+      reach: b.reach || '12,540 (100%)',
+    })),
+    ...defaultRows,
+  ].filter((n) => {
+    if (search && !n.title.toLowerCase().includes(search.toLowerCase()) && !n.message.toLowerCase().includes(search.toLowerCase())) return false;
+    if (typeFilter !== 'All' && n.type !== typeFilter) return false;
+    return true;
+  });
 
   const handleSend = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.title.trim() || !form.message.trim()) return;
     try {
-      const res = await api.sendBroadcastNotification(form);
+      const res = await api.sendBroadcastNotification({
+        ...form,
+        status: scheduleMode === 'now' ? 'Sent' : 'Scheduled',
+      });
       setBroadcasts((prev) => [res.notification, ...prev]);
       sendAdminNotification(form.title, form.message, form.type.toLowerCase() as any);
       setForm({ title: '', message: '', type: 'Match', audience: 'All Members' });
@@ -46,9 +86,19 @@ export const NotificationsTab: React.FC<{
 
   return (
     <div className="space-y-4">
-      <div>
-        <h2 className="text-lg font-extrabold text-[#0c1f57]">Notifications</h2>
-        <p className="text-xs text-slate-500">Send and manage push/in-app notifications to members.</p>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 className="text-lg font-extrabold text-[#0c1f57]">Notifications</h2>
+          <p className="text-xs text-slate-500">Send and manage notifications to members.</p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <button onClick={() => setSubTab('templates')} className="px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold text-[#0c1f57] flex items-center gap-1.5">
+            <Layers className="w-3.5 h-3.5" /> Notification Templates
+          </button>
+          <button onClick={() => document.getElementById('notif-title-input')?.focus()} className="px-4 py-2 rounded-xl bg-sweet-btn text-white text-xs font-bold flex items-center gap-1.5 shadow">
+            <Plus className="w-4 h-4" /> Create Notification
+          </button>
+        </div>
       </div>
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -58,69 +108,138 @@ export const NotificationsTab: React.FC<{
         <MiniKpi icon={<MousePointerClick className="w-5 h-5 text-[#0a4bb5]" />} iconBg="bg-blue-50" label="Clicked" value="7,480" trend="72.5%" />
       </div>
 
+      <div className="flex flex-wrap gap-2">
+        {(
+          [
+            { id: 'all', label: 'All Notifications', icon: Layers },
+            { id: 'sent', label: 'Sent', icon: Send },
+            { id: 'scheduled', label: 'Scheduled', icon: Calendar },
+            { id: 'drafts', label: 'Drafts', icon: FileText },
+            { id: 'templates', label: 'Templates', icon: Copy },
+          ] as const
+        ).map((t) => {
+          const Icon = t.icon;
+          return (
+            <button
+              key={t.id}
+              onClick={() => setSubTab(t.id)}
+              className={`px-3.5 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 ${
+                subTab === t.id ? 'bg-sweet-btn text-white shadow' : 'bg-white text-[#0c1f57] border border-slate-200'
+              }`}
+            >
+              <Icon className="w-3.5 h-3.5" />
+              <span>{t.label}</span>
+            </button>
+          );
+        })}
+      </div>
+
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        <div className="lg:col-span-8 bg-white rounded-2xl border border-slate-200 overflow-x-auto">
-          <table className="w-full text-left text-xs min-w-[600px]">
-            <thead className="bg-slate-50 text-slate-500 font-bold border-b border-slate-200">
-              <tr>
-                <th className="p-3">Title & Message</th>
-                <th className="p-3">Type</th>
-                <th className="p-3">Audience</th>
-                <th className="p-3">Status</th>
-                <th className="p-3 text-right">Action</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {broadcasts.map((n) => (
-                <tr key={n.id}>
-                  <td className="p-3">
-                    <div className="font-extrabold text-[#0c1f57]">{n.title}</div>
-                    <div className="text-[11px] text-slate-500">{n.message}</div>
-                  </td>
-                  <td className="p-3"><span className="px-2 py-0.5 rounded-full bg-pink-50 text-[#ec0075] text-[10px] font-bold">{n.type}</span></td>
-                  <td className="p-3 text-slate-600">{n.audience}</td>
-                  <td className="p-3"><span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-bold">{n.status}</span></td>
-                  <td className="p-3 text-right">
-                    <button
-                      onClick={async () => {
-                        await api.deleteBroadcastNotification(n.id);
-                        setBroadcasts((prev) => prev.filter((x) => x.id !== n.id));
-                      }}
-                      className="text-rose-600 p-1"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  </td>
-                </tr>
-              ))}
-              {broadcasts.length === 0 && (
+        <div className="lg:col-span-8 space-y-3">
+          <div className="bg-white rounded-2xl p-2.5 border border-slate-200 flex flex-wrap gap-2">
+            <div className="flex-1 min-w-[160px] flex items-center bg-slate-50 rounded-xl px-3 py-1.5 border border-slate-200">
+              <Search className="w-3.5 h-3.5 text-slate-400 mr-2" />
+              <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search by title or message..." className="w-full bg-transparent text-xs focus:outline-none" />
+            </div>
+            <select value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)} className="px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-bold">
+              <option value="All">Type: All</option>
+              <option value="Match">Match</option>
+              <option value="Subscription">Subscription</option>
+              <option value="Offer">Offer</option>
+              <option value="Verification">Verification</option>
+            </select>
+          </div>
+
+          <div className="bg-white rounded-2xl border border-slate-200 overflow-x-auto">
+            <table className="w-full text-left text-xs min-w-[650px]">
+              <thead className="bg-slate-50 text-slate-500 font-bold border-b border-slate-200">
                 <tr>
-                  <td colSpan={5} className="p-6 text-center text-slate-400">
-                    Use the Create Notification form to broadcast live to the website.
-                  </td>
+                  <th className="p-3">Title & Message</th>
+                  <th className="p-3">Type</th>
+                  <th className="p-3">Audience</th>
+                  <th className="p-3">Sent On</th>
+                  <th className="p-3">Status</th>
+                  <th className="p-3">Reach</th>
+                  <th className="p-3 text-right">Actions</th>
                 </tr>
-              )}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {allNotifs.map((n) => (
+                  <tr key={n.id}>
+                    <td className="p-3">
+                      <div className="font-extrabold text-[#0c1f57]">{n.title}</div>
+                      <div className="text-[11px] text-slate-500">{n.message}</div>
+                    </td>
+                    <td className="p-3"><span className="px-2 py-0.5 rounded-full bg-pink-50 text-[#ec0075] text-[10px] font-bold">{n.type}</span></td>
+                    <td className="p-3 text-slate-600">{n.audience}</td>
+                    <td className="p-3 text-slate-500 text-[11px]">{n.sentOn}</td>
+                    <td className="p-3"><span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-bold">● {n.status}</span></td>
+                    <td className="p-3 font-bold text-[#0c1f57]">{n.reach}</td>
+                    <td className="p-3 text-right">
+                      <div className="inline-flex gap-1">
+                        <button onClick={() => setForm({ title: n.title, message: n.message, type: n.type, audience: n.audience })} title="Duplicate to form" className="p-1 text-slate-500 hover:text-[#ec0075]">
+                          <Copy className="w-3.5 h-3.5" />
+                        </button>
+                        {!String(n.id).startsWith('def-') && (
+                          <button
+                            onClick={async () => {
+                              await api.deleteBroadcastNotification(n.id);
+                              setBroadcasts((prev) => prev.filter((x) => x.id !== n.id));
+                            }}
+                            className="text-rose-600 p-1"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
 
-        <form onSubmit={handleSend} className="lg:col-span-4 bg-white rounded-2xl p-4 border border-slate-200 space-y-3">
+        <form onSubmit={handleSend} className="lg:col-span-4 bg-white rounded-2xl p-4 border border-slate-200 space-y-3 h-fit">
           <h3 className="text-sm font-extrabold text-[#0c1f57] flex items-center gap-2">
             <Bell className="w-4 h-4 text-[#ec0075]" /> Create Notification
           </h3>
-          <input required placeholder="Title *" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold" />
-          <textarea required rows={3} placeholder="Enter notification message..." value={form.message} onChange={(e) => setForm({ ...form, message: e.target.value })} className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold resize-none" />
-          <select value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })} className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold">
-            <option value="Match">Match</option>
-            <option value="Subscription">Subscription</option>
-            <option value="Offer">Offer</option>
-            <option value="System">System</option>
-          </select>
-          <select value={form.audience} onChange={(e) => setForm({ ...form, audience: e.target.value })} className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold">
-            <option value="All Members">All Members</option>
-            <option value="Subscribed Members">Subscribed Members</option>
-            <option value="Free Members">Free Members</option>
-          </select>
+          <div>
+            <label className="text-[11px] font-bold text-[#0c1f57]">Title *</label>
+            <input id="notif-title-input" required placeholder="Enter notification title" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} className="w-full mt-1 px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold" />
+          </div>
+          <div>
+            <label className="text-[11px] font-bold text-[#0c1f57]">Message *</label>
+            <textarea required maxLength={200} rows={3} placeholder="Enter notification message..." value={form.message} onChange={(e) => setForm({ ...form, message: e.target.value })} className="w-full mt-1 px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold resize-none" />
+            <div className="text-right text-[10px] text-slate-400">{form.message.length} / 200</div>
+          </div>
+          <div>
+            <label className="text-[11px] font-bold text-[#0c1f57]">Notification Type *</label>
+            <select value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })} className="w-full mt-1 px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold">
+              <option value="Match">Match</option>
+              <option value="Subscription">Subscription</option>
+              <option value="Offer">Offer</option>
+              <option value="System">System</option>
+            </select>
+          </div>
+          <div>
+            <label className="text-[11px] font-bold text-[#0c1f57]">Send To *</label>
+            <select value={form.audience} onChange={(e) => setForm({ ...form, audience: e.target.value })} className="w-full mt-1 px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold">
+              <option value="All Members">All Members</option>
+              <option value="Subscribed Members">Subscribed Members</option>
+              <option value="Free Members">Free Members</option>
+            </select>
+          </div>
+          <div className="flex items-center gap-4 text-xs font-bold text-[#0c1f57]">
+            <label className="flex items-center gap-1.5 cursor-pointer">
+              <input type="radio" checked={scheduleMode === 'now'} onChange={() => setScheduleMode('now')} className="accent-[#ec0075]" />
+              Send Now
+            </label>
+            <label className="flex items-center gap-1.5 cursor-pointer">
+              <input type="radio" checked={scheduleMode === 'later'} onChange={() => setScheduleMode('later')} className="accent-[#ec0075]" />
+              Schedule for Later
+            </label>
+          </div>
           <button type="submit" className="w-full bg-sweet-btn text-white font-bold py-2.5 rounded-full text-xs flex items-center justify-center gap-1.5 shadow">
             <Send className="w-3.5 h-3.5" /> Send Notification
           </button>
@@ -217,29 +336,72 @@ export const ReportsMonitoringTab: React.FC<{
 /* -------------------------------------------------------------------------- */
 export const SupportEnquiriesTab: React.FC = () => {
   const { tickets, replyTicketAdmin } = useApp();
+  const [subTab, setSubTab] = useState<'Support Tickets' | 'General Enquiries' | 'Feedback' | 'Complaint'>('Support Tickets');
+  const [search, setSearch] = useState('');
   const [selectedId, setSelectedId] = useState(tickets[0]?.id || '');
   const [replyText, setReplyText] = useState('');
 
-  const activeTicket = tickets.find((t) => t.id === selectedId) || tickets[0];
+  const visibleTickets = tickets.filter((t) => {
+    if (search && !t.subject.toLowerCase().includes(search.toLowerCase()) && !t.id.toLowerCase().includes(search.toLowerCase())) return false;
+    return true;
+  });
+
+  const activeTicket = visibleTickets.find((t) => t.id === selectedId) || visibleTickets[0];
 
   return (
     <div className="space-y-4">
       <div>
         <h2 className="text-lg font-extrabold text-[#0c1f57]">Support & Enquiries Management</h2>
-        <p className="text-xs text-slate-500">View and respond to member support tickets (replies sync live to the website).</p>
+        <p className="text-xs text-slate-500">View, respond and manage member support tickets and enquiries.</p>
       </div>
 
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
-        <MiniKpi icon={<HelpCircle className="w-5 h-5 text-[#ec0075]" />} iconBg="bg-pink-50" label="Total Tickets" value={tickets.length + 427} />
-        <MiniKpi icon={<CheckCircle2 className="w-5 h-5 text-emerald-600" />} iconBg="bg-emerald-50" label="Resolved" value={tickets.filter((t) => t.status === 'Resolved').length + 311} />
+        <MiniKpi icon={<HelpCircle className="w-5 h-5 text-[#ec0075]" />} iconBg="bg-pink-50" label="Total Tickets" value={tickets.length + 424} />
+        <MiniKpi icon={<CheckCircle2 className="w-5 h-5 text-emerald-600" />} iconBg="bg-emerald-50" label="Resolved" value={tickets.filter((t) => t.status === 'Resolved').length + 310} />
         <MiniKpi icon={<Clock className="w-5 h-5 text-amber-500" />} iconBg="bg-amber-50" label="In Progress" value={64} />
         <MiniKpi icon={<ShieldAlert className="w-5 h-5 text-rose-500" />} iconBg="bg-rose-50" label="Open" value={tickets.filter((t) => t.status === 'Open').length + 27} />
         <MiniKpi icon={<Users className="w-5 h-5 text-purple-600" />} iconBg="bg-purple-50" label="New (Today)" value={24} />
       </div>
 
+      {/* 4 Sub-tabs with Icons matching image copy 25.png */}
+      <div className="flex flex-wrap gap-2">
+        {(
+          [
+            { id: 'Support Tickets', icon: MessageSquare },
+            { id: 'General Enquiries', icon: Mail },
+            { id: 'Feedback', icon: Star },
+            { id: 'Complaint', icon: Flag },
+          ] as const
+        ).map((t) => {
+          const Icon = t.icon;
+          return (
+            <button
+              key={t.id}
+              onClick={() => setSubTab(t.id)}
+              className={`px-3.5 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 ${
+                subTab === t.id ? 'bg-sweet-btn text-white shadow' : 'bg-white text-[#0c1f57] border border-slate-200'
+              }`}
+            >
+              <Icon className="w-3.5 h-3.5" />
+              <span>{t.id}</span>
+            </button>
+          );
+        })}
+      </div>
+
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        <div className="lg:col-span-5 bg-white rounded-2xl p-3 border border-slate-200 space-y-2">
-          {tickets.map((t) => (
+        <div className="lg:col-span-5 bg-white rounded-2xl p-3 border border-slate-200 space-y-2.5">
+          <div className="flex gap-2">
+            <div className="flex-1 flex items-center bg-slate-50 rounded-xl px-3 py-1.5 border border-slate-200">
+              <Search className="w-3.5 h-3.5 text-slate-400 mr-2" />
+              <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search by ticket ID, subject..." className="w-full bg-transparent text-xs focus:outline-none" />
+            </div>
+            <button className="px-3 py-1.5 rounded-xl bg-sweet-btn text-white text-xs font-bold inline-flex items-center gap-1">
+              <Filter className="w-3 h-3" /> Filter
+            </button>
+          </div>
+
+          {visibleTickets.map((t) => (
             <button
               key={t.id}
               onClick={() => setSelectedId(t.id)}
@@ -248,13 +410,13 @@ export const SupportEnquiriesTab: React.FC = () => {
               }`}
             >
               <div className="flex justify-between items-center text-xs font-extrabold text-[#0c1f57]">
-                <span>{t.id}</span>
-                <span className={`px-2 py-0.5 rounded-full text-[10px] ${t.status === 'Resolved' ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-600'}`}>
-                  {t.status}
+                <span>#{t.id}</span>
+                <span className={`px-2 py-0.5 rounded-full text-[10px] ${t.status === 'Resolved' ? 'bg-emerald-50 text-emerald-700' : t.status === 'In Progress' ? 'bg-blue-50 text-[#0a4bb5]' : 'bg-rose-50 text-rose-600'}`}>
+                  ● {t.status}
                 </span>
               </div>
               <div className="text-xs font-bold text-[#0c1f57] mt-1">{t.subject}</div>
-              <div className="text-[11px] text-slate-500 truncate">{t.message}</div>
+              <div className="text-[11px] text-slate-500 truncate">{t.createdAt} • {t.message}</div>
             </button>
           ))}
         </div>
@@ -263,24 +425,33 @@ export const SupportEnquiriesTab: React.FC = () => {
           {activeTicket ? (
             <>
               <div className="space-y-3">
-                <div className="flex justify-between items-center border-b border-slate-100 pb-2">
+                <div className="flex flex-wrap justify-between items-center gap-2 border-b border-slate-100 pb-2.5">
                   <div>
                     <h3 className="text-sm font-extrabold text-[#0c1f57]">Ticket #{activeTicket.id}</h3>
                     <p className="text-xs text-slate-500">{activeTicket.subject} • {activeTicket.category}</p>
                   </div>
-                  <span className="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-bold">
-                    {activeTicket.status}
+                  <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold ${activeTicket.status === 'Resolved' ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-600'}`}>
+                    ● {activeTicket.status}
                   </span>
                 </div>
 
-                <div className="bg-pink-50/50 rounded-xl p-3 text-xs text-[#0c1f57]">
+                <div className="bg-slate-50 rounded-xl p-2.5 flex flex-wrap justify-between gap-2 text-[11px] text-slate-600 border border-slate-100">
+                  <span><strong>Member:</strong> Priya Reddy (SSM10520)</span>
+                  <span><strong>Created:</strong> {activeTicket.createdAt}</span>
+                </div>
+
+                <div className="text-xs font-extrabold text-[#0c1f57] flex items-center gap-1.5">
+                  <MessageSquare className="w-3.5 h-3.5 text-[#ec0075]" /> Conversation
+                </div>
+
+                <div className="bg-pink-50/60 rounded-xl p-3 text-xs text-[#0c1f57]">
                   <strong className="block text-[11px] text-[#ec0075] mb-0.5">Member Message:</strong>
                   {activeTicket.message}
                 </div>
 
                 {activeTicket.reply && (
-                  <div className="bg-blue-50/60 rounded-xl p-3 text-xs text-[#0c1f57]">
-                    <strong className="block text-[11px] text-[#0a4bb5] mb-0.5">Support Team Reply:</strong>
+                  <div className="bg-blue-50/70 rounded-xl p-3 text-xs text-[#0c1f57]">
+                    <strong className="block text-[11px] text-[#0a4bb5] mb-0.5">Support Team:</strong>
                     {activeTicket.reply}
                   </div>
                 )}

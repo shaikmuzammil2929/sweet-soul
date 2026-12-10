@@ -831,9 +831,35 @@ export const INITIAL_NOTIFICATIONS: NotificationItem[] = [
 
 export const INITIAL_TICKETS: SupportTicket[] = [
   {
+    id: 'SSM-4587',
+    subject: 'Not able to view matches',
+    category: 'Support Tickets',
+    status: 'Open',
+    createdAt: 'Today, 11:24 AM',
+    message: 'Hello, I am not able to view new matches in my account since today morning. Please help.',
+  },
+  {
+    id: 'SSM-4586',
+    subject: 'Subscription payment failed',
+    category: 'Support Tickets',
+    status: 'In Progress',
+    createdAt: 'Today, 10:18 AM',
+    message: 'My UPI payment got debited while upgrading to Gold plan. Please check order status.',
+    reply: 'Hi Rahul, we are verifying the Razorpay order ID and will update shortly.',
+  },
+  {
+    id: 'SSM-4585',
+    subject: 'How to upgrade my plan?',
+    category: 'General Enquiries',
+    status: 'Resolved',
+    createdAt: 'Yesterday, 6:40 PM',
+    message: 'Can I upgrade from Silver to Gold mid-cycle?',
+    reply: 'Yes! Open Subscription Plans and select Gold to upgrade immediately.',
+  },
+  {
     id: 'TKT-1042',
     subject: 'Horoscope PDF upload query',
-    category: 'Profile & Verification',
+    category: 'Support Tickets',
     status: 'Resolved',
     createdAt: '02 Dec 2026',
     message: 'Can I upload a scanned Tamil Jathagam PDF in step 5?',
