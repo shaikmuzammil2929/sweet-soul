@@ -31,7 +31,6 @@ export type AdminNavId =
   | 'profiles'
   | 'content'
   | 'notifications'
-  | 'reports'
   | 'support'
   | 'settings';
 
@@ -60,7 +59,6 @@ export const ADMIN_NAV_ITEMS: {
   { id: 'profiles', label: 'Profile Management', icon: UserCheck },
   { id: 'content', label: 'Content Management', icon: FileText },
   { id: 'notifications', label: 'Notifications', icon: Bell },
-  { id: 'reports', label: 'Reports & Analytics', icon: Activity },
   { id: 'support', label: 'Support & Enquiries', icon: HelpCircle },
   { id: 'settings', label: 'Settings', icon: Settings },
 ];

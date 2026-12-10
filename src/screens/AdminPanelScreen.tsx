@@ -17,7 +17,6 @@ import {
 } from './admin/AdminEngagementTabs';
 import {
   NotificationsTab,
-  ReportsMonitoringTab,
   SettingsTab,
   SupportEnquiriesTab,
 } from './admin/AdminOpsTabs';
@@ -225,9 +224,6 @@ export const AdminPanelScreen: React.FC = () => {
       )}
       {activeTab === 'notifications' && (
         <NotificationsTab broadcasts={broadcasts} setBroadcasts={setBroadcasts} />
-      )}
-      {activeTab === 'reports' && (
-        <ReportsMonitoringTab monitoring={monitoring} setMonitoring={setMonitoring} />
       )}
       {activeTab === 'support' && <SupportEnquiriesTab />}
       {activeTab === 'settings' && (

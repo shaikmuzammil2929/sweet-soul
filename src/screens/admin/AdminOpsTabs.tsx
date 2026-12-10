@@ -3,12 +3,18 @@ import {
   Activity,
   Bell,
   Check,
+  CheckCircle2,
+  Clock,
+  Eye,
   FileSpreadsheet,
+  HelpCircle,
   KeyRound,
+  MousePointerClick,
   Send,
   ShieldAlert,
   Trash2,
   Upload,
+  Users,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { api } from '../../services/api';
@@ -46,10 +52,10 @@ export const NotificationsTab: React.FC<{
       </div>
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <MiniKpi label="Total Sent" value={12540 + broadcasts.length} />
-        <MiniKpi label="Delivered" value="11,840 (94.4%)" />
-        <MiniKpi label="Opened" value="10,320 (82.2%)" />
-        <MiniKpi label="Clicked" value="7,480 (72.5%)" />
+        <MiniKpi icon={<Send className="w-5 h-5 text-[#ec0075]" />} iconBg="bg-pink-50" label="Total Sent" value={(12540 + broadcasts.length).toLocaleString('en-IN')} />
+        <MiniKpi icon={<CheckCircle2 className="w-5 h-5 text-emerald-600" />} iconBg="bg-emerald-50" label="Delivered" value="11,840" trend="94.4%" />
+        <MiniKpi icon={<Eye className="w-5 h-5 text-amber-500" />} iconBg="bg-amber-50" label="Opened" value="10,320" trend="82.2%" />
+        <MiniKpi icon={<MousePointerClick className="w-5 h-5 text-[#0a4bb5]" />} iconBg="bg-blue-50" label="Clicked" value="7,480" trend="72.5%" />
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
@@ -224,11 +230,11 @@ export const SupportEnquiriesTab: React.FC = () => {
       </div>
 
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
-        <MiniKpi label="Total Tickets" value={tickets.length + 427} />
-        <MiniKpi label="Resolved" value={tickets.filter((t) => t.status === 'Resolved').length + 311} />
-        <MiniKpi label="In Progress" value={64} />
-        <MiniKpi label="Open" value={tickets.filter((t) => t.status === 'Open').length + 27} />
-        <MiniKpi label="New (Today)" value={24} />
+        <MiniKpi icon={<HelpCircle className="w-5 h-5 text-[#ec0075]" />} iconBg="bg-pink-50" label="Total Tickets" value={tickets.length + 427} />
+        <MiniKpi icon={<CheckCircle2 className="w-5 h-5 text-emerald-600" />} iconBg="bg-emerald-50" label="Resolved" value={tickets.filter((t) => t.status === 'Resolved').length + 311} />
+        <MiniKpi icon={<Clock className="w-5 h-5 text-amber-500" />} iconBg="bg-amber-50" label="In Progress" value={64} />
+        <MiniKpi icon={<ShieldAlert className="w-5 h-5 text-rose-500" />} iconBg="bg-rose-50" label="Open" value={tickets.filter((t) => t.status === 'Open').length + 27} />
+        <MiniKpi icon={<Users className="w-5 h-5 text-purple-600" />} iconBg="bg-purple-50" label="New (Today)" value={24} />
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
