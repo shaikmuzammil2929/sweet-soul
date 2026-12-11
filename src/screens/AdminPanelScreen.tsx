@@ -12,14 +12,17 @@ import {
 import {
   ContentManagementTab,
   MatchesInterestsTab,
-  PlansOffersTab,
-  ProfilesManagementTab,
 } from './admin/AdminEngagementTabs';
 import {
   NotificationsTab,
   SettingsTab,
   SupportEnquiriesTab,
 } from './admin/AdminOpsTabs';
+import {
+  FraudDetectionTab,
+  ProfileApprovalTab,
+  RolesPermissionsTab,
+} from './admin/AdminSecurityTabs';
 
 export const AdminPanelScreen: React.FC = () => {
   const { navigate, showToast } = useApp();
@@ -206,16 +209,9 @@ export const AdminPanelScreen: React.FC = () => {
       {activeTab === 'revenue' && (
         <RevenueTab transactions={transactions} setTransactions={setTransactions} />
       )}
-      {activeTab === 'plans-offers' && (
-        <PlansOffersTab
-          adminPlans={adminPlans}
-          setAdminPlans={setAdminPlans}
-          offers={offers}
-          setOffers={setOffers}
-        />
-      )}
       {activeTab === 'matches-interests' && <MatchesInterestsTab />}
-      {activeTab === 'profiles' && <ProfilesManagementTab />}
+      {activeTab === 'profile-approval' && <ProfileApprovalTab />}
+      {activeTab === 'fraud-detection' && <FraudDetectionTab />}
       {activeTab === 'content' && (
         <ContentManagementTab
           sectionsList={sectionsList}
@@ -226,6 +222,7 @@ export const AdminPanelScreen: React.FC = () => {
         <NotificationsTab broadcasts={broadcasts} setBroadcasts={setBroadcasts} />
       )}
       {activeTab === 'support' && <SupportEnquiriesTab />}
+      {activeTab === 'roles-permissions' && <RolesPermissionsTab />}
       {activeTab === 'settings' && (
         <SettingsTab
           keys={keys}

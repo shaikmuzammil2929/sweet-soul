@@ -219,9 +219,9 @@ export const DashboardTab: React.FC<{
           <div className="grid grid-cols-3 gap-2.5">
             {[
               { label: 'Add Member', icon: UserPlus, bg: 'bg-pink-50 text-[#ec0075]', tab: 'members' as AdminNavId },
-              { label: 'Create Plan', icon: Layers, bg: 'bg-blue-50 text-[#0a4bb5]', tab: 'plans-offers' as AdminNavId },
+              { label: 'Subscriptions', icon: Layers, bg: 'bg-blue-50 text-[#0a4bb5]', tab: 'subscriptions' as AdminNavId },
               { label: 'Send Notice', icon: Megaphone, bg: 'bg-amber-50 text-amber-600', tab: 'notifications' as AdminNavId },
-              { label: 'Approve IDs', icon: CheckCircle2, bg: 'bg-emerald-50 text-emerald-600', tab: 'profiles' as AdminNavId },
+              { label: 'Approve IDs', icon: CheckCircle2, bg: 'bg-emerald-50 text-emerald-600', tab: 'profile-approval' as AdminNavId },
               { label: 'Edit Content', icon: ImageIcon, bg: 'bg-purple-50 text-purple-600', tab: 'content' as AdminNavId },
               { label: 'Revenue', icon: BarChart3, bg: 'bg-sky-50 text-sky-600', tab: 'revenue' as AdminNavId },
             ].map((qa) => {

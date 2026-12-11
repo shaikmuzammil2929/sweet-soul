@@ -14,7 +14,8 @@ import {
   Menu,
   Search,
   Settings,
-  Tag,
+  Shield,
+  ShieldAlert,
   UserCheck,
   Users,
   X,
@@ -26,12 +27,13 @@ export type AdminNavId =
   | 'members'
   | 'subscriptions'
   | 'revenue'
-  | 'plans-offers'
   | 'matches-interests'
-  | 'profiles'
+  | 'profile-approval'
+  | 'fraud-detection'
   | 'content'
   | 'notifications'
   | 'support'
+  | 'roles-permissions'
   | 'settings';
 
 interface AdminLayoutProps {
@@ -54,12 +56,13 @@ export const ADMIN_NAV_ITEMS: {
   { id: 'members', label: 'Members', icon: Users },
   { id: 'subscriptions', label: 'Subscriptions', icon: Crown },
   { id: 'revenue', label: 'Revenue & Payments', icon: DollarSign },
-  { id: 'plans-offers', label: 'Plans & Offers', icon: Tag },
   { id: 'matches-interests', label: 'Matches & Interests', icon: Heart },
-  { id: 'profiles', label: 'Profile Management', icon: UserCheck },
+  { id: 'profile-approval', label: 'Profile Approval', icon: UserCheck },
+  { id: 'fraud-detection', label: 'Fraud Detection', icon: ShieldAlert },
   { id: 'content', label: 'Content Management', icon: FileText },
   { id: 'notifications', label: 'Notifications', icon: Bell },
   { id: 'support', label: 'Support & Enquiries', icon: HelpCircle },
+  { id: 'roles-permissions', label: 'Roles & Permissions', icon: Shield },
   { id: 'settings', label: 'Settings', icon: Settings },
 ];
 
