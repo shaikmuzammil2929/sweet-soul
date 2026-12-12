@@ -152,24 +152,24 @@ export const SubscriptionsScreen: React.FC = () => {
     <div className="flex flex-col min-h-[100dvh] sm:min-h-[780px] bg-sweet-canvas">
       <BrandHeader leftAction="back" />
 
-      <div className="flex-1 px-4 pb-24 space-y-4 overflow-y-auto">
+      <div className="flex-1 px-4 pb-24 space-y-2.5 overflow-y-auto">
         <div className="text-center">
           <div className="inline-flex items-center justify-center gap-2">
-            <Crown className="w-6 h-6 text-amber-400 fill-amber-400" />
-            <h1 className="text-[22px] font-extrabold text-[#0c1f57]">
+            <Crown className="w-5 h-5 text-amber-400 fill-amber-400" />
+            <h1 className="text-[20px] font-extrabold text-[#0c1f57]">
               {sec.pageTitle || 'Subscription Plans'}
             </h1>
           </div>
-          <h2 className="text-[17px] font-extrabold text-[#0c1f57] mt-1">
+          <h2 className="text-[15px] font-extrabold text-[#0c1f57] mt-0.5">
             {sec.heading || 'Choose a Plan that Suits You'}
           </h2>
-          <p className="text-xs font-medium text-[#0c1f57]/75 mt-0.5">
+          <p className="text-[11px] font-medium text-[#0c1f57]/75">
             {sec.subtitle || 'Unlock more features and find your perfect match faster.'}
           </p>
         </div>
 
         {/* Plan Cards */}
-        <div className="space-y-3">
+        <div className="space-y-2.5">
           {plans
             .filter((p) => p.active)
             .map((plan) => {
@@ -178,7 +178,7 @@ export const SubscriptionsScreen: React.FC = () => {
                 <div
                   key={plan.id}
                   onClick={() => setSelectedPlan(plan.id)}
-                  className={`relative bg-white rounded-[22px] p-3.5 flex items-center gap-3 cursor-pointer transition ${
+                  className={`relative bg-white rounded-[20px] p-3 flex items-center gap-3 cursor-pointer transition ${
                     isSelected
                       ? 'border-2 border-[#ec0075] shadow-[0_6px_20px_rgba(236,0,117,0.14)] bg-pink-50/20'
                       : 'border border-pink-100/80 shadow-sm'
@@ -263,7 +263,7 @@ export const SubscriptionsScreen: React.FC = () => {
         <button
           disabled={processing}
           onClick={handleContinue}
-          className="w-full bg-sweet-btn text-white font-bold text-base py-3.5 rounded-full shadow-lg shadow-pink-500/30 flex items-center justify-center gap-2 active:scale-[0.98] transition disabled:opacity-70"
+          className="w-full bg-sweet-btn text-white font-bold text-sm py-3 rounded-full shadow-lg shadow-pink-500/30 flex items-center justify-center gap-2 active:scale-[0.98] transition disabled:opacity-70"
         >
           {processing ? (
             <>
