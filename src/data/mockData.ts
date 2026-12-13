@@ -692,7 +692,7 @@ export const INITIAL_CHATS: ChatThread[] = [
 export const INITIAL_PLANS: SubscriptionPlan[] = [
   {
     id: 'free',
-    name: 'Free',
+    name: 'Free Soul',
     price: 0,
     validityLabel: 'Lifetime',
     validityDays: 3650,
@@ -709,7 +709,7 @@ export const INITIAL_PLANS: SubscriptionPlan[] = [
   },
   {
     id: 'silver',
-    name: 'Silver',
+    name: 'Silver Soul',
     price: 999,
     validityLabel: '3 Months',
     validityDays: 90,
@@ -726,7 +726,7 @@ export const INITIAL_PLANS: SubscriptionPlan[] = [
   },
   {
     id: 'gold',
-    name: 'Gold',
+    name: 'Gold Soul',
     price: 1899,
     validityLabel: '6 Months',
     validityDays: 180,
@@ -744,7 +744,7 @@ export const INITIAL_PLANS: SubscriptionPlan[] = [
   },
   {
     id: 'platinum',
-    name: 'Platinum',
+    name: 'Platinum Soul',
     price: 2999,
     validityLabel: '12 Months',
     validityDays: 365,

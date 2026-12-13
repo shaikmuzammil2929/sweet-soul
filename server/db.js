@@ -336,7 +336,7 @@ function seedInitialData() {
     const defaultPlans = [
       {
         id: 'free',
-        name: 'Free',
+        name: 'Free Soul',
         price: 0,
         validity_label: 'Lifetime',
         validity_days: 3650,
@@ -346,7 +346,7 @@ function seedInitialData() {
       },
       {
         id: 'silver',
-        name: 'Silver',
+        name: 'Silver Soul',
         price: 999,
         validity_label: '3 Months',
         validity_days: 90,
@@ -356,7 +356,7 @@ function seedInitialData() {
       },
       {
         id: 'gold',
-        name: 'Gold',
+        name: 'Gold Soul',
         price: 1899,
         validity_label: '6 Months',
         validity_days: 180,
@@ -366,7 +366,7 @@ function seedInitialData() {
       },
       {
         id: 'platinum',
-        name: 'Platinum',
+        name: 'Platinum Soul',
         price: 2999,
         validity_label: '12 Months',
         validity_days: 365,
@@ -382,6 +382,12 @@ function seedInitialData() {
     for (const p of defaultPlans) {
       insPlan.run(p.id, p.name, p.price, p.validity_label, p.validity_days, p.description, p.most_popular, JSON.stringify(p.limits));
     }
+  } else {
+    // Ensure existing DB rows also reflect Soul plan branding
+    db.prepare("UPDATE subscription_plans SET name = 'Free Soul' WHERE id = 'free' AND name = 'Free'").run();
+    db.prepare("UPDATE subscription_plans SET name = 'Silver Soul' WHERE id = 'silver' AND name = 'Silver'").run();
+    db.prepare("UPDATE subscription_plans SET name = 'Gold Soul' WHERE id = 'gold' AND name = 'Gold'").run();
+    db.prepare("UPDATE subscription_plans SET name = 'Platinum Soul' WHERE id = 'platinum' AND name = 'Platinum'").run();
   }
 
   // 4. Seed API Keys from environment variables if not yet in DB (encrypted at rest!)
