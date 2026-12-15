@@ -19,7 +19,7 @@ import { BrandHeader } from '../components/BrandHeader';
 import { useApp } from '../context/AppContext';
 
 export const NotificationsScreen: React.FC = () => {
-  const { notifications, markAllNotificationsRead } = useApp();
+  const { notifications, markAllNotificationsRead, deleteNotification } = useApp();
 
   return (
     <div className="flex flex-col min-h-[100dvh] sm:min-h-[780px] bg-sweet-canvas">
@@ -27,34 +27,56 @@ export const NotificationsScreen: React.FC = () => {
       <main className="flex-1 px-4 pb-24 space-y-3 overflow-y-auto">
         <div className="flex items-center justify-between">
           <h1 className="text-xl font-extrabold text-[#0c1f57]">Notifications</h1>
-          <button
-            onClick={markAllNotificationsRead}
-            className="text-xs font-bold text-[#ec0075] hover:underline"
-          >
-            Mark all read
-          </button>
+          {notifications.length > 0 && (
+            <button
+              onClick={markAllNotificationsRead}
+              className="text-xs font-bold text-[#ec0075] hover:underline"
+            >
+              Mark all read
+            </button>
+          )}
         </div>
 
         <div className="space-y-2.5">
-          {notifications.map((n) => (
-            <div
-              key={n.id}
-              className={`bg-white rounded-2xl p-3.5 shadow-sm border flex items-start gap-3 ${
-                n.read ? 'border-slate-100' : 'border-pink-200 bg-pink-50/30'
-              }`}
-            >
-              <div className="w-9 h-9 rounded-full bg-pink-100 text-[#ec0075] flex items-center justify-center shrink-0">
-                <Bell className="w-4 h-4" />
+          {notifications.length === 0 ? (
+            <div className="bg-white rounded-3xl p-8 text-center shadow-sm border border-pink-100">
+              <div className="w-12 h-12 rounded-full bg-pink-50 text-[#ec0075] flex items-center justify-center mx-auto mb-2.5">
+                <CheckCircle2 className="w-6 h-6" />
               </div>
-              <div className="flex-1">
-                <div className="flex items-center justify-between gap-2">
-                  <h3 className="text-sm font-extrabold text-[#0c1f57]">{n.title}</h3>
-                  <span className="text-[10px] font-semibold text-slate-400">{n.time}</span>
-                </div>
-                <p className="text-xs text-[#0c1f57]/75 mt-0.5">{n.message}</p>
-              </div>
+              <p className="text-sm font-extrabold text-[#0c1f57]">All caught up!</p>
+              <p className="text-xs font-medium text-[#0c1f57]/60 mt-1">No new notifications right now.</p>
             </div>
-          ))}
+          ) : (
+            notifications.map((n) => (
+              <div
+                key={n.id}
+                className={`bg-white rounded-2xl p-3.5 shadow-sm border flex items-start gap-3 ${
+                  n.read ? 'border-slate-100' : 'border-pink-200 bg-pink-50/30'
+                }`}
+              >
+                <div className="w-9 h-9 rounded-full bg-pink-100 text-[#ec0075] flex items-center justify-center shrink-0">
+                  <Bell className="w-4 h-4" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="text-sm font-extrabold text-[#0c1f57] truncate">{n.title}</h3>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <span className="text-[10px] font-semibold text-slate-400">{n.time}</span>
+                      <button
+                        type="button"
+                        onClick={() => deleteNotification(n.id)}
+                        aria-label="Delete notification"
+                        className="w-5 h-5 rounded-full hover:bg-pink-100 text-slate-400 hover:text-[#ec0075] flex items-center justify-center"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                  <p className="text-xs text-[#0c1f57]/75 mt-0.5">{n.message}</p>
+                </div>
+              </div>
+            ))
+          )}
         </div>
       </main>
     </div>

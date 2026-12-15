@@ -8,8 +8,7 @@ export const InterestAcceptedModal: React.FC = () => {
     acceptedPopupMemberId,
     setAcceptedPopupMemberId,
     profiles,
-    chats,
-    navigate,
+    openChatWithProfile,
     showToast,
   } = useApp();
 
@@ -21,9 +20,8 @@ export const InterestAcceptedModal: React.FC = () => {
     profiles[0];
 
   const handleStartChat = () => {
-    const existingChat = chats.find((c) => c.profileId === member.id) || chats[0];
     setAcceptedPopupMemberId(null);
-    navigate('chat-thread', { chatId: existingChat.id });
+    openChatWithProfile(member.id);
   };
 
   return (

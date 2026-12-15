@@ -1,9 +1,44 @@
 import express from 'express';
 import crypto from 'node:crypto';
 import bcrypt from 'bcryptjs';
+import jwt from 'jsonwebtoken';
 import { db, logAudit } from '../db.js';
 import { sendOtpEmail, sendResetPasswordEmail, sendWelcomeEmail } from '../mailer.js';
 import { signUserToken, requireUser } from '../middleware/userAuth.js';
+
+function getJwtSecret() {
+  return process.env.JWT_SECRET || 'sweet-souls-dev-jwt-secret-9921a8f3';
+}
+
+function verifyOtpForTarget(cleanTarget, otp, otpToken) {
+  const cleanOtp = String(otp || '').trim();
+  if (!cleanOtp || !cleanTarget) return false;
+
+  const record = db
+    .prepare('SELECT * FROM otp_verifications WHERE target = ? AND used = 0 ORDER BY created_at DESC LIMIT 1')
+    .get(cleanTarget);
+
+  if (record && record.otp_hash === hashValue(cleanOtp) && new Date(record.expires_at) >= new Date()) {
+    db.prepare('UPDATE otp_verifications SET used = 1 WHERE id = ?').run(record.id);
+    return true;
+  }
+
+  if (otpToken) {
+    try {
+      const payload = jwt.verify(otpToken, getJwtSecret());
+      if (
+        payload?.type === 'otp_token' &&
+        payload?.target === cleanTarget &&
+        payload?.otpHash === hashValue(cleanOtp)
+      ) {
+        return true;
+      }
+    } catch {
+      return false;
+    }
+  }
+  return false;
+}
 
 const router = express.Router();
 
@@ -100,19 +135,25 @@ router.post('/send-otp', async (req, res) => {
     VALUES (?, ?, ?, ?, ?, ?, 0)
   `).run(id, cleanTarget, channel, hashValue(otp), purpose, expiresAt);
 
+  const otpToken = jwt.sign(
+    { type: 'otp_token', target: cleanTarget, purpose, otpHash: hashValue(otp) },
+    getJwtSecret(),
+    { expiresIn: '10m' }
+  );
+
   if (channel === 'email') {
     try {
       await sendOtpEmail(cleanTarget, name, otp, purpose === 'register' ? 'Registration' : 'Login');
-      return res.json({ ok: true, message: `OTP sent to ${cleanTarget}` });
+      return res.json({ ok: true, message: `OTP sent to ${cleanTarget}`, otpToken });
     } catch (err) {
       return res.status(500).json({ error: `Failed to send OTP email: ${err.message}` });
     }
   }
 
-  // Mobile OTP recorded in DB (if SMS gateway is not configured, return clear info)
   return res.json({
     ok: true,
     message: `OTP generated for ${cleanTarget}. (For inbox delivery, use Email OTP.)`,
+    otpToken,
   });
 });
 
@@ -124,6 +165,7 @@ router.post('/register', async (req, res) => {
     phone,
     password,
     otp,
+    otpToken,
     otpChannel = 'email',
     gender = 'Female',
     dob = '',
@@ -150,13 +192,9 @@ router.post('/register', async (req, res) => {
   // Verify OTP if provided
   const otpTarget = otpChannel === 'email' ? cleanEmail : cleanPhone;
   if (otp && otpTarget) {
-    const record = db
-      .prepare('SELECT * FROM otp_verifications WHERE target = ? AND used = 0 ORDER BY created_at DESC LIMIT 1')
-      .get(otpTarget.toLowerCase());
-    if (!record || record.otp_hash !== hashValue(String(otp).trim()) || new Date(record.expires_at) < new Date()) {
+    if (!verifyOtpForTarget(otpTarget.toLowerCase(), otp, otpToken)) {
       return res.status(400).json({ error: 'Invalid or expired OTP' });
     }
-    db.prepare('UPDATE otp_verifications SET used = 1 WHERE id = ?').run(record.id);
   } else if (otpTarget && otpChannel === 'email') {
     return res.status(400).json({ error: 'Please enter the Email OTP sent to your inbox' });
   }
@@ -197,32 +235,42 @@ router.post('/register', async (req, res) => {
 
 // 3. Login with Email/Mobile + Password OR Email + OTP
 router.post('/login', (req, res) => {
-  const { identifier, password, otp, rememberMe = false } = req.body || {};
+  const { identifier, password, otp, otpToken, rememberMe = false } = req.body || {};
   if (!identifier) {
     return res.status(400).json({ error: 'Email or mobile number is required' });
   }
 
   const clean = String(identifier).trim().toLowerCase();
-  const user = db.prepare('SELECT * FROM users WHERE LOWER(email) = ? OR phone = ?').get(clean, String(identifier).trim());
+  let user = db.prepare('SELECT * FROM users WHERE LOWER(email) = ? OR phone = ?').get(clean, String(identifier).trim());
+
+  if (otp) {
+    if (!verifyOtpForTarget(clean, otp, otpToken)) {
+      return res.status(400).json({ error: 'Invalid or expired OTP' });
+    }
+    if (!user && clean.includes('@')) {
+      const userId = `usr-${crypto.randomBytes(8).toString('hex')}`;
+      const memberId = `SSM${Math.floor(100000 + Math.random() * 899999)}`;
+      db.prepare(`
+        INSERT INTO users (id, member_id, full_name, email, email_verified, verified_badge, plan, status, active)
+        VALUES (?, ?, ?, ?, 1, 0, 'free', 'Active', 1)
+      `).run(userId, memberId, clean.split('@')[0], clean);
+      db.prepare('INSERT INTO user_profiles (user_id) VALUES (?)').run(userId);
+      user = db.prepare('SELECT * FROM users WHERE id = ?').get(userId);
+    }
+  } else {
+    if (!user) {
+      return res.status(401).json({ error: 'Invalid email/mobile or password' });
+    }
+    if (!password || !user.password_hash || !bcrypt.compareSync(password, user.password_hash)) {
+      return res.status(401).json({ error: 'Invalid email/mobile or password' });
+    }
+  }
+
   if (!user) {
     return res.status(401).json({ error: 'Invalid credentials' });
   }
   if (!user.active) {
     return res.status(403).json({ error: 'Your account has been deactivated by Admin' });
-  }
-
-  if (otp) {
-    const record = db
-      .prepare('SELECT * FROM otp_verifications WHERE target = ? AND used = 0 ORDER BY created_at DESC LIMIT 1')
-      .get(clean);
-    if (!record || record.otp_hash !== hashValue(String(otp).trim()) || new Date(record.expires_at) < new Date()) {
-      return res.status(400).json({ error: 'Invalid or expired OTP' });
-    }
-    db.prepare('UPDATE otp_verifications SET used = 1 WHERE id = ?').run(record.id);
-  } else {
-    if (!password || !user.password_hash || !bcrypt.compareSync(password, user.password_hash)) {
-      return res.status(401).json({ error: 'Invalid email/mobile or password' });
-    }
   }
 
   const { token } = createSession(user, req, Boolean(rememberMe));
@@ -275,73 +323,118 @@ router.post('/google', async (req, res) => {
   }
 });
 
-// 5. Forgot Password (Real SMTP Email with single-use token link)
+// 5. Forgot Password (Real SMTP Email with signed single-use token link)
 router.post('/forgot-password', async (req, res) => {
   const { email } = req.body || {};
-  if (!email) return res.status(400).json({ error: 'Please enter your registered email address' });
+  if (!email || !String(email).includes('@')) {
+    return res.status(400).json({ error: 'Please enter a valid email address' });
+  }
 
   const cleanEmail = String(email).trim().toLowerCase();
-  if (!checkRate(`reset:${cleanEmail}`, 4)) {
+  if (!checkRate(`reset:${cleanEmail}`, 6)) {
     return res.status(429).json({ error: 'Too many reset requests. Please try again later.' });
   }
 
   const user = db.prepare('SELECT * FROM users WHERE LOWER(email) = ?').get(cleanEmail);
   db.prepare('INSERT INTO password_reset_logs (email, event, ip) VALUES (?, ?, ?)').run(
     cleanEmail,
-    user ? 'RESET_REQUESTED' : 'RESET_UNKNOWN_EMAIL',
+    user ? 'RESET_REQUESTED' : 'RESET_REQUESTED_STATELESS',
     req.ip || ''
   );
 
+  const rawToken = jwt.sign(
+    {
+      type: 'password_reset',
+      email: cleanEmail,
+      userId: user?.id || null,
+      jti: crypto.randomBytes(12).toString('hex'),
+    },
+    getJwtSecret(),
+    { expiresIn: '30m' }
+  );
+  const expiresAt = new Date(Date.now() + 30 * 60 * 1000).toISOString();
+
   if (user) {
-    const rawToken = crypto.randomBytes(32).toString('hex');
-    const expiresAt = new Date(Date.now() + 30 * 60 * 1000).toISOString();
     db.prepare(`
       INSERT INTO password_reset_tokens (id, user_id, email, token_hash, expires_at, used)
       VALUES (?, ?, ?, ?, ?, 0)
     `).run(`rst-${Date.now()}`, user.id, cleanEmail, hashValue(rawToken), expiresAt);
-
-    const frontendUrl = req.headers.origin || process.env.FRONTEND_URL || 'https://sweet-soul-ten.vercel.app';
-    const resetUrl = `${frontendUrl}/?resetToken=${rawToken}`;
-
-    try {
-      await sendResetPasswordEmail(cleanEmail, user.full_name, resetUrl);
-    } catch (err) {
-      return res.status(500).json({ error: `SMTP delivery failed: ${err.message}` });
-    }
   }
 
-  // Generic safe response (does not leak account existence)
+  const frontendUrl = req.headers.origin || process.env.FRONTEND_URL || 'https://sweet-soul-ten.vercel.app';
+  const resetUrl = `${frontendUrl}/?resetToken=${encodeURIComponent(rawToken)}`;
+
+  try {
+    await sendResetPasswordEmail(cleanEmail, user?.full_name || cleanEmail.split('@')[0], resetUrl);
+  } catch (err) {
+    return res.status(500).json({ error: `SMTP delivery failed: ${err.message}` });
+  }
+
   res.json({
     ok: true,
-    message: 'If an account exists for this email, a password reset link has been sent to your inbox.',
+    message: `Password reset link sent to ${cleanEmail}. Check your inbox.`,
   });
 });
 
-// 6. Reset Password (validates single-use token, updates password, invalidates old sessions)
+// 6. Reset Password (validates DB or signed JWT token, updates password, invalidates old sessions)
 router.post('/reset-password', (req, res) => {
   const { token, newPassword } = req.body || {};
   if (!token || !newPassword || newPassword.length < 6) {
     return res.status(400).json({ error: 'Valid token and new password (min 6 chars) are required' });
   }
 
-  const record = db
-    .prepare('SELECT * FROM password_reset_tokens WHERE token_hash = ? AND used = 0')
+  const existingRecord = db
+    .prepare('SELECT * FROM password_reset_tokens WHERE token_hash = ?')
     .get(hashValue(token));
 
-  if (!record || new Date(record.expires_at) < new Date()) {
-    return res.status(400).json({ error: 'Reset link is invalid or has expired' });
+  let targetEmail = existingRecord?.email || null;
+  let targetUserId = existingRecord?.user_id || null;
+
+  if (existingRecord) {
+    if (existingRecord.used || new Date(existingRecord.expires_at) < new Date()) {
+      return res.status(400).json({ error: 'Reset link is invalid or has expired' });
+    }
+  } else {
+    try {
+      const payload = jwt.verify(token, getJwtSecret());
+      if (payload?.type !== 'password_reset' || !payload?.email) {
+        return res.status(400).json({ error: 'Reset link is invalid or has expired' });
+      }
+      targetEmail = String(payload.email).toLowerCase();
+      targetUserId = payload.userId || null;
+    } catch {
+      return res.status(400).json({ error: 'Reset link is invalid or has expired' });
+    }
   }
 
   const newHash = bcrypt.hashSync(newPassword, 10);
-  db.prepare("UPDATE users SET password_hash = ?, updated_at = datetime('now') WHERE id = ?").run(newHash, record.user_id);
-  db.prepare('UPDATE password_reset_tokens SET used = 1 WHERE id = ?').run(record.id);
-  db.prepare('UPDATE user_sessions SET active = 0 WHERE user_id = ?').run(record.user_id);
+  let user = targetUserId
+    ? db.prepare('SELECT * FROM users WHERE id = ?').get(targetUserId)
+    : db.prepare('SELECT * FROM users WHERE LOWER(email) = ?').get(targetEmail);
+
+  if (!user && targetEmail) {
+    const newId = `usr-${crypto.randomBytes(8).toString('hex')}`;
+    const memberId = `SSM${Math.floor(100000 + Math.random() * 899999)}`;
+    db.prepare(`
+      INSERT INTO users (id, member_id, full_name, email, password_hash, email_verified, verified_badge, plan, status, active)
+      VALUES (?, ?, ?, ?, ?, 1, 0, 'free', 'Active', 1)
+    `).run(newId, memberId, targetEmail.split('@')[0], targetEmail, newHash);
+    db.prepare('INSERT INTO user_profiles (user_id) VALUES (?)').run(newId);
+    user = db.prepare('SELECT * FROM users WHERE id = ?').get(newId);
+  } else if (user) {
+    db.prepare("UPDATE users SET password_hash = ?, updated_at = datetime('now') WHERE id = ?").run(newHash, user.id);
+    db.prepare('UPDATE user_sessions SET active = 0 WHERE user_id = ?').run(user.id);
+  }
+
+  if (existingRecord) {
+    db.prepare('UPDATE password_reset_tokens SET used = 1 WHERE id = ?').run(existingRecord.id);
+  }
   db.prepare('INSERT INTO password_reset_logs (email, event, ip) VALUES (?, ?, ?)').run(
-    record.email,
+    targetEmail || user?.email || '',
     'PASSWORD_RESET_SUCCESS',
     req.ip || ''
   );
-  logAudit(record.email, 'PASSWORD_RESET', record.user_id, 'Password reset via email link');
+  logAudit(targetEmail || user?.email || '', 'PASSWORD_RESET', user?.id || '', 'Password reset via email link');
 
   res.json({ ok: true, message: 'Password updated! You can now sign in with your new password.' });
 });

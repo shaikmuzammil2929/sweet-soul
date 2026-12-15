@@ -118,7 +118,7 @@ const AppRouter: React.FC = () => {
 const ToastBanner: React.FC<{ message: string | null }> = ({ message }) => {
   if (!message) return null;
   return (
-    <div className="fixed bottom-20 left-1/2 -translate-x-1/2 z-[60] bg-[#0c1f57] text-white text-xs font-bold px-4 py-2.5 rounded-full shadow-xl border border-white/15 whitespace-nowrap">
+    <div className="fixed bottom-20 left-1/2 -translate-x-1/2 z-[60] max-w-[calc(100vw-32px)] sm:max-w-[388px] w-max bg-[#0c1f57] text-white text-xs font-bold px-4 py-2.5 rounded-2xl shadow-xl border border-white/15 text-center whitespace-normal leading-snug">
       {message}
     </div>
   );

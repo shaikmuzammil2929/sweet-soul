@@ -38,7 +38,7 @@ export const AuthScreen: React.FC = () => {
   const [view, setView] = useState<'login' | 'register' | 'forgot' | 'reset'>(
     resetTokenFromUrl ? 'reset' : 'login'
   );
-  const [loginMethod, setLoginMethod] = useState<'email' | 'mobile' | 'otp'>('email');
+  const [loginMethod, setLoginMethod] = useState<'password' | 'otp'>('password');
 
   // Login fields
   const [identifier, setIdentifier] = useState('');
@@ -46,6 +46,7 @@ export const AuthScreen: React.FC = () => {
   const [rememberMe, setRememberMe] = useState(true);
   const [loginOtpSent, setLoginOtpSent] = useState(false);
   const [loginOtp, setLoginOtp] = useState('');
+  const [loginOtpToken, setLoginOtpToken] = useState('');
 
   // Register fields
   const [regForm, setRegForm] = useState({
@@ -58,6 +59,7 @@ export const AuthScreen: React.FC = () => {
     otp: '',
   });
   const [regOtpSent, setRegOtpSent] = useState(false);
+  const [regOtpToken, setRegOtpToken] = useState('');
 
   // Forgot / Reset fields
   const [forgotEmail, setForgotEmail] = useState('');
@@ -120,6 +122,7 @@ export const AuthScreen: React.FC = () => {
     try {
       if (loginMethod === 'otp' && !loginOtpSent) {
         const res = await api.sendUserOtp({ target: identifier, channel: 'email', purpose: 'login' });
+        setLoginOtpToken(res.otpToken || '');
         setLoginOtpSent(true);
         showToast(res.message);
       } else {
@@ -127,6 +130,7 @@ export const AuthScreen: React.FC = () => {
           identifier,
           password: loginMethod === 'otp' ? undefined : password,
           otp: loginMethod === 'otp' ? loginOtp : undefined,
+          otpToken: loginMethod === 'otp' ? loginOtpToken : undefined,
           rememberMe,
         });
         showToast(`Welcome back, ${res.user.fullName}!`);
@@ -153,6 +157,7 @@ export const AuthScreen: React.FC = () => {
         purpose: 'register',
         name: regForm.fullName || 'Member',
       });
+      setRegOtpToken(res.otpToken || '');
       setRegOtpSent(true);
       showToast(res.message);
     } catch (err: any) {
@@ -173,6 +178,7 @@ export const AuthScreen: React.FC = () => {
     try {
       const res = await api.registerUser({
         ...regForm,
+        otpToken: regOtpToken,
         otpChannel: 'email',
       });
       showToast('Account created! Welcome to Sweet Souls Matrimony');
@@ -237,17 +243,17 @@ export const AuthScreen: React.FC = () => {
       </div>
 
       {/* Hero Couple Image */}
-      <div className="relative -mt-4 h-44 sm:h-48 w-full overflow-hidden shrink-0">
+      <div className="relative -mt-4 h-52 sm:h-56 w-full overflow-hidden shrink-0">
         <img
           src={authSec.heroImageUrl || PHOTOS.coupleHero}
           alt="Happy Couple"
-          className="w-full h-full object-cover object-top"
+          className="w-full h-full object-cover object-center"
         />
         <div className="absolute inset-0 bg-gradient-to-b from-blue-900/10 via-transparent to-[#fdf4fa]" />
       </div>
 
       {/* Main Curved Auth Card */}
-      <div className="relative z-10 -mt-8 flex-1 rounded-t-[34px] bg-gradient-to-b from-white/95 via-[#fdf4fa] to-[#fae8f6] px-6 pt-5 pb-8 shadow-[0_-10px_30px_rgba(12,31,87,0.08)] flex flex-col justify-between">
+      <div className="relative z-10 -mt-5 flex-1 rounded-t-[34px] bg-gradient-to-b from-white/95 via-[#fdf4fa] to-[#fae8f6] px-6 pt-5 pb-8 shadow-[0_-10px_30px_rgba(12,31,87,0.08)] flex flex-col justify-between">
         <div>
           <h1 className="text-[23px] font-extrabold text-center text-[#0c1f57] tracking-tight">
             {view === 'register'
@@ -272,11 +278,10 @@ export const AuthScreen: React.FC = () => {
           {view === 'login' && (
             <div className="space-y-3">
               {/* Method Switcher */}
-              <div className="grid grid-cols-3 gap-1.5 bg-white p-1 rounded-full border border-pink-100 text-[11px] font-bold">
+              <div className="grid grid-cols-2 gap-1.5 bg-white p-1 rounded-full border border-pink-100 text-[11px] font-bold">
                 {(
                   [
-                    { id: 'email', label: 'Email' },
-                    { id: 'mobile', label: 'Mobile' },
+                    { id: 'password', label: 'Email / Mobile' },
                     { id: 'otp', label: 'Email OTP' },
                   ] as const
                 ).map((m) => (
@@ -298,17 +303,13 @@ export const AuthScreen: React.FC = () => {
 
               <form onSubmit={handleLoginSubmit} className="space-y-2.5">
                 <div className="flex items-center bg-white rounded-full px-4 py-2.5 shadow-sm border border-pink-100">
-                  {loginMethod === 'mobile' ? (
-                    <Phone className="w-4 h-4 text-[#0c1f57] mr-2.5 shrink-0" />
-                  ) : (
-                    <Mail className="w-4 h-4 text-[#0c1f57] mr-2.5 shrink-0" />
-                  )}
+                  <Mail className="w-4 h-4 text-[#0c1f57] mr-2.5 shrink-0" />
                   <input
-                    type={loginMethod === 'mobile' ? 'tel' : 'email'}
+                    type={loginMethod === 'otp' ? 'email' : 'text'}
                     required
                     value={identifier}
                     onChange={(e) => setIdentifier(e.target.value)}
-                    placeholder={loginMethod === 'mobile' ? 'Enter mobile number' : 'Enter email address'}
+                    placeholder={loginMethod === 'otp' ? 'Enter email address for OTP' : 'Enter email or mobile number'}
                     className="w-full bg-transparent text-sm font-semibold text-[#0c1f57] focus:outline-none"
                   />
                 </div>

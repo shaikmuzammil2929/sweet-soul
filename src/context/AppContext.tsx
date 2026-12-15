@@ -74,6 +74,7 @@ interface AppContextType {
   // Chats
   chats: ChatThread[];
   sendMessage: (chatId: string, text: string) => void;
+  openChatWithProfile: (profileId: string) => void;
   // Plans & Payments
   plans: SubscriptionPlan[];
   updatePlan: (planId: PlanTier, patch: Partial<SubscriptionPlan>) => void;
@@ -81,6 +82,7 @@ interface AppContextType {
   // Notifications & Support
   notifications: NotificationItem[];
   markAllNotificationsRead: () => void;
+  deleteNotification: (id: string) => void;
   tickets: SupportTicket[];
   createTicket: (subject: string, category: string, message: string) => void;
   // Admin actions (two-way synced with website)
@@ -420,6 +422,36 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     showToast('Interest withdrawn');
   };
 
+  const openChatWithProfile = (profileId: string) => {
+    const existing = chats.find((c) => c.profileId === profileId);
+    if (existing) {
+      navigate('chat-thread', { chatId: existing.id });
+      return;
+    }
+    const member = profiles.find((p) => p.id === profileId);
+    if (!member) {
+      navigate('chats');
+      return;
+    }
+    const newChatId = `chat-${member.id}-${Date.now()}`;
+    const newThread: ChatThread = {
+      id: newChatId,
+      profileId: member.id,
+      name: member.name,
+      avatar: member.photos[0],
+      verified: member.verified,
+      accepted: true,
+      archived: false,
+      lastMessage: 'Start your conversation...',
+      time: 'Just now',
+      unread: 0,
+      minPlan: 'free',
+      messages: [],
+    };
+    setChats((prev) => [newThread, ...prev]);
+    navigate('chat-thread', { chatId: newChatId });
+  };
+
   const sendMessage = (chatId: string, text: string) => {
     if (!text.trim()) return;
     setChats((prev) =>
@@ -475,7 +507,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const markAllNotificationsRead = () => {
-    setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
+    setNotifications([]);
+    showToast('All notifications cleared');
+  };
+
+  const deleteNotification = (id: string) => {
+    setNotifications((prev) => prev.filter((n) => n.id !== id));
   };
 
   const createTicket = (subject: string, category: string, message: string) => {
@@ -594,11 +631,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         withdrawInterest,
         chats,
         sendMessage,
+        openChatWithProfile,
         plans,
         updatePlan,
         payments,
         notifications,
         markAllNotificationsRead,
+        deleteNotification,
         tickets,
         createTicket,
         approveMember,

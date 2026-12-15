@@ -145,10 +145,10 @@ export const api = {
 
   // Real User Auth & Profile
   sendUserOtp: (body: { target: string; channel?: 'email' | 'mobile'; purpose?: 'register' | 'login'; name?: string }) =>
-    request<{ ok: boolean; message: string }>('/api/user/auth/send-otp', { method: 'POST', body: JSON.stringify(body) }),
+    request<{ ok: boolean; message: string; otpToken?: string }>('/api/user/auth/send-otp', { method: 'POST', body: JSON.stringify(body) }),
   registerUser: (body: any) =>
     request<{ token: string; user: any }>('/api/user/auth/register', { method: 'POST', body: JSON.stringify(body) }),
-  loginUser: (body: { identifier: string; password?: string; otp?: string; rememberMe?: boolean }) =>
+  loginUser: (body: { identifier: string; password?: string; otp?: string; otpToken?: string; rememberMe?: boolean }) =>
     request<{ token: string; user: any }>('/api/user/auth/login', { method: 'POST', body: JSON.stringify(body) }),
   googleLogin: (credential: string) =>
     request<{ token: string; user: any }>('/api/user/auth/google', { method: 'POST', body: JSON.stringify({ credential }) }),

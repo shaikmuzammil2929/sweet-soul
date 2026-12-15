@@ -17,7 +17,7 @@ import { BrandHeader } from '../components/BrandHeader';
 import { useApp } from '../context/AppContext';
 
 export const InterestsScreen: React.FC = () => {
-  const { interests, profiles, respondInterest, withdrawInterest, navigate } = useApp();
+  const { interests, profiles, respondInterest, withdrawInterest, navigate, openChatWithProfile } = useApp();
   const [tab, setTab] = useState<'received' | 'sent' | 'accepted'>('received');
 
   const receivedList = interests.filter((i) => i.direction === 'received' && i.status === 'pending');
@@ -144,7 +144,7 @@ export const InterestsScreen: React.FC = () => {
 
                     {tab === 'accepted' && (
                       <div className="mt-2.5" onClick={(e) => e.stopPropagation()}>
-                        <button onClick={() => navigate('chats')} className="w-full bg-sweet-btn text-white text-xs font-bold py-2 rounded-full shadow flex items-center justify-center gap-1.5">
+                        <button onClick={() => openChatWithProfile(req.profileId)} className="w-full bg-sweet-btn text-white text-xs font-bold py-2 rounded-full shadow flex items-center justify-center gap-1.5">
                           <MessageCircle className="w-3.5 h-3.5" /> <span>Start Chat</span>
                         </button>
                       </div>
