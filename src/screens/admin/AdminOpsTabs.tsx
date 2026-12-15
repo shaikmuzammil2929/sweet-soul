@@ -37,35 +37,27 @@ import { MiniKpi } from './AdminCoreTabs';
 export const NotificationsTab: React.FC<{
   broadcasts: any[];
   setBroadcasts: React.Dispatch<React.SetStateAction<any[]>>;
-}> = ({ broadcasts, setBroadcasts }) => {
+  emailLogs?: any[];
+  resetLogs?: any[];
+}> = ({ broadcasts, setBroadcasts, emailLogs = [], resetLogs = [] }) => {
   const { sendAdminNotification, showToast } = useApp();
-  const [subTab, setSubTab] = useState<'all' | 'sent' | 'scheduled' | 'drafts' | 'templates'>('all');
+  const [subTab, setSubTab] = useState<'all' | 'sent' | 'scheduled' | 'email_logs' | 'reset_logs'>('all');
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState('All');
   const [scheduleMode, setScheduleMode] = useState<'now' | 'later'>('now');
   const [form, setForm] = useState({ title: '', message: '', type: 'Match', audience: 'All Members' });
 
-  const defaultRows = [
-    { id: 'def-1', title: 'New Match Found! 💕', message: 'You have 5 new matches. Check now!', type: 'Match', audience: 'All Members', sentOn: 'Dec 09, 2026 10:24 AM', status: 'Sent', reach: '12,480 (98.9%)' },
-    { id: 'def-2', title: 'Plan Expiring Soon ⏰', message: 'Your subscription will expire in 3 days.', type: 'Subscription', audience: 'Subscribed Members', sentOn: 'Dec 08, 2026 06:18 PM', status: 'Sent', reach: '3,240 (96.1%)' },
-    { id: 'def-3', title: 'Special Offer - 30% OFF 🎉', message: 'Upgrade your plan now and save 30%!', type: 'Offer', audience: 'All Members', sentOn: 'Dec 07, 2026 05:43 PM', status: 'Sent', reach: '11,920 (94.8%)' },
-    { id: 'def-4', title: 'Profile Verified ✅', message: 'Your profile has been verified successfully.', type: 'Verification', audience: 'Selected Members', sentOn: 'Dec 07, 2026 02:11 PM', status: 'Sent', reach: '1,280 (100%)' },
-    { id: 'def-5', title: 'New Message Received ✉️', message: 'You have a new message from Priya.', type: 'Message', audience: 'All Members', sentOn: 'Dec 06, 2026 11:45 AM', status: 'Sent', reach: '9,840 (93.7%)' },
-    { id: 'def-6', title: 'Profile Viewed 👀', message: 'Someone viewed your profile.', type: 'Profile View', audience: 'All Members', sentOn: 'Dec 05, 2026 07:30 PM', status: 'Sent', reach: '8,760 (92.1%)' },
-  ];
-
-  const allNotifs = [
-    ...broadcasts.map((b) => ({
+  const allNotifs = broadcasts
+    .map((b) => ({
       ...b,
       sentOn: b.created_at || 'Just now',
-      reach: b.reach || '12,540 (100%)',
-    })),
-    ...defaultRows,
-  ].filter((n) => {
-    if (search && !n.title.toLowerCase().includes(search.toLowerCase()) && !n.message.toLowerCase().includes(search.toLowerCase())) return false;
-    if (typeFilter !== 'All' && n.type !== typeFilter) return false;
-    return true;
-  });
+      reach: b.reach || '100%',
+    }))
+    .filter((n) => {
+      if (search && !n.title.toLowerCase().includes(search.toLowerCase()) && !n.message.toLowerCase().includes(search.toLowerCase())) return false;
+      if (typeFilter !== 'All' && n.type !== typeFilter) return false;
+      return true;
+    });
 
   const handleSend = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -92,8 +84,8 @@ export const NotificationsTab: React.FC<{
           <p className="text-xs text-slate-500">Send and manage notifications to members.</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <button onClick={() => setSubTab('templates')} className="px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold text-[#0c1f57] flex items-center gap-1.5">
-            <Layers className="w-3.5 h-3.5" /> Notification Templates
+          <button onClick={() => setSubTab('email_logs')} className="px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold text-[#0c1f57] flex items-center gap-1.5">
+            <Layers className="w-3.5 h-3.5" /> OTP &amp; Email Logs ({emailLogs.length})
           </button>
           <button onClick={() => document.getElementById('notif-title-input')?.focus()} className="px-4 py-2 rounded-xl bg-sweet-btn text-white text-xs font-bold flex items-center gap-1.5 shadow">
             <Plus className="w-4 h-4" /> Create Notification
@@ -102,10 +94,10 @@ export const NotificationsTab: React.FC<{
       </div>
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <MiniKpi icon={<Send className="w-5 h-5 text-[#ec0075]" />} iconBg="bg-pink-50" label="Total Sent" value={(12540 + broadcasts.length).toLocaleString('en-IN')} />
-        <MiniKpi icon={<CheckCircle2 className="w-5 h-5 text-emerald-600" />} iconBg="bg-emerald-50" label="Delivered" value="11,840" trend="94.4%" />
-        <MiniKpi icon={<Eye className="w-5 h-5 text-amber-500" />} iconBg="bg-amber-50" label="Opened" value="10,320" trend="82.2%" />
-        <MiniKpi icon={<MousePointerClick className="w-5 h-5 text-[#0a4bb5]" />} iconBg="bg-blue-50" label="Clicked" value="7,480" trend="72.5%" />
+        <MiniKpi icon={<Send className="w-5 h-5 text-[#ec0075]" />} iconBg="bg-pink-50" label="Broadcasts Sent" value={broadcasts.length} />
+        <MiniKpi icon={<CheckCircle2 className="w-5 h-5 text-emerald-600" />} iconBg="bg-emerald-50" label="SMTP Emails Sent" value={emailLogs.filter((e) => e.status === 'sent').length} />
+        <MiniKpi icon={<Eye className="w-5 h-5 text-amber-500" />} iconBg="bg-amber-50" label="Password Resets" value={resetLogs.length} />
+        <MiniKpi icon={<MousePointerClick className="w-5 h-5 text-[#0a4bb5]" />} iconBg="bg-blue-50" label="Email Failures" value={emailLogs.filter((e) => e.status === 'failed').length} />
       </div>
 
       <div className="flex flex-wrap gap-2">
@@ -114,8 +106,8 @@ export const NotificationsTab: React.FC<{
             { id: 'all', label: 'All Notifications', icon: Layers },
             { id: 'sent', label: 'Sent', icon: Send },
             { id: 'scheduled', label: 'Scheduled', icon: Calendar },
-            { id: 'drafts', label: 'Drafts', icon: FileText },
-            { id: 'templates', label: 'Templates', icon: Copy },
+            { id: 'email_logs', label: 'OTP & Email Logs', icon: FileText },
+            { id: 'reset_logs', label: 'Password Reset Logs', icon: Copy },
           ] as const
         ).map((t) => {
           const Icon = t.icon;
@@ -150,7 +142,66 @@ export const NotificationsTab: React.FC<{
             </select>
           </div>
 
-          <div className="bg-white rounded-2xl border border-slate-200 overflow-x-auto">
+          {subTab === 'email_logs' ? (
+            <div className="bg-white rounded-2xl border border-slate-200 overflow-x-auto">
+              <table className="w-full text-left text-xs min-w-[560px]">
+                <thead className="bg-slate-50 text-slate-500 font-bold border-b border-slate-200">
+                  <tr>
+                    <th className="p-3">Recipient</th>
+                    <th className="p-3">Subject</th>
+                    <th className="p-3">Template</th>
+                    <th className="p-3">Status</th>
+                    <th className="p-3">Time</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {emailLogs.length === 0 ? (
+                    <tr><td colSpan={5} className="p-6 text-center text-slate-400">No SMTP emails sent yet.</td></tr>
+                  ) : (
+                    emailLogs.map((log: any) => (
+                      <tr key={log.id}>
+                        <td className="p-3 font-bold text-[#0c1f57]">{log.to_email}</td>
+                        <td className="p-3">{log.subject}</td>
+                        <td className="p-3 uppercase text-[10px] font-bold text-[#ec0075]">{log.template}</td>
+                        <td className="p-3">
+                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${log.status === 'sent' ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'}`}>
+                            {log.status}
+                          </span>
+                        </td>
+                        <td className="p-3 text-slate-500 text-[11px]">{log.created_at}</td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          ) : subTab === 'reset_logs' ? (
+            <div className="bg-white rounded-2xl border border-slate-200 overflow-x-auto">
+              <table className="w-full text-left text-xs min-w-[460px]">
+                <thead className="bg-slate-50 text-slate-500 font-bold border-b border-slate-200">
+                  <tr>
+                    <th className="p-3">Email</th>
+                    <th className="p-3">Event</th>
+                    <th className="p-3">Time</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {resetLogs.length === 0 ? (
+                    <tr><td colSpan={3} className="p-6 text-center text-slate-400">No password reset events yet.</td></tr>
+                  ) : (
+                    resetLogs.map((r: any) => (
+                      <tr key={r.id}>
+                        <td className="p-3 font-bold text-[#0c1f57]">{r.email}</td>
+                        <td className="p-3 text-xs font-bold text-[#0a4bb5]">{r.event}</td>
+                        <td className="p-3 text-slate-500 text-[11px]">{r.created_at}</td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <div className="bg-white rounded-2xl border border-slate-200 overflow-x-auto">
             <table className="w-full text-left text-xs min-w-[650px]">
               <thead className="bg-slate-50 text-slate-500 font-bold border-b border-slate-200">
                 <tr>
@@ -198,6 +249,7 @@ export const NotificationsTab: React.FC<{
               </tbody>
             </table>
           </div>
+          )}
         </div>
 
         <form onSubmit={handleSend} className="lg:col-span-4 bg-white rounded-2xl p-4 border border-slate-200 space-y-3 h-fit">
@@ -356,11 +408,11 @@ export const SupportEnquiriesTab: React.FC = () => {
       </div>
 
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
-        <MiniKpi icon={<HelpCircle className="w-5 h-5 text-[#ec0075]" />} iconBg="bg-pink-50" label="Total Tickets" value={tickets.length + 424} />
-        <MiniKpi icon={<CheckCircle2 className="w-5 h-5 text-emerald-600" />} iconBg="bg-emerald-50" label="Resolved" value={tickets.filter((t) => t.status === 'Resolved').length + 310} />
-        <MiniKpi icon={<Clock className="w-5 h-5 text-amber-500" />} iconBg="bg-amber-50" label="In Progress" value={64} />
-        <MiniKpi icon={<ShieldAlert className="w-5 h-5 text-rose-500" />} iconBg="bg-rose-50" label="Open" value={tickets.filter((t) => t.status === 'Open').length + 27} />
-        <MiniKpi icon={<Users className="w-5 h-5 text-purple-600" />} iconBg="bg-purple-50" label="New (Today)" value={24} />
+        <MiniKpi icon={<HelpCircle className="w-5 h-5 text-[#ec0075]" />} iconBg="bg-pink-50" label="Total Tickets" value={tickets.length} />
+        <MiniKpi icon={<CheckCircle2 className="w-5 h-5 text-emerald-600" />} iconBg="bg-emerald-50" label="Resolved" value={tickets.filter((t) => t.status === 'Resolved').length} />
+        <MiniKpi icon={<Clock className="w-5 h-5 text-amber-500" />} iconBg="bg-amber-50" label="In Progress" value={tickets.filter((t) => t.status === 'In Progress').length} />
+        <MiniKpi icon={<ShieldAlert className="w-5 h-5 text-rose-500" />} iconBg="bg-rose-50" label="Open" value={tickets.filter((t) => t.status === 'Open').length} />
+        <MiniKpi icon={<Users className="w-5 h-5 text-purple-600" />} iconBg="bg-purple-50" label="New (Today)" value={0} />
       </div>
 
       {/* 4 Sub-tabs with Icons matching image copy 25.png */}

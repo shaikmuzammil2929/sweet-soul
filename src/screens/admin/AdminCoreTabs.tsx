@@ -43,17 +43,17 @@ import { AdminNavId } from './AdminLayout';
 export const DashboardTab: React.FC<{
   onNavigateTab: (t: AdminNavId) => void;
   transactions: any[];
-}> = ({ onNavigateTab, transactions }) => {
-  const { profiles, payments } = useApp();
+  dbUsers: any[];
+}> = ({ onNavigateTab, transactions, dbUsers }) => {
   const [trendRange, setTrendRange] = useState<'week' | 'month' | 'year'>('week');
 
-  const activeCount = profiles.filter((p) => p.status === 'Active').length;
-  const pendingCount = profiles.filter((p) => p.status === 'Pending Approval').length;
-  const blockedCount = profiles.filter((p) => p.status === 'Blocked').length;
-  const subscribedCount = profiles.filter((p) => p.plan !== 'free').length;
-  const liveRevenue =
-    payments.reduce((s, p) => s + p.amount, 0) +
-    transactions.filter((t) => t.status === 'paid').reduce((s, t) => s + t.amount, 0);
+  const activeCount = dbUsers.filter((u) => u.active).length;
+  const pendingCount = dbUsers.filter((u) => !u.verifiedBadge).length;
+  const blockedCount = dbUsers.filter((u) => !u.active).length;
+  const subscribedCount = dbUsers.filter((u) => u.plan && u.plan !== 'free').length;
+  const liveRevenue = transactions
+    .filter((t) => t.status === 'paid')
+    .reduce((s, t) => s + Number(t.amount || 0), 0);
 
   return (
     <div className="space-y-5">
@@ -63,20 +63,20 @@ export const DashboardTab: React.FC<{
             Welcome Back, Admin 👋
           </h2>
           <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
-            Here&apos;s what&apos;s happening on Sweet Souls Matrimony today.
+            Live platform metrics from Sweet Souls SQLite database.
           </p>
         </div>
         <div className="inline-flex items-center gap-2 bg-white px-3.5 py-2 rounded-xl border border-slate-200 text-xs font-bold text-[#0c1f57] shadow-2xs self-start">
           <Calendar className="w-4 h-4 text-[#0c1f57]/70" />
-          <span>Dec 01, 2026 – Dec 10, 2026</span>
+          <span>Live Database</span>
         </div>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        <KpiCard icon={<Users className="w-6 h-6 text-[#ec0075]" />} iconBg="bg-pink-50" value={`${profiles.length + 12528}`} label="Total Members" trend="+8.2%" />
-        <KpiCard icon={<UserPlus className="w-6 h-6 text-[#0a4bb5]" />} iconBg="bg-blue-50" value={`${profiles.filter((p) => p.recentlyJoined).length + 362}`} label="New Registrations" trend="+12.4%" />
-        <KpiCard icon={<Crown className="w-6 h-6 text-amber-500" />} iconBg="bg-amber-50" value={`${subscribedCount + 4882}`} label="Subscribed Members" trend="+6.9%" />
-        <KpiCard icon={<Coins className="w-6 h-6 text-amber-500" />} iconBg="bg-amber-50" value={`₹${(liveRevenue + 1240603).toLocaleString('en-IN')}`} label="Total Revenue" trend="+15.3%" />
+        <KpiCard icon={<Users className="w-6 h-6 text-[#ec0075]" />} iconBg="bg-pink-50" value={`${dbUsers.length}`} label="Total Members" trend="Live" />
+        <KpiCard icon={<UserPlus className="w-6 h-6 text-[#0a4bb5]" />} iconBg="bg-blue-50" value={`${activeCount}`} label="Active Users" trend="Live" />
+        <KpiCard icon={<Crown className="w-6 h-6 text-amber-500" />} iconBg="bg-amber-50" value={`${subscribedCount}`} label="Subscribed Members" trend="Live" />
+        <KpiCard icon={<Coins className="w-6 h-6 text-amber-500" />} iconBg="bg-amber-50" value={`₹${liveRevenue.toLocaleString('en-IN')}`} label="Total Revenue" trend="Live" />
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
@@ -154,7 +154,7 @@ export const DashboardTab: React.FC<{
                 <circle cx="50" cy="50" r="38" fill="none" stroke="#8b5cf6" strokeWidth="14" strokeDasharray="13 239" strokeDashoffset="-226" />
               </svg>
               <div className="absolute inset-0 flex flex-col items-center justify-center">
-                <span className="text-lg font-extrabold text-[#0c1f57]">{subscribedCount + 4882}</span>
+                <span className="text-lg font-extrabold text-[#0c1f57]">{subscribedCount}</span>
                 <span className="text-[10px] font-semibold text-slate-500">Subscribers</span>
               </div>
             </div>
@@ -190,27 +190,31 @@ export const DashboardTab: React.FC<{
             </button>
           </div>
           <div className="space-y-2.5">
-            {profiles.slice(0, 4).map((m) => (
-              <div key={m.id} className="flex items-center justify-between gap-2 text-xs">
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <img src={m.photos[0]} alt={m.name} className="w-9 h-9 rounded-full object-cover shrink-0" />
-                  <div className="min-w-0">
-                    <div className="font-extrabold text-[#0c1f57] truncate">{m.name}</div>
-                    <div className="text-[10px] text-slate-500 truncate">
-                      {m.memberId} • {m.age} Yrs, {m.city}
+            {dbUsers.length === 0 ? (
+              <p className="text-xs text-slate-400 py-4 text-center">No registered users yet.</p>
+            ) : (
+              dbUsers.slice(0, 4).map((m) => (
+                <div key={m.id} className="flex items-center justify-between gap-2 text-xs">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <img src={m.avatarUrl || PHOTOS.anjali} alt={m.fullName} className="w-9 h-9 rounded-full object-cover shrink-0" />
+                    <div className="min-w-0">
+                      <div className="font-extrabold text-[#0c1f57] truncate">{m.fullName}</div>
+                      <div className="text-[10px] text-slate-500 truncate">
+                        {m.memberId} • {m.profile?.city || 'India'}
+                      </div>
                     </div>
                   </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${m.verifiedBadge ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}`}>
+                      {m.verifiedBadge ? 'Verified' : 'Pending'}
+                    </span>
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-pink-50 text-[#ec0075] uppercase">
+                      {m.plan}
+                    </span>
+                  </div>
                 </div>
-                <div className="flex items-center gap-1.5 shrink-0">
-                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${m.verified ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}`}>
-                    {m.verified ? 'Verified' : 'Pending'}
-                  </span>
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-pink-50 text-[#ec0075] uppercase">
-                    {m.plan}
-                  </span>
-                </div>
-              </div>
-            ))}
+              ))
+            )}
           </div>
         </div>
 
@@ -243,10 +247,10 @@ export const DashboardTab: React.FC<{
         <div className="lg:col-span-3 bg-white rounded-2xl p-4 border border-slate-200/80 shadow-2xs space-y-2.5">
           <h3 className="text-sm font-extrabold text-[#0c1f57]">System Overview</h3>
           {[
-            { label: 'Active Members', val: activeCount + 12080, color: 'text-emerald-600' },
-            { label: 'Inactive / Blocked', val: blockedCount + 451, color: 'text-slate-600' },
-            { label: 'Pending Approvals', val: pendingCount + 72, color: 'text-amber-600' },
-            { label: 'Reported Profiles', val: 18, color: 'text-rose-600' },
+            { label: 'Active Members', val: activeCount, color: 'text-emerald-600' },
+            { label: 'Inactive / Blocked', val: blockedCount, color: 'text-slate-600' },
+            { label: 'Pending Approvals', val: pendingCount, color: 'text-amber-600' },
+            { label: 'Reported Profiles', val: 0, color: 'text-rose-600' },
           ].map((row) => (
             <div key={row.label} className="flex items-center justify-between text-xs py-1.5 border-b last:border-0 border-slate-100">
               <span className="font-semibold text-slate-600">{row.label}</span>
@@ -262,57 +266,76 @@ export const DashboardTab: React.FC<{
 /* -------------------------------------------------------------------------- */
 /* 2. MEMBERS MANAGEMENT TAB (image copy 17.png & 27.png)                     */
 /* -------------------------------------------------------------------------- */
-export const MembersTab: React.FC<{ globalSearch: string }> = ({ globalSearch }) => {
-  const { profiles, approveMember, toggleBlockMemberAdmin, addMemberAdmin, deleteProfileAdmin, showToast } = useApp();
+export const MembersTab: React.FC<{
+  globalSearch: string;
+  dbUsers: any[];
+  setDbUsers: React.Dispatch<React.SetStateAction<any[]>>;
+}> = ({ globalSearch, dbUsers, setDbUsers }) => {
+  const { showToast } = useApp();
   const [search, setSearch] = useState('');
   const [gender, setGender] = useState('All');
   const [plan, setPlan] = useState('All');
   const [status, setStatus] = useState('All');
-  const [showAdd, setShowAdd] = useState(false);
   const [viewing, setViewing] = useState<any | null>(null);
   const [editing, setEditing] = useState<any | null>(null);
-  const [newForm, setNewForm] = useState({ name: '', gender: 'Female' as 'Female' | 'Male', age: 26, city: 'Chennai', profession: 'Software Engineer', plan: 'free' as any });
 
   const q = (search || globalSearch).toLowerCase();
   const filtered = useMemo(
     () =>
-      profiles.filter((p) => {
-        if (q && !p.name.toLowerCase().includes(q) && !p.memberId.toLowerCase().includes(q) && !p.city.toLowerCase().includes(q)) return false;
-        if (gender !== 'All' && p.gender !== gender) return false;
-        if (plan !== 'All' && p.plan !== plan) return false;
-        if (status !== 'All' && p.status !== status) return false;
+      dbUsers.filter((u) => {
+        if (q && !u.fullName.toLowerCase().includes(q) && !u.memberId.toLowerCase().includes(q) && !(u.email || '').toLowerCase().includes(q) && !(u.phone || '').includes(q)) return false;
+        if (gender !== 'All' && u.profile?.gender !== gender) return false;
+        if (plan !== 'All' && u.plan !== plan) return false;
+        if (status === 'Active' && !u.active) return false;
+        if (status === 'Blocked' && u.active) return false;
         return true;
       }),
-    [profiles, q, gender, plan, status]
+    [dbUsers, q, gender, plan, status]
   );
 
-  const maleCount = profiles.filter((p) => p.gender === 'Male').length;
-  const femaleCount = profiles.filter((p) => p.gender === 'Female').length;
-  const verifiedCount = profiles.filter((p) => p.verified).length;
-  const pendingCount = profiles.filter((p) => p.status === 'Pending Approval').length;
+  const maleCount = dbUsers.filter((u) => u.profile?.gender === 'Male').length;
+  const femaleCount = dbUsers.filter((u) => u.profile?.gender === 'Female').length;
+  const verifiedCount = dbUsers.filter((u) => u.verifiedBadge).length;
+  const pendingCount = dbUsers.filter((u) => !u.verifiedBadge).length;
+
+  const handlePatchUser = async (userId: string, body: any, msg: string) => {
+    try {
+      const res = await api.patchAdminUser(userId, body);
+      setDbUsers((prev) => prev.map((u) => (u.id === userId ? res.user : u)));
+      showToast(msg);
+    } catch (err: any) {
+      showToast(err.message);
+    }
+  };
 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-lg font-extrabold text-[#0c1f57]">Members Management</h2>
-          <p className="text-xs text-slate-500">View, search, filter and manage all registered members.</p>
+          <p className="text-xs text-slate-500">Real registered users from SQLite database (edits sync live to website).</p>
         </div>
         <button
-          onClick={() => setShowAdd(true)}
+          onClick={() => {
+            const csv = ['MemberID,Name,Email,Phone,Gender,City,Plan,Verified,Active', ...dbUsers.map((u) => `${u.memberId},${u.fullName},${u.email},${u.phone},${u.profile?.gender || ''},${u.profile?.city || ''},${u.plan},${u.verifiedBadge},${u.active}`)].join('\n');
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+            a.download = 'sweet-souls-users.csv';
+            a.click();
+          }}
           className="bg-sweet-btn text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow flex items-center gap-1.5"
         >
-          <Plus className="w-4 h-4" /> Add Member
+          <Download className="w-4 h-4" /> Export Users CSV
         </button>
       </div>
 
-      {/* 5 KPI Cards with Colored Circular Icons */}
+      {/* 5 KPI Cards (Real DB Counts starting at 0) */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
-        <MiniKpi icon={<Users className="w-5 h-5 text-[#ec0075]" />} iconBg="bg-pink-50" label="Total Members" value={(profiles.length + 12528).toLocaleString('en-IN')} />
-        <MiniKpi icon={<UserCheck className="w-5 h-5 text-[#0a4bb5]" />} iconBg="bg-blue-50" label="Male Members" value={(maleCount + 6816).toLocaleString('en-IN')} />
-        <MiniKpi icon={<UserPlus className="w-5 h-5 text-[#ec0075]" />} iconBg="bg-pink-50" label="Female Members" value={(femaleCount + 5712).toLocaleString('en-IN')} />
-        <MiniKpi icon={<BadgeCheck className="w-5 h-5 text-emerald-600" />} iconBg="bg-emerald-50" label="Verified Members" value={(verifiedCount + 11469).toLocaleString('en-IN')} />
-        <MiniKpi icon={<Clock className="w-5 h-5 text-amber-500" />} iconBg="bg-amber-50" label="Pending Approval" value={pendingCount + 450} />
+        <MiniKpi icon={<Users className="w-5 h-5 text-[#ec0075]" />} iconBg="bg-pink-50" label="Total Members" value={dbUsers.length} />
+        <MiniKpi icon={<UserCheck className="w-5 h-5 text-[#0a4bb5]" />} iconBg="bg-blue-50" label="Male Members" value={maleCount} />
+        <MiniKpi icon={<UserPlus className="w-5 h-5 text-[#ec0075]" />} iconBg="bg-pink-50" label="Female Members" value={femaleCount} />
+        <MiniKpi icon={<BadgeCheck className="w-5 h-5 text-emerald-600" />} iconBg="bg-emerald-50" label="Verified Members" value={verifiedCount} />
+        <MiniKpi icon={<Clock className="w-5 h-5 text-amber-500" />} iconBg="bg-amber-50" label="Pending Approval" value={pendingCount} />
       </div>
 
       {/* Filter Bar */}
@@ -373,57 +396,71 @@ export const MembersTab: React.FC<{ globalSearch: string }> = ({ globalSearch })
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
-            {filtered.map((m) => (
-              <tr key={m.id} className="hover:bg-pink-50/20">
-                <td className="p-3 font-bold text-[#0c1f57]">{m.memberId}</td>
-                <td className="p-3">
-                  <div className="flex items-center gap-2">
-                    <img src={m.photos[0]} alt={m.name} className="w-8 h-8 rounded-full object-cover" />
-                    <span className="font-extrabold text-[#0c1f57]">{m.name}</span>
-                  </div>
-                </td>
-                <td className="p-3">
-                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${m.gender === 'Male' ? 'bg-blue-50 text-[#0a4bb5]' : 'bg-pink-50 text-[#ec0075]'}`}>
-                    {m.gender === 'Male' ? '♂ Male' : '♀ Female'}
-                  </span>
-                </td>
-                <td className="p-3 font-semibold">{m.age}</td>
-                <td className="p-3 text-slate-600">
-                  <span className="inline-flex items-center gap-1"><MapPin className="w-3 h-3 text-slate-400" /> {m.city}, {m.state}</span>
-                </td>
-                <td className="p-3">
-                  <span className="px-2 py-0.5 rounded-full bg-pink-50 text-[#ec0075] font-bold uppercase text-[10px] inline-flex items-center gap-1">
-                    <Crown className="w-3 h-3" /> {m.plan}
-                  </span>
-                </td>
-                <td className="p-3">
-                  <span className={`px-2 py-0.5 rounded-full font-bold text-[10px] inline-flex items-center gap-1 ${m.verified ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}`}>
-                    {m.verified ? '✓ Verified' : '⏳ Pending'}
-                  </span>
-                </td>
-                <td className="p-3 text-slate-500">{m.joinedDate}</td>
-                <td className="p-3 text-right">
-                  <div className="inline-flex items-center gap-1.5">
-                    <button onClick={() => setViewing(m)} title="View Member" className="p-1.5 rounded-lg bg-slate-100 hover:bg-blue-50 text-[#0c1f57] hover:text-[#0a4bb5]">
-                      <Eye className="w-3.5 h-3.5" />
-                    </button>
-                    <button onClick={() => setEditing(m)} title="Edit Member" className="p-1.5 rounded-lg bg-slate-100 hover:bg-pink-50 text-[#0c1f57] hover:text-[#ec0075]">
-                      <Edit3 className="w-3.5 h-3.5" />
-                    </button>
-                    <button
-                      onClick={() => toggleBlockMemberAdmin(m.id)}
-                      title={m.status === 'Blocked' ? 'Unblock' : 'Block'}
-                      className="p-1.5 rounded-lg bg-slate-100 hover:bg-amber-50 text-[#0c1f57]"
-                    >
-                      <MoreHorizontal className="w-3.5 h-3.5" />
-                    </button>
-                    <button onClick={() => deleteProfileAdmin(m.id)} title="Delete" className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50">
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
+            {filtered.length === 0 ? (
+              <tr>
+                <td colSpan={9} className="p-8 text-center text-slate-400">
+                  No registered users yet. Register a user on the website to see them here!
                 </td>
               </tr>
-            ))}
+            ) : (
+              filtered.map((u) => (
+                <tr key={u.id} className="hover:bg-pink-50/20">
+                  <td className="p-3 font-bold text-[#0c1f57]">{u.memberId}</td>
+                  <td className="p-3">
+                    <div className="flex items-center gap-2">
+                      <img src={u.avatarUrl || PHOTOS.anjali} alt={u.fullName} className="w-8 h-8 rounded-full object-cover" />
+                      <div>
+                        <div className="font-extrabold text-[#0c1f57]">{u.fullName}</div>
+                        <div className="text-[10px] text-slate-400">{u.email || u.phone}</div>
+                      </div>
+                    </div>
+                  </td>
+                  <td className="p-3">
+                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${u.profile?.gender === 'Male' ? 'bg-blue-50 text-[#0a4bb5]' : 'bg-pink-50 text-[#ec0075]'}`}>
+                      {u.profile?.gender || 'Female'}
+                    </span>
+                  </td>
+                  <td className="p-3 font-semibold">{u.profile?.dob || '—'}</td>
+                  <td className="p-3 text-slate-600">{u.profile?.city || 'India'}</td>
+                  <td className="p-3">
+                    <span className="px-2 py-0.5 rounded-full bg-pink-50 text-[#ec0075] font-bold uppercase text-[10px]">{u.plan}</span>
+                  </td>
+                  <td className="p-3">
+                    <span className={`px-2 py-0.5 rounded-full font-bold text-[10px] ${u.verifiedBadge ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}`}>
+                      {u.verifiedBadge ? '✓ Verified' : 'Pending'}
+                    </span>
+                  </td>
+                  <td className="p-3 text-slate-500">{u.createdAt}</td>
+                  <td className="p-3 text-right">
+                    <div className="inline-flex items-center gap-1.5">
+                      <button onClick={() => setViewing(u)} title="View Member" className="p-1.5 rounded-lg bg-slate-100 hover:bg-blue-50 text-[#0c1f57]">
+                        <Eye className="w-3.5 h-3.5" />
+                      </button>
+                      <button onClick={() => setEditing({ ...u, city: u.profile?.city || '', occupation: u.profile?.occupation || '' })} title="Edit Member" className="p-1.5 rounded-lg bg-slate-100 hover:bg-pink-50 text-[#0c1f57]">
+                        <Edit3 className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        onClick={() => handlePatchUser(u.id, { active: !u.active }, u.active ? 'Account deactivated' : 'Account activated')}
+                        className="px-2 py-1 rounded bg-slate-100 text-[10px] font-bold text-[#0c1f57]"
+                      >
+                        {u.active ? 'Block' : 'Unblock'}
+                      </button>
+                      <button
+                        onClick={async () => {
+                          if (!window.confirm(`Delete ${u.fullName}?`)) return;
+                          await api.deleteAdminUser(u.id);
+                          setDbUsers((prev) => prev.filter((x) => x.id !== u.id));
+                          showToast('User deleted');
+                        }}
+                        className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ))
+            )}
           </tbody>
         </table>
       </div>
@@ -437,122 +474,59 @@ export const MembersTab: React.FC<{ globalSearch: string }> = ({ globalSearch })
               <button onClick={() => setViewing(null)}><X className="w-5 h-5 text-slate-400" /></button>
             </div>
             <div className="flex items-center gap-3">
-              <img src={viewing.photos[0]} alt={viewing.name} className="w-16 h-16 rounded-2xl object-cover" />
+              <img src={viewing.avatarUrl || PHOTOS.anjali} alt={viewing.fullName} className="w-16 h-16 rounded-2xl object-cover" />
               <div>
-                <div className="text-base font-extrabold text-[#0c1f57]">{viewing.name}</div>
-                <div className="text-xs text-slate-500">{viewing.memberId} • {viewing.gender} • {viewing.age} Yrs</div>
-                <div className="text-xs text-[#ec0075] font-bold uppercase mt-0.5">{viewing.plan} Plan</div>
+                <div className="text-base font-extrabold text-[#0c1f57]">{viewing.fullName}</div>
+                <div className="text-xs text-slate-500">{viewing.memberId} • {viewing.email || viewing.phone}</div>
+                <div className="text-xs text-[#ec0075] font-bold uppercase mt-0.5">{viewing.plan}</div>
               </div>
             </div>
             <div className="text-xs text-slate-600 space-y-1 bg-slate-50 p-3 rounded-2xl">
-              <p><strong>Location:</strong> {viewing.city}, {viewing.state}</p>
-              <p><strong>Profession:</strong> {viewing.profession} ({viewing.annualIncome})</p>
-              <p><strong>Phone:</strong> {viewing.phone}</p>
-              <p><strong>About:</strong> {viewing.aboutMe}</p>
+              <p><strong>City:</strong> {viewing.profile?.city || '—'}</p>
+              <p><strong>Occupation:</strong> {viewing.profile?.occupation || '—'}</p>
+              <p><strong>Education:</strong> {viewing.profile?.education || '—'}</p>
+              <p><strong>About:</strong> {viewing.profile?.aboutMe || '—'}</p>
             </div>
-            <div className="flex gap-2">
-              {!viewing.verified && (
-                <button onClick={() => { approveMember(viewing.id); setViewing(null); }} className="flex-1 bg-emerald-600 text-white py-2 rounded-full text-xs font-bold">
-                  Verify Member
-                </button>
-              )}
-              <button onClick={() => { toggleBlockMemberAdmin(viewing.id); setViewing(null); }} className="flex-1 bg-slate-100 text-[#0c1f57] py-2 rounded-full text-xs font-bold">
-                {viewing.status === 'Blocked' ? 'Unblock' : 'Block Member'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Edit Member Quick Modal */}
-      {editing && (
-        <div className="fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl p-5 w-full max-w-md space-y-3 shadow-2xl">
-            <div className="flex justify-between items-center">
-              <h3 className="text-base font-extrabold text-[#0c1f57]">Edit {editing.name}</h3>
-              <button onClick={() => setEditing(null)}><X className="w-5 h-5 text-slate-400" /></button>
-            </div>
-            <p className="text-xs text-slate-500">Quick status & verification controls:</p>
-            <div className="grid grid-cols-2 gap-2">
-              <button onClick={() => { approveMember(editing.id); setEditing(null); }} className="py-2.5 rounded-xl bg-emerald-50 text-emerald-700 font-bold text-xs">
-                ✓ Mark Verified
-              </button>
-              <button onClick={() => { toggleBlockMemberAdmin(editing.id); setEditing(null); }} className="py-2.5 rounded-xl bg-rose-50 text-rose-600 font-bold text-xs">
-                {editing.status === 'Blocked' ? 'Unblock Member' : 'Block Member'}
-              </button>
-            </div>
-            <button onClick={() => { setEditing(null); showToast('Member record updated'); }} className="w-full bg-sweet-btn text-white py-2.5 rounded-full text-xs font-bold">
-              Done
+            <button onClick={() => { handlePatchUser(viewing.id, { verifiedBadge: !viewing.verifiedBadge }, 'Verification updated'); setViewing(null); }} className="w-full bg-emerald-600 text-white py-2 rounded-full text-xs font-bold">
+              {viewing.verifiedBadge ? 'Remove Verification' : 'Verify Member'}
             </button>
           </div>
         </div>
       )}
 
-      {/* Add Member Modal */}
-      {showAdd && (
-        <div className="fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-4">
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              addMemberAdmin({
-                name: newForm.name,
-                gender: newForm.gender,
-                age: Number(newForm.age),
-                dob: '12 May 1999',
-                height: '5 ft 6 in',
-                heightCm: 168,
-                maritalStatus: 'Never Married',
-                motherTongue: 'Tamil',
-                religion: 'Hindu',
-                caste: 'Iyer',
-                city: newForm.city,
-                state: 'Tamil Nadu',
-                country: 'India',
-                education: 'B.Tech',
-                profession: newForm.profession,
-                annualIncome: '₹14 LPA',
-                fatherOccupation: 'Business',
-                motherOccupation: 'Homemaker',
-                siblings: '1 Sister',
-                familyType: 'Nuclear',
-                familyStatus: 'Upper Middle Class',
-                diet: 'Vegetarian',
-                smoking: 'Non-Smoker',
-                drinking: 'Non-Drinker',
-                hobbies: ['Music', 'Travel'],
-                aboutMe: 'Added manually from Admin Panel.',
-                photos: [newForm.gender === 'Male' ? PHOTOS.rohit : PHOTOS.priya],
-                verified: true,
-                matchPercent: 89,
-                phone: '+91 98400 11223',
-                email: 'member@sweetsouls.in',
-                plan: newForm.plan,
-                status: 'Active',
-                joinedDate: 'Dec 10, 2026',
-                lastActive: 'Just now',
-                recentlyJoined: true,
-              });
-              setShowAdd(false);
-            }}
-            className="bg-white rounded-3xl p-5 w-full max-w-md space-y-3 shadow-2xl"
-          >
+      {/* Edit Member Modal */}
+      {editing && (
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            await handlePatchUser(
+              editing.id,
+              { fullName: editing.fullName, plan: editing.plan, city: editing.city, occupation: editing.occupation },
+              'User updated in DB & live website!'
+            );
+            setEditing(null);
+          }}
+          className="fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-4"
+        >
+          <div className="bg-white rounded-3xl p-5 w-full max-w-md space-y-3 shadow-2xl">
             <div className="flex justify-between items-center">
-              <h3 className="text-base font-extrabold text-[#0c1f57]">Add New Member</h3>
-              <button type="button" onClick={() => setShowAdd(false)}><X className="w-5 h-5 text-slate-400" /></button>
+              <h3 className="text-base font-extrabold text-[#0c1f57]">Edit {editing.fullName}</h3>
+              <button type="button" onClick={() => setEditing(null)}><X className="w-5 h-5 text-slate-400" /></button>
             </div>
-            <input required placeholder="Full Name" value={newForm.name} onChange={(e) => setNewForm({ ...newForm, name: e.target.value })} className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold" />
-            <div className="grid grid-cols-2 gap-2">
-              <select value={newForm.gender} onChange={(e) => setNewForm({ ...newForm, gender: e.target.value as any })} className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold">
-                <option value="Female">Female</option>
-                <option value="Male">Male</option>
-              </select>
-              <input type="number" value={newForm.age} onChange={(e) => setNewForm({ ...newForm, age: Number(e.target.value) })} className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold" />
-            </div>
-            <input placeholder="City" value={newForm.city} onChange={(e) => setNewForm({ ...newForm, city: e.target.value })} className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold" />
-            <input placeholder="Profession" value={newForm.profession} onChange={(e) => setNewForm({ ...newForm, profession: e.target.value })} className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold" />
-            <button type="submit" className="w-full bg-sweet-btn text-white font-bold py-2.5 rounded-full text-xs">Save Member (Syncs Live)</button>
-          </form>
-        </div>
+            <input value={editing.fullName} onChange={(e) => setEditing({ ...editing, fullName: e.target.value })} placeholder="Full Name" className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold" />
+            <input value={editing.city} onChange={(e) => setEditing({ ...editing, city: e.target.value })} placeholder="City" className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold" />
+            <input value={editing.occupation} onChange={(e) => setEditing({ ...editing, occupation: e.target.value })} placeholder="Occupation" className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold" />
+            <select value={editing.plan} onChange={(e) => setEditing({ ...editing, plan: e.target.value })} className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold">
+              <option value="free">Free Soul</option>
+              <option value="silver">Silver Soul</option>
+              <option value="gold">Gold Soul</option>
+              <option value="platinum">Platinum Soul</option>
+            </select>
+            <button type="submit" className="w-full bg-sweet-btn text-white py-2.5 rounded-full text-xs font-bold">
+              Save &amp; Sync to Website
+            </button>
+          </div>
+        </form>
       )}
     </div>
   );
@@ -586,13 +560,13 @@ export const SubscriptionsTab: React.FC<{
         <p className="text-xs text-slate-500">Create, manage and track subscription plans, renewals and expiries.</p>
       </div>
 
-      {/* 5 KPI Cards with Icons */}
+      {/* 5 KPI Cards with Icons (Zeroed Real Counts) */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
-        <MiniKpi icon={<Users className="w-5 h-5 text-[#ec0075]" />} iconBg="bg-pink-50" label="Total Subscribers" value="4,892" />
-        <MiniKpi icon={<UserPlus className="w-5 h-5 text-emerald-600" />} iconBg="bg-emerald-50" label="New Subscriptions" value="368" trend="+12.4%" />
-        <MiniKpi icon={<RefreshCw className="w-5 h-5 text-[#0a4bb5]" />} iconBg="bg-blue-50" label="Renewals" value="1,240" trend="+8.9%" />
-        <MiniKpi icon={<Clock className="w-5 h-5 text-amber-500" />} iconBg="bg-amber-50" label="Expiring Soon" value="451" />
-        <MiniKpi icon={<XCircle className="w-5 h-5 text-rose-500" />} iconBg="bg-rose-50" label="Expired Plans" value="73" />
+        <MiniKpi icon={<Users className="w-5 h-5 text-[#ec0075]" />} iconBg="bg-pink-50" label="Total Subscribers" value={transactions.filter((t) => t.status === 'paid').length} />
+        <MiniKpi icon={<UserPlus className="w-5 h-5 text-emerald-600" />} iconBg="bg-emerald-50" label="New Subscriptions" value={transactions.filter((t) => t.status === 'paid').length} />
+        <MiniKpi icon={<RefreshCw className="w-5 h-5 text-[#0a4bb5]" />} iconBg="bg-blue-50" label="Renewals" value={0} />
+        <MiniKpi icon={<Clock className="w-5 h-5 text-amber-500" />} iconBg="bg-amber-50" label="Expiring Soon" value={0} />
+        <MiniKpi icon={<XCircle className="w-5 h-5 text-rose-500" />} iconBg="bg-rose-50" label="Expired Plans" value={0} />
       </div>
 
       {/* Tabs + Create New Plan button */}
@@ -859,13 +833,13 @@ export const RevenueTab: React.FC<{
         </div>
       </div>
 
-      {/* 5 KPI Cards with Icons */}
+      {/* 5 KPI Cards with Icons (Zeroed Real Counts) */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
-        <MiniKpi icon={<Coins className="w-5 h-5 text-[#ec0075]" />} iconBg="bg-pink-50" label="Total Revenue" value="₹12,46,500" trend="+15.3%" />
-        <MiniKpi icon={<CheckCircle2 className="w-5 h-5 text-emerald-600" />} iconBg="bg-emerald-50" label="Successful" value="₹10,98,500" trend="+14.6%" />
-        <MiniKpi icon={<Clock className="w-5 h-5 text-amber-500" />} iconBg="bg-amber-50" label="Pending" value="₹68,000" trend="+6.2%" />
-        <MiniKpi icon={<XCircle className="w-5 h-5 text-rose-500" />} iconBg="bg-rose-50" label="Refunds" value="₹32,000" />
-        <MiniKpi icon={<Wallet className="w-5 h-5 text-[#0a4bb5]" />} iconBg="bg-blue-50" label="Net Revenue" value="₹12,14,500" trend="+13.7%" />
+        <MiniKpi icon={<Coins className="w-5 h-5 text-[#ec0075]" />} iconBg="bg-pink-50" label="Total Revenue" value={`₹${transactions.filter((t) => t.status === 'paid').reduce((s, t) => s + Number(t.amount || 0), 0).toLocaleString('en-IN')}`} />
+        <MiniKpi icon={<CheckCircle2 className="w-5 h-5 text-emerald-600" />} iconBg="bg-emerald-50" label="Successful" value={`₹${transactions.filter((t) => t.status === 'paid').reduce((s, t) => s + Number(t.amount || 0), 0).toLocaleString('en-IN')}`} />
+        <MiniKpi icon={<Clock className="w-5 h-5 text-amber-500" />} iconBg="bg-amber-50" label="Pending" value={`₹${transactions.filter((t) => t.status === 'created').reduce((s, t) => s + Number(t.amount || 0), 0).toLocaleString('en-IN')}`} />
+        <MiniKpi icon={<XCircle className="w-5 h-5 text-rose-500" />} iconBg="bg-rose-50" label="Refunds" value={`₹${transactions.filter((t) => t.status === 'refunded').reduce((s, t) => s + Number(t.amount || 0), 0).toLocaleString('en-IN')}`} />
+        <MiniKpi icon={<Wallet className="w-5 h-5 text-[#0a4bb5]" />} iconBg="bg-blue-50" label="Net Revenue" value={`₹${transactions.filter((t) => t.status === 'paid').reduce((s, t) => s + Number(t.amount || 0), 0).toLocaleString('en-IN')}`} />
       </div>
 
       {/* Revenue Trend + Revenue by Plan Pie/Donut Charts */}

@@ -24,7 +24,7 @@ import {
   INITIAL_SAVED_SEARCHES,
   INITIAL_TICKETS,
 } from '../data/mockData';
-import { api } from '../services/api';
+import { api, getUserToken, setUserToken } from '../services/api';
 
 interface AppContextType {
   screen: ScreenName;
@@ -35,8 +35,13 @@ interface AppContextType {
   staticSlug: string;
   drawerOpen: boolean;
   setDrawerOpen: (open: boolean) => void;
-  // User & Auth
+  // User & Auth (Real SQLite + JWT Session)
   isAuthenticated: boolean;
+  currentUser: any | null;
+  setAuthSession: (token: string, user: any) => void;
+  refreshCurrentUser: () => Promise<void>;
+  resetTokenFromUrl: string | null;
+  clearResetToken: () => void;
   loginUser: (phoneOrEmail: string) => void;
   logoutUser: () => void;
   currentPlan: PlanTier;
@@ -128,7 +133,15 @@ const AppContext = createContext<AppContextType | undefined>(undefined);
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const initialIsAdmin =
     typeof window !== 'undefined' && window.location.pathname.startsWith('/admin');
-  const [screen, setScreen] = useState<ScreenName>(initialIsAdmin ? 'admin' : 'splash');
+  const initialResetToken =
+    typeof window !== 'undefined'
+      ? new URLSearchParams(window.location.search).get('resetToken')
+      : null;
+  const [screen, setScreen] = useState<ScreenName>(
+    initialIsAdmin ? 'admin' : initialResetToken ? 'auth' : 'splash'
+  );
+  const [resetTokenFromUrl, setResetTokenFromUrl] = useState<string | null>(initialResetToken);
+  const [currentUser, setCurrentUser] = useState<any | null>(null);
   const [history, setHistory] = useState<ScreenName[]>([]);
   const [selectedProfileId, setSelectedProfileId] = useState<string>('p-priya');
   const [selectedChatId, setSelectedChatId] = useState<string>('chat-rohit');
@@ -191,8 +204,68 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   };
 
+  const syncUserToLocal = (u: any) => {
+    setCurrentUser(u);
+    if (!u) return;
+    setCurrentPlan((u.plan || 'free') as PlanTier);
+    setOnboarding((prev) => ({
+      ...prev,
+      fullName: u.fullName || prev.fullName,
+      gender: u.profile?.gender || prev.gender,
+      dob: u.profile?.dob || prev.dob,
+      height: u.profile?.height || prev.height,
+      maritalStatus: u.profile?.maritalStatus || prev.maritalStatus,
+      motherTongue: u.profile?.motherTongue || prev.motherTongue,
+      religion: u.profile?.religion || prev.religion,
+      caste: u.profile?.caste || prev.caste,
+      city: u.profile?.city || prev.city,
+      state: u.profile?.state || prev.state,
+      country: u.profile?.country || prev.country,
+      qualification: u.profile?.education || prev.qualification,
+      occupation: u.profile?.occupation || prev.occupation,
+      annualIncome: u.profile?.annualIncome || prev.annualIncome,
+      fatherOccupation: u.profile?.fatherOccupation || prev.fatherOccupation,
+      motherOccupation: u.profile?.motherOccupation || prev.motherOccupation,
+      siblings: u.profile?.siblings || prev.siblings,
+      familyType: u.profile?.familyType || prev.familyType,
+      diet: u.profile?.diet || prev.diet,
+      aboutMe: u.profile?.aboutMe || prev.aboutMe,
+    }));
+  };
+
+  const refreshCurrentUser = async () => {
+    if (!getUserToken()) return;
+    try {
+      const res = await api.getCurrentUser();
+      if (res?.user) {
+        syncUserToLocal(res.user);
+        setIsAuthenticated(true);
+      }
+    } catch {
+      setUserToken(null);
+      setCurrentUser(null);
+      setIsAuthenticated(false);
+    }
+  };
+
+  const setAuthSession = (token: string, user: any) => {
+    setUserToken(token);
+    syncUserToLocal(user);
+    setIsAuthenticated(true);
+    setShowSwipeModal(true);
+    navigate('home');
+  };
+
+  const clearResetToken = () => {
+    setResetTokenFromUrl(null);
+    if (typeof window !== 'undefined' && window.location.search.includes('resetToken')) {
+      window.history.replaceState({}, '', window.location.pathname);
+    }
+  };
+
   useEffect(() => {
     refreshPublicConfig();
+    refreshCurrentUser();
   }, []);
 
   const showToast = (msg: string) => {
@@ -254,7 +327,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     navigate('home');
   };
 
-  const logoutUser = () => {
+  const logoutUser = async () => {
+    try {
+      if (getUserToken()) await api.logoutUserSession();
+    } catch {
+      // ignore
+    }
+    setUserToken(null);
+    setCurrentUser(null);
     setIsAuthenticated(false);
     setDrawerOpen(false);
     setHistory([]);
@@ -482,6 +562,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         drawerOpen,
         setDrawerOpen,
         isAuthenticated,
+        currentUser,
+        setAuthSession,
+        refreshCurrentUser,
+        resetTokenFromUrl,
+        clearResetToken,
         loginUser,
         logoutUser,
         currentPlan,

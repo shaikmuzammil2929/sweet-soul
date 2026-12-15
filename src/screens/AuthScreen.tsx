@@ -1,49 +1,226 @@
-import React, { useState } from 'react';
-import { ArrowRight, Check, Lock, Mail, Phone } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  ArrowRight,
+  Check,
+  KeyRound,
+  Loader2,
+  Lock,
+  Mail,
+  Phone,
+  User,
+} from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { PHOTOS } from '../data/mockData';
+import { api } from '../services/api';
+
+declare global {
+  interface Window {
+    google?: any;
+  }
+}
+
+const GOOGLE_CLIENT_ID =
+  import.meta.env.VITE_GOOGLE_CLIENT_ID ||
+  '68030438992-hlo8i737657flbhbvgu14nli7vvag9nb.apps.googleusercontent.com';
 
 export const AuthScreen: React.FC = () => {
-  const { loginUser, navigate, showToast, sections } = useApp();
+  const {
+    setAuthSession,
+    resetTokenFromUrl,
+    clearResetToken,
+    navigate,
+    showToast,
+    sections,
+    platformSettings,
+  } = useApp();
   const authSec = sections.auth_hero?.fields || {};
-  const [authMode, setAuthMode] = useState<'otp' | 'email'>('otp');
-  const [mobile, setMobile] = useState('9840123456');
-  const [otpSent, setOtpSent] = useState(false);
-  const [otp, setOtp] = useState('1234');
-  const [email, setEmail] = useState('anjali@sweetsouls.in');
-  const [password, setPassword] = useState('••••••••');
+
+  const [view, setView] = useState<'login' | 'register' | 'forgot' | 'reset'>(
+    resetTokenFromUrl ? 'reset' : 'login'
+  );
+  const [loginMethod, setLoginMethod] = useState<'email' | 'mobile' | 'otp'>('email');
+
+  // Login fields
+  const [identifier, setIdentifier] = useState('');
+  const [password, setPassword] = useState('');
+  const [rememberMe, setRememberMe] = useState(true);
+  const [loginOtpSent, setLoginOtpSent] = useState(false);
+  const [loginOtp, setLoginOtp] = useState('');
+
+  // Register fields
+  const [regForm, setRegForm] = useState({
+    fullName: '',
+    email: '',
+    phone: '',
+    password: '',
+    gender: 'Female',
+    city: '',
+    otp: '',
+  });
+  const [regOtpSent, setRegOtpSent] = useState(false);
+
+  // Forgot / Reset fields
+  const [forgotEmail, setForgotEmail] = useState('');
+  const [resetNewPass, setResetNewPass] = useState('');
+  const [resetConfirmPass, setResetConfirmPass] = useState('');
+
   const [acceptedTerms, setAcceptedTerms] = useState(true);
+  const [loading, setLoading] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
+  const googleBtnRef = useRef<HTMLDivElement | null>(null);
 
-  const handleSendOtp = (e: React.FormEvent) => {
+  useEffect(() => {
+    if (resetTokenFromUrl) setView('reset');
+  }, [resetTokenFromUrl]);
+
+  // Initialize Real Google Sign-In button
+  useEffect(() => {
+    if (view !== 'login' && view !== 'register') return;
+    const timer = setInterval(() => {
+      if (window.google?.accounts?.id && googleBtnRef.current) {
+        clearInterval(timer);
+        window.google.accounts.id.initialize({
+          client_id: GOOGLE_CLIENT_ID,
+          callback: async (response: { credential?: string }) => {
+            if (!response.credential) return;
+            setLoading(true);
+            setErrorMsg('');
+            try {
+              const res = await api.googleLogin(response.credential);
+              showToast(`Welcome, ${res.user.fullName}!`);
+              setAuthSession(res.token, res.user);
+            } catch (err: any) {
+              setErrorMsg(err.message || 'Google login failed');
+            } finally {
+              setLoading(false);
+            }
+          },
+        });
+        googleBtnRef.current.innerHTML = '';
+        window.google.accounts.id.renderButton(googleBtnRef.current, {
+          theme: 'outline',
+          size: 'large',
+          shape: 'pill',
+          width: 310,
+          text: 'continue_with',
+        });
+      }
+    }, 300);
+    return () => clearInterval(timer);
+  }, [view]);
+
+  const handleLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setErrorMsg('');
     if (!acceptedTerms) {
-      showToast('Please accept Terms & Conditions and Privacy Policy');
+      setErrorMsg('Please accept Terms & Conditions and Privacy Policy');
       return;
     }
-    if (mobile.replace(/\D/g, '').length < 10) {
-      showToast('Please enter a valid 10-digit mobile number');
-      return;
+    setLoading(true);
+    try {
+      if (loginMethod === 'otp' && !loginOtpSent) {
+        const res = await api.sendUserOtp({ target: identifier, channel: 'email', purpose: 'login' });
+        setLoginOtpSent(true);
+        showToast(res.message);
+      } else {
+        const res = await api.loginUser({
+          identifier,
+          password: loginMethod === 'otp' ? undefined : password,
+          otp: loginMethod === 'otp' ? loginOtp : undefined,
+          rememberMe,
+        });
+        showToast(`Welcome back, ${res.user.fullName}!`);
+        setAuthSession(res.token, res.user);
+      }
+    } catch (err: any) {
+      setErrorMsg(err.message || 'Login failed');
+    } finally {
+      setLoading(false);
     }
-    setOtpSent(true);
-    showToast(`OTP sent to +91 ${mobile} (Demo OTP: 1234)`);
   };
 
-  const handleVerifyOtp = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (otp.trim().length < 4) {
-      showToast('Enter 4-digit OTP');
+  const handleSendRegOtp = async () => {
+    setErrorMsg('');
+    if (!regForm.email.includes('@')) {
+      setErrorMsg('Enter a valid email address to receive your OTP');
       return;
     }
-    loginUser(mobile);
+    setLoading(true);
+    try {
+      const res = await api.sendUserOtp({
+        target: regForm.email,
+        channel: 'email',
+        purpose: 'register',
+        name: regForm.fullName || 'Member',
+      });
+      setRegOtpSent(true);
+      showToast(res.message);
+    } catch (err: any) {
+      setErrorMsg(err.message || 'Failed to send OTP email');
+    } finally {
+      setLoading(false);
+    }
   };
 
-  const handleEmailLogin = (e: React.FormEvent) => {
+  const handleRegisterSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setErrorMsg('');
     if (!acceptedTerms) {
-      showToast('Please accept Terms & Conditions and Privacy Policy');
+      setErrorMsg('Please accept Terms & Conditions');
       return;
     }
-    loginUser(email);
+    setLoading(true);
+    try {
+      const res = await api.registerUser({
+        ...regForm,
+        otpChannel: 'email',
+      });
+      showToast('Account created! Welcome to Sweet Souls Matrimony');
+      setAuthSession(res.token, res.user);
+    } catch (err: any) {
+      setErrorMsg(err.message || 'Registration failed');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleForgotSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg('');
+    setLoading(true);
+    try {
+      const res = await api.forgotPassword(forgotEmail);
+      showToast(res.message);
+    } catch (err: any) {
+      setErrorMsg(err.message || 'Failed to send reset link');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleResetSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg('');
+    if (resetNewPass !== resetConfirmPass) {
+      setErrorMsg('Passwords do not match');
+      return;
+    }
+    if (!resetTokenFromUrl) {
+      setErrorMsg('Missing password reset token');
+      return;
+    }
+    setLoading(true);
+    try {
+      const res = await api.resetPassword(resetTokenFromUrl, resetNewPass);
+      showToast(res.message);
+      clearResetToken();
+      setView('login');
+      setPassword('');
+    } catch (err: any) {
+      setErrorMsg(err.message || 'Password reset failed');
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -52,263 +229,379 @@ export const AuthScreen: React.FC = () => {
       <div className="relative bg-sweet-header pt-4 pb-8 px-4 flex justify-center items-center z-20">
         <div className="bg-white/95 backdrop-blur-sm px-4 py-1.5 rounded-full shadow-md border border-white/60">
           <img
-            src="/assets/logo.png"
-            alt="Sweet Souls Matrimony"
+            src={platformSettings.logo_url || '/assets/logo.png'}
+            alt={platformSettings.platform_name}
             className="h-9 w-auto object-contain"
           />
         </div>
-        <svg
-          viewBox="0 0 400 28"
-          preserveAspectRatio="none"
-          className="absolute bottom-0 left-0 w-full h-6 pointer-events-none"
-        >
-          <path
-            d="M0,10 C120,28 240,0 400,14 L400,28 L0,28 Z"
-            fill="rgba(255,42,146,0.45)"
-          />
-          <path
-            d="M0,18 C140,30 260,4 400,18 L400,28 L0,28 Z"
-            fill="transparent"
-          />
-        </svg>
       </div>
 
-      {/* Hero Couple Image + Floating Hearts */}
-      <div className="relative -mt-4 h-56 sm:h-60 w-full overflow-hidden shrink-0">
+      {/* Hero Couple Image */}
+      <div className="relative -mt-4 h-44 sm:h-48 w-full overflow-hidden shrink-0">
         <img
           src={authSec.heroImageUrl || PHOTOS.coupleHero}
           alt="Happy Couple"
           className="w-full h-full object-cover object-top"
         />
         <div className="absolute inset-0 bg-gradient-to-b from-blue-900/10 via-transparent to-[#fdf4fa]" />
-        {/* Floating Pink Double Hearts (matching image copy 2.png) */}
-        <svg
-          viewBox="0 0 80 70"
-          className="absolute top-6 right-5 w-16 h-14 drop-shadow-sm animate-float-slow"
-        >
-          <path
-            d="M28 52 C14 40 6 30 6 19 C6 11 12 6 19 6 C24 6 28 9 30 13 C32 9 36 6 41 6 C48 6 54 11 54 19 C54 30 46 40 32 52 L30 54 Z"
-            fill="none"
-            stroke="#ff148a"
-            strokeWidth="3.2"
-          />
-          <path
-            d="M52 56 C41 47 35 39 35 30 C35 24 40 20 45 20 C49 20 52 22 54 25 C56 22 59 20 63 20 C68 20 73 24 73 30 C73 39 67 47 56 56 L54 58 Z"
-            fill="none"
-            stroke="#ff148a"
-            strokeWidth="2.8"
-          />
-        </svg>
       </div>
 
-      {/* Main Curved White/Blush Auth Card */}
-      <div className="relative z-10 -mt-8 flex-1 rounded-t-[34px] bg-gradient-to-b from-white/95 via-[#fdf4fa] to-[#fae8f6] px-6 pt-5 pb-10 shadow-[0_-10px_30px_rgba(12,31,87,0.08)] flex flex-col justify-between">
+      {/* Main Curved Auth Card */}
+      <div className="relative z-10 -mt-8 flex-1 rounded-t-[34px] bg-gradient-to-b from-white/95 via-[#fdf4fa] to-[#fae8f6] px-6 pt-5 pb-8 shadow-[0_-10px_30px_rgba(12,31,87,0.08)] flex flex-col justify-between">
         <div>
-          <h1 className="text-[26px] font-extrabold text-center text-[#0c1f57] tracking-tight">
-            {authSec.heading || 'Find Your Life Partner'}
+          <h1 className="text-[23px] font-extrabold text-center text-[#0c1f57] tracking-tight">
+            {view === 'register'
+              ? 'Create Your Account'
+              : view === 'forgot'
+              ? 'Forgot Password'
+              : view === 'reset'
+              ? 'Set New Password'
+              : authSec.heading || 'Find Your Life Partner'}
           </h1>
-          <div className="flex items-center justify-center gap-2 mt-1 mb-5 text-xs sm:text-[13px] font-semibold text-[#0c1f57]/80">
-            <span className="text-[#0c1f57]/60">🌿</span>
-            <span>{authSec.subheading || 'Trusted Matrimony for Serious Relationships'}</span>
-            <span className="text-[#0c1f57]/60">🌿</span>
-          </div>
+          <p className="text-center text-xs font-semibold text-[#0c1f57]/75 mt-1 mb-4">
+            {authSec.subheading || 'Trusted Matrimony for Serious Relationships'}
+          </p>
 
-          {authMode === 'otp' ? (
-            !otpSent ? (
-              <form onSubmit={handleSendOtp} className="space-y-3.5">
-                <div className="flex items-center bg-white rounded-full px-4 py-3 shadow-sm border border-pink-100 focus-within:border-[#ec0075] focus-within:ring-2 focus-within:ring-pink-200 transition">
-                  <Phone className="w-5 h-5 text-[#0c1f57] mr-2.5 shrink-0" />
-                  <span className="font-bold text-[#0c1f57] text-sm pr-3 border-r border-slate-200">
-                    +91
-                  </span>
+          {errorMsg && (
+            <div className="mb-3 bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold px-3.5 py-2.5 rounded-2xl">
+              {errorMsg}
+            </div>
+          )}
+
+          {/* LOGIN VIEW */}
+          {view === 'login' && (
+            <div className="space-y-3">
+              {/* Method Switcher */}
+              <div className="grid grid-cols-3 gap-1.5 bg-white p-1 rounded-full border border-pink-100 text-[11px] font-bold">
+                {(
+                  [
+                    { id: 'email', label: 'Email' },
+                    { id: 'mobile', label: 'Mobile' },
+                    { id: 'otp', label: 'Email OTP' },
+                  ] as const
+                ).map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => {
+                      setLoginMethod(m.id);
+                      setErrorMsg('');
+                    }}
+                    className={`py-1.5 rounded-full transition ${
+                      loginMethod === m.id ? 'bg-sweet-btn text-white shadow' : 'text-[#0c1f57]/75'
+                    }`}
+                  >
+                    {m.label}
+                  </button>
+                ))}
+              </div>
+
+              <form onSubmit={handleLoginSubmit} className="space-y-2.5">
+                <div className="flex items-center bg-white rounded-full px-4 py-2.5 shadow-sm border border-pink-100">
+                  {loginMethod === 'mobile' ? (
+                    <Phone className="w-4 h-4 text-[#0c1f57] mr-2.5 shrink-0" />
+                  ) : (
+                    <Mail className="w-4 h-4 text-[#0c1f57] mr-2.5 shrink-0" />
+                  )}
                   <input
-                    type="tel"
-                    maxLength={10}
-                    value={mobile}
-                    onChange={(e) => setMobile(e.target.value)}
-                    placeholder="Enter mobile number"
-                    className="w-full pl-3 bg-transparent text-sm font-semibold text-[#0c1f57] placeholder:text-slate-400 focus:outline-none"
+                    type={loginMethod === 'mobile' ? 'tel' : 'email'}
+                    required
+                    value={identifier}
+                    onChange={(e) => setIdentifier(e.target.value)}
+                    placeholder={loginMethod === 'mobile' ? 'Enter mobile number' : 'Enter email address'}
+                    className="w-full bg-transparent text-sm font-semibold text-[#0c1f57] focus:outline-none"
                   />
                 </div>
 
+                {loginMethod !== 'otp' ? (
+                  <div className="flex items-center bg-white rounded-full px-4 py-2.5 shadow-sm border border-pink-100">
+                    <Lock className="w-4 h-4 text-[#0c1f57] mr-2.5 shrink-0" />
+                    <input
+                      type="password"
+                      required
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="Enter password"
+                      className="w-full bg-transparent text-sm font-semibold text-[#0c1f57] focus:outline-none"
+                    />
+                  </div>
+                ) : (
+                  loginOtpSent && (
+                    <input
+                      type="text"
+                      required
+                      maxLength={6}
+                      value={loginOtp}
+                      onChange={(e) => setLoginOtp(e.target.value)}
+                      placeholder="Enter 6-digit Email OTP"
+                      className="w-full text-center tracking-[0.4em] bg-white rounded-full px-4 py-2.5 shadow-sm border border-pink-200 text-base font-extrabold text-[#0c1f57]"
+                    />
+                  )
+                )}
+
+                <div className="flex items-center justify-between text-xs px-1">
+                  <label className="flex items-center gap-1.5 font-semibold text-[#0c1f57]/75 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={rememberMe}
+                      onChange={(e) => setRememberMe(e.target.checked)}
+                      className="accent-[#ec0075]"
+                    />
+                    Remember me
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setView('forgot');
+                      setErrorMsg('');
+                    }}
+                    className="font-bold text-[#ec0075] hover:underline"
+                  >
+                    Forgot Password?
+                  </button>
+                </div>
+
                 <button
                   type="submit"
-                  className="w-full bg-sweet-btn text-white font-bold text-base py-3.5 rounded-full shadow-lg shadow-pink-500/30 flex items-center justify-center gap-2 active:scale-[0.98] transition"
+                  disabled={loading}
+                  className="w-full bg-sweet-btn text-white font-bold text-sm py-3 rounded-full shadow-lg shadow-pink-500/30 flex items-center justify-center gap-2 active:scale-[0.98] transition disabled:opacity-70"
                 >
-                  <span>Send OTP</span>
-                  <ArrowRight className="w-5 h-5" />
+                  {loading ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <>
+                      <span>
+                        {loginMethod === 'otp' && !loginOtpSent ? 'Send Email OTP' : 'Sign In'}
+                      </span>
+                      <ArrowRight className="w-4 h-4" />
+                    </>
+                  )}
                 </button>
               </form>
-            ) : (
-              <form onSubmit={handleVerifyOtp} className="space-y-3.5">
-                <div className="text-center text-xs font-semibold text-[#0c1f57]/75">
-                  Enter 4-digit OTP sent to <span className="text-[#ec0075]">+91 {mobile}</span>
-                </div>
+
+              {/* OR + Real Google Sign-In */}
+              <div className="flex items-center gap-3 my-2">
+                <div className="h-px flex-1 bg-[#0c1f57]/15" />
+                <span className="text-[11px] font-extrabold text-[#0c1f57]">OR</span>
+                <div className="h-px flex-1 bg-[#0c1f57]/15" />
+              </div>
+
+              <div className="flex justify-center">
+                <div ref={googleBtnRef} className="min-h-[40px] flex items-center justify-center" />
+              </div>
+            </div>
+          )}
+
+          {/* REGISTER VIEW */}
+          {view === 'register' && (
+            <form onSubmit={handleRegisterSubmit} className="space-y-2.5">
+              <div className="flex items-center bg-white rounded-full px-4 py-2 border border-pink-100">
+                <User className="w-4 h-4 text-[#0c1f57] mr-2.5" />
                 <input
-                  type="text"
-                  maxLength={6}
-                  value={otp}
-                  onChange={(e) => setOtp(e.target.value)}
-                  placeholder="Enter OTP (1234)"
-                  className="w-full text-center tracking-[0.5em] bg-white rounded-full px-4 py-3 shadow-sm border border-pink-200 text-lg font-extrabold text-[#0c1f57] focus:outline-none focus:border-[#ec0075]"
+                  required
+                  placeholder="Full Name *"
+                  value={regForm.fullName}
+                  onChange={(e) => setRegForm({ ...regForm, fullName: e.target.value })}
+                  className="w-full bg-transparent text-xs font-semibold focus:outline-none"
                 />
-                <button
-                  type="submit"
-                  className="w-full bg-sweet-btn text-white font-bold text-base py-3.5 rounded-full shadow-lg shadow-pink-500/30 flex items-center justify-center gap-2 active:scale-[0.98] transition"
-                >
-                  <span>Verify & Continue</span>
-                  <ArrowRight className="w-5 h-5" />
-                </button>
+              </div>
+
+              <div className="flex items-center bg-white rounded-full pl-4 pr-1.5 py-1.5 border border-pink-100 gap-2">
+                <Mail className="w-4 h-4 text-[#0c1f57] shrink-0" />
+                <input
+                  required
+                  type="email"
+                  placeholder="Email Address *"
+                  value={regForm.email}
+                  onChange={(e) => setRegForm({ ...regForm, email: e.target.value })}
+                  className="w-full bg-transparent text-xs font-semibold focus:outline-none"
+                />
                 <button
                   type="button"
-                  onClick={() => setOtpSent(false)}
-                  className="w-full text-xs font-bold text-[#0c1f57]/70 hover:text-[#ec0075]"
+                  disabled={loading}
+                  onClick={handleSendRegOtp}
+                  className="px-3 py-1.5 rounded-full bg-pink-50 text-[#ec0075] text-[11px] font-extrabold shrink-0"
                 >
-                  Change mobile number
+                  {regOtpSent ? 'Resend OTP' : 'Send OTP'}
                 </button>
-              </form>
-            )
-          ) : (
-            <form onSubmit={handleEmailLogin} className="space-y-3">
-              <div className="flex items-center bg-white rounded-full px-4 py-3 shadow-sm border border-pink-100">
-                <Mail className="w-5 h-5 text-[#0c1f57] mr-3" />
+              </div>
+
+              {regOtpSent && (
                 <input
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="Email address"
-                  className="w-full bg-transparent text-sm font-semibold text-[#0c1f57] focus:outline-none"
+                  required
+                  maxLength={6}
+                  placeholder="Enter 6-digit OTP from Gmail inbox *"
+                  value={regForm.otp}
+                  onChange={(e) => setRegForm({ ...regForm, otp: e.target.value })}
+                  className="w-full text-center tracking-[0.35em] bg-white rounded-full px-4 py-2 border border-pink-200 text-sm font-extrabold text-[#0c1f57]"
+                />
+              )}
+
+              <div className="flex items-center bg-white rounded-full px-4 py-2 border border-pink-100">
+                <Phone className="w-4 h-4 text-[#0c1f57] mr-2.5" />
+                <input
+                  required
+                  type="tel"
+                  placeholder="Mobile Number *"
+                  value={regForm.phone}
+                  onChange={(e) => setRegForm({ ...regForm, phone: e.target.value })}
+                  className="w-full bg-transparent text-xs font-semibold focus:outline-none"
                 />
               </div>
-              <div className="flex items-center bg-white rounded-full px-4 py-3 shadow-sm border border-pink-100">
-                <Lock className="w-5 h-5 text-[#0c1f57] mr-3" />
+
+              <div className="grid grid-cols-2 gap-2">
+                <select
+                  value={regForm.gender}
+                  onChange={(e) => setRegForm({ ...regForm, gender: e.target.value })}
+                  className="bg-white rounded-full px-3.5 py-2 border border-pink-100 text-xs font-bold text-[#0c1f57]"
+                >
+                  <option value="Female">Female</option>
+                  <option value="Male">Male</option>
+                </select>
                 <input
+                  placeholder="City"
+                  value={regForm.city}
+                  onChange={(e) => setRegForm({ ...regForm, city: e.target.value })}
+                  className="bg-white rounded-full px-3.5 py-2 border border-pink-100 text-xs font-semibold"
+                />
+              </div>
+
+              <div className="flex items-center bg-white rounded-full px-4 py-2 border border-pink-100">
+                <Lock className="w-4 h-4 text-[#0c1f57] mr-2.5" />
+                <input
+                  required
                   type="password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Password"
-                  className="w-full bg-transparent text-sm font-semibold text-[#0c1f57] focus:outline-none"
+                  minLength={6}
+                  placeholder="Create Password (min 6 chars) *"
+                  value={regForm.password}
+                  onChange={(e) => setRegForm({ ...regForm, password: e.target.value })}
+                  className="w-full bg-transparent text-xs font-semibold focus:outline-none"
                 />
               </div>
+
               <button
                 type="submit"
-                className="w-full bg-sweet-btn text-white font-bold text-base py-3.5 rounded-full shadow-lg shadow-pink-500/30 flex items-center justify-center gap-2 active:scale-[0.98] transition"
+                disabled={loading}
+                className="w-full bg-sweet-btn text-white font-bold text-sm py-3 rounded-full shadow-lg flex items-center justify-center gap-2"
               >
-                <span>Sign In</span>
-                <ArrowRight className="w-5 h-5" />
+                {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Verify & Create Account'}
               </button>
             </form>
           )}
 
-          {/* Terms & Conditions Acceptance (SOW 3.1) */}
-          <label className="flex items-center justify-center gap-2 mt-3 text-[11px] text-[#0c1f57]/75 cursor-pointer">
-            <button
-              type="button"
-              onClick={() => setAcceptedTerms(!acceptedTerms)}
-              className={`w-4 h-4 rounded flex items-center justify-center border transition ${
-                acceptedTerms
-                  ? 'bg-[#ec0075] border-[#ec0075] text-white'
-                  : 'bg-white border-slate-300'
-              }`}
-            >
-              {acceptedTerms && <Check className="w-3 h-3 stroke-[3]" />}
-            </button>
-            <span>
-              I accept{' '}
+          {/* FORGOT PASSWORD VIEW */}
+          {view === 'forgot' && (
+            <form onSubmit={handleForgotSubmit} className="space-y-3">
+              <p className="text-xs text-[#0c1f57]/75 text-center">
+                Enter your registered email address. We will send a secure password reset link directly to your inbox.
+              </p>
+              <div className="flex items-center bg-white rounded-full px-4 py-2.5 border border-pink-100">
+                <Mail className="w-4 h-4 text-[#0c1f57] mr-2.5" />
+                <input
+                  required
+                  type="email"
+                  placeholder="Registered email address"
+                  value={forgotEmail}
+                  onChange={(e) => setForgotEmail(e.target.value)}
+                  className="w-full bg-transparent text-sm font-semibold focus:outline-none"
+                />
+              </div>
               <button
-                type="button"
-                onClick={() => navigate('static-page', { staticSlug: 'terms' })}
-                className="text-[#0a4bb5] underline font-semibold"
+                type="submit"
+                disabled={loading}
+                className="w-full bg-sweet-btn text-white font-bold text-sm py-3 rounded-full shadow-lg flex items-center justify-center gap-2"
               >
-                Terms
-              </button>{' '}
-              &{' '}
-              <button
-                type="button"
-                onClick={() => navigate('static-page', { staticSlug: 'privacy' })}
-                className="text-[#0a4bb5] underline font-semibold"
-              >
-                Privacy Policy
+                {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Send Reset Link'}
               </button>
-            </span>
-          </label>
+              <button
+                type="button"
+                onClick={() => setView('login')}
+                className="w-full text-xs font-bold text-[#0a4bb5]"
+              >
+                Back to Sign In
+              </button>
+            </form>
+          )}
 
-          {/* OR Divider */}
-          <div className="flex items-center gap-3 my-4">
-            <div className="h-px flex-1 bg-[#0c1f57]/15" />
-            <span className="text-xs font-extrabold text-[#0c1f57]">OR</span>
-            <div className="h-px flex-1 bg-[#0c1f57]/15" />
-          </div>
+          {/* RESET PASSWORD VIEW (from Email Link) */}
+          {view === 'reset' && (
+            <form onSubmit={handleResetSubmit} className="space-y-3">
+              <div className="flex items-center bg-white rounded-full px-4 py-2.5 border border-pink-100">
+                <KeyRound className="w-4 h-4 text-[#0c1f57] mr-2.5" />
+                <input
+                  required
+                  type="password"
+                  minLength={6}
+                  placeholder="New Password (min 6 chars)"
+                  value={resetNewPass}
+                  onChange={(e) => setResetNewPass(e.target.value)}
+                  className="w-full bg-transparent text-sm font-semibold focus:outline-none"
+                />
+              </div>
+              <div className="flex items-center bg-white rounded-full px-4 py-2.5 border border-pink-100">
+                <Lock className="w-4 h-4 text-[#0c1f57] mr-2.5" />
+                <input
+                  required
+                  type="password"
+                  minLength={6}
+                  placeholder="Confirm New Password"
+                  value={resetConfirmPass}
+                  onChange={(e) => setResetConfirmPass(e.target.value)}
+                  className="w-full bg-transparent text-sm font-semibold focus:outline-none"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={loading}
+                className="w-full bg-sweet-btn text-white font-bold text-sm py-3 rounded-full shadow-lg"
+              >
+                {loading ? 'Updating Password...' : 'Update Password'}
+              </button>
+            </form>
+          )}
 
-          {/* Continue with Google */}
-          <button
-            type="button"
-            onClick={() => loginUser('google-user@gmail.com')}
-            className="w-full bg-white rounded-full py-3 px-4 shadow-sm border border-slate-200/80 flex items-center justify-center gap-3 font-bold text-sm text-[#0c1f57] hover:bg-slate-50 active:scale-[0.98] transition"
-          >
-            <svg viewBox="0 0 24 24" className="w-5 h-5">
-              <path
-                fill="#4285F4"
-                d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
-              />
-              <path
-                fill="#34A853"
-                d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
-              />
-              <path
-                fill="#FBBC05"
-                d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"
-              />
-              <path
-                fill="#EA4335"
-                d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
-              />
-            </svg>
-            <span>Continue with Google</span>
-          </button>
-
-          {/* Email login toggle */}
-          <div className="text-center mt-3">
-            <button
-              type="button"
-              onClick={() => setAuthMode(authMode === 'otp' ? 'email' : 'otp')}
-              className="text-xs font-bold text-[#0a4bb5] hover:underline"
-            >
-              {authMode === 'otp' ? 'Use Email & Password instead' : 'Use Mobile Number + OTP'}
-            </button>
-          </div>
+          {/* Terms Acceptance */}
+          {(view === 'login' || view === 'register') && (
+            <label className="flex items-center justify-center gap-2 mt-3 text-[11px] text-[#0c1f57]/75 cursor-pointer">
+              <button
+                type="button"
+                onClick={() => setAcceptedTerms(!acceptedTerms)}
+                className={`w-4 h-4 rounded flex items-center justify-center border ${
+                  acceptedTerms ? 'bg-[#ec0075] border-[#ec0075] text-white' : 'bg-white border-slate-300'
+                }`}
+              >
+                {acceptedTerms && <Check className="w-3 h-3 stroke-[3]" />}
+              </button>
+              <span>
+                I accept{' '}
+                <button type="button" onClick={() => navigate('static-page', { staticSlug: 'terms' })} className="text-[#0a4bb5] underline font-semibold">
+                  Terms
+                </button>{' '}
+                &amp;{' '}
+                <button type="button" onClick={() => navigate('static-page', { staticSlug: 'privacy' })} className="text-[#0a4bb5] underline font-semibold">
+                  Privacy Policy
+                </button>
+              </span>
+            </label>
+          )}
         </div>
 
-        {/* Create Account CTA */}
-        <div className="text-center mt-5">
-          <p className="text-sm font-semibold text-[#0c1f57]">
-            New to Sweet Souls Matrimony?
-          </p>
-          <button
-            type="button"
-            onClick={() => navigate('onboarding')}
-            className="text-base font-extrabold text-[#ec0075] hover:underline mt-0.5"
-          >
-            Create Account
-          </button>
+        {/* Footer Switch */}
+        <div className="text-center mt-4">
+          {view === 'register' ? (
+            <button type="button" onClick={() => { setView('login'); setErrorMsg(''); }} className="text-sm font-extrabold text-[#ec0075] hover:underline">
+              Already have an account? Sign In
+            </button>
+          ) : (
+            <>
+              <p className="text-xs font-semibold text-[#0c1f57]">New to Sweet Souls Matrimony?</p>
+              <button type="button" onClick={() => { setView('register'); setErrorMsg(''); }} className="text-sm font-extrabold text-[#ec0075] hover:underline mt-0.5">
+                Create Account
+              </button>
+            </>
+          )}
         </div>
       </div>
-
-      {/* Bottom Blue/Pink Wave Accent */}
-      <svg
-        viewBox="0 0 400 30"
-        preserveAspectRatio="none"
-        className="w-full h-6 shrink-0 bg-[#fae8f6]"
-      >
-        <path
-          d="M0,14 C100,2 220,28 400,8 L400,30 L0,30 Z"
-          fill="#ff2a92"
-        />
-        <path
-          d="M0,22 C130,8 260,30 400,14 L400,30 L0,30 Z"
-          fill="#0a4bb5"
-        />
-      </svg>
     </div>
   );
 };

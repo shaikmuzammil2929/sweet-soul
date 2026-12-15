@@ -43,6 +43,7 @@ export const HomeScreen: React.FC = () => {
     notifications,
     platformSettings,
     setShowSwipeModal,
+    currentUser,
   } = useApp();
 
   const homeSec = sections.home_dashboard?.fields || {};
@@ -106,18 +107,18 @@ export const HomeScreen: React.FC = () => {
               className="relative w-14 h-14 rounded-full p-0.5 bg-white/80 shadow-lg shrink-0"
             >
               <img
-                src={PHOTOS.anjali}
-                alt="Anjali"
+                src={currentUser?.avatarUrl || PHOTOS.anjali}
+                alt={currentUser?.fullName || 'Member'}
                 className="w-full h-full rounded-full object-cover"
               />
               <span className="absolute bottom-0 right-0 w-3.5 h-3.5 rounded-full bg-emerald-500 ring-2 ring-white" />
             </button>
             <div className="min-w-0">
               <h1 className="text-[19px] font-extrabold text-white leading-tight truncate">
-                {homeSec.greetingPrefix || 'Hello,'} Anjali 👋
+                {homeSec.greetingPrefix || 'Hello,'} {currentUser?.fullName || 'Member'} 👋
               </h1>
               <div className="flex items-center gap-1.5 mt-0.5 text-[11px] font-semibold text-white/90">
-                <span>Member ID: SS1245689 •</span>
+                <span>Member ID: {currentUser?.memberId || 'SSM000001'} •</span>
                 <span className="px-2 py-0.5 rounded-md bg-[#ec0075] text-white text-[10px] font-extrabold uppercase">
                   {activePlanObj.name}
                 </span>

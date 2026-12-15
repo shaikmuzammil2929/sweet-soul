@@ -11,16 +11,23 @@ import {
   Eye,
   EyeOff,
   HelpCircle,
+  KeyRound,
+  Loader2,
   Lock,
   LogOut,
   MapPin,
+  Settings,
+  Shield,
+  Trash2,
   Users,
   Wallet,
+  X,
 } from 'lucide-react';
 import { BrandHeader } from '../components/BrandHeader';
 import { CircularProgress } from '../components/CircularProgress';
 import { useApp } from '../context/AppContext';
 import { PHOTOS } from '../data/mockData';
+import { api } from '../services/api';
 
 export const MyProfileScreen: React.FC = () => {
   const {
@@ -32,46 +39,146 @@ export const MyProfileScreen: React.FC = () => {
     logoutUser,
     payments,
     showToast,
+    currentUser,
+    refreshCurrentUser,
   } = useApp();
 
-  const [photoPrivacy, setPhotoPrivacy] = useState<'all' | 'subscribers' | 'request'>('subscribers');
-  const [profileHidden, setProfileHidden] = useState(false);
+  const [photoPrivacy, setPhotoPrivacy] = useState<'all' | 'subscribers' | 'request'>(
+    currentUser?.profile?.privacy?.photoVisibility || 'subscribers'
+  );
+  const [profileHidden, setProfileHidden] = useState(
+    currentUser?.profile?.privacy?.profileVisible === false
+  );
   const [previewMode, setPreviewMode] = useState(false);
 
+  // Avatar upload & preview
+  const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
+  const [avatarFile, setAvatarFile] = useState<File | null>(null);
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
+
+  // Edit Profile Modal
+  const [showEditModal, setShowEditModal] = useState(false);
+  const [savingProfile, setSavingProfile] = useState(false);
+  const [editForm, setEditForm] = useState({
+    fullName: currentUser?.fullName || onboarding.fullName || '',
+    email: currentUser?.email || '',
+    phone: currentUser?.phone || '',
+    dob: currentUser?.profile?.dob || onboarding.dob || '',
+    gender: currentUser?.profile?.gender || onboarding.gender || 'Female',
+    city: currentUser?.profile?.city || onboarding.city || '',
+    state: currentUser?.profile?.state || onboarding.state || '',
+    education: currentUser?.profile?.education || onboarding.qualification || '',
+    occupation: currentUser?.profile?.occupation || onboarding.occupation || '',
+    annualIncome: currentUser?.profile?.annualIncome || onboarding.annualIncome || '',
+    aboutMe: currentUser?.profile?.aboutMe || onboarding.aboutMe || '',
+  });
+
+  // Account Settings Modal
+  const [showSettingsModal, setShowSettingsModal] = useState(false);
+  const [passForm, setPassForm] = useState({ currentPassword: '', newPassword: '', confirmPassword: '' });
+  const [sessions, setSessions] = useState<any[]>([]);
+
   const activePlan = plans.find((p) => p.id === currentPlan) || plans[0];
+  const displayName = currentUser?.fullName || onboarding.fullName || 'Member';
+  const displayMemberId = currentUser?.memberId || 'SSM000001';
+  const displayCity = currentUser?.profile?.city || onboarding.city || 'India';
+  const displayAvatar = avatarPreview || currentUser?.avatarUrl || PHOTOS.anjali;
+
+  const handleSelectAvatar = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setAvatarFile(file);
+    setAvatarPreview(URL.createObjectURL(file));
+  };
+
+  const handleUploadAvatar = async () => {
+    if (!avatarFile) return;
+    setUploadingAvatar(true);
+    try {
+      const res = await api.uploadUserAvatar(avatarFile);
+      await refreshCurrentUser();
+      setAvatarFile(null);
+      setAvatarPreview(null);
+      showToast(`Profile picture updated (${res.storage === 's3' ? 'AWS S3' : 'Saved'})!`);
+    } catch (err: any) {
+      showToast(err.message || 'Failed to upload profile picture');
+    } finally {
+      setUploadingAvatar(false);
+    }
+  };
+
+  const handleSaveProfile = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingProfile(true);
+    try {
+      await api.updateUserProfile({
+        fullName: editForm.fullName,
+        email: editForm.email || undefined,
+        phone: editForm.phone || undefined,
+        profile: {
+          dob: editForm.dob,
+          gender: editForm.gender,
+          city: editForm.city,
+          state: editForm.state,
+          education: editForm.education,
+          occupation: editForm.occupation,
+          annualIncome: editForm.annualIncome,
+          aboutMe: editForm.aboutMe,
+        },
+      });
+      await refreshCurrentUser();
+      setShowEditModal(false);
+      showToast('Profile saved & synced across website and Admin Panel!');
+    } catch (err: any) {
+      showToast(err.message || 'Failed to save profile');
+    } finally {
+      setSavingProfile(false);
+    }
+  };
+
+  const openAccountSettings = async () => {
+    setShowSettingsModal(true);
+    try {
+      const res = await api.getUserSessions();
+      setSessions(res.sessions || []);
+    } catch {
+      // ignore if not logged in via JWT
+    }
+  };
 
   return (
     <div className="flex flex-col min-h-[100dvh] sm:min-h-[780px] bg-sweet-canvas">
       <BrandHeader leftAction="back" />
 
       <main className="flex-1 px-4 pb-24 space-y-3.5 overflow-y-auto">
-        {/* Glassy Profile Header Card (image copy 42.png) */}
+        {/* Glassy Profile Header Card */}
         <div className="bg-white/90 backdrop-blur-md rounded-[24px] p-4 shadow-[0_6px_22px_rgba(12,31,87,0.06)] border border-white flex items-center gap-3">
-          <div className="relative w-16 h-16 shrink-0">
+          <label className="relative w-16 h-16 shrink-0 cursor-pointer group">
             <img
-              src={PHOTOS.anjali}
-              alt="Profile"
+              src={displayAvatar}
+              alt={displayName}
               className="w-full h-full rounded-full object-cover border-2 border-[#ec0075]"
             />
-            <span className="absolute -bottom-0.5 -right-0.5 w-6 h-6 rounded-full bg-sweet-btn text-white flex items-center justify-center ring-2 ring-white shadow">
+            <span className="absolute -bottom-0.5 -right-0.5 w-6 h-6 rounded-full bg-sweet-btn text-white flex items-center justify-center ring-2 ring-white shadow group-hover:scale-110 transition">
               <Camera className="w-3 h-3" />
             </span>
-          </div>
+            <input type="file" accept="image/*" className="hidden" onChange={handleSelectAvatar} />
+          </label>
 
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-1">
-              <h1 className="text-[17px] font-extrabold text-[#0c1f57] truncate">
-                {onboarding.fullName || 'Arjun Karthik'}
-              </h1>
-              <BadgeCheck className="w-4 h-4 text-white fill-emerald-500 shrink-0" />
+              <h1 className="text-[17px] font-extrabold text-[#0c1f57] truncate">{displayName}</h1>
+              {currentUser?.verifiedBadge && (
+                <BadgeCheck className="w-4 h-4 text-white fill-emerald-500 shrink-0" />
+              )}
             </div>
             <p className="text-[11px] font-semibold text-[#0c1f57]/65 flex items-center gap-1 truncate mt-0.5">
               <MapPin className="w-3 h-3 text-[#ec0075] shrink-0" />
-              SS1245689 • {onboarding.city}, {onboarding.state}
+              {displayMemberId} • {displayCity}
             </p>
             <div className="flex items-center gap-2 mt-1.5 flex-wrap">
               <span className="text-[10px] font-extrabold uppercase px-2.5 py-0.5 rounded-full bg-pink-50 text-[#ec0075] border border-pink-200">
-                {activePlan.name} PLAN
+                {activePlan.name}
               </span>
               <button
                 onClick={() => setPreviewMode(!previewMode)}
@@ -92,19 +199,60 @@ export const MyProfileScreen: React.FC = () => {
           />
         </div>
 
+        {/* Avatar Preview & Confirm Upload Bar */}
+        {avatarFile && (
+          <div className="bg-white rounded-2xl p-3 border border-pink-200 flex items-center justify-between gap-2 shadow-sm">
+            <span className="text-xs font-bold text-[#0c1f57] truncate">
+              Preview ready: {avatarFile.name}
+            </span>
+            <div className="flex gap-1.5 shrink-0">
+              <button
+                onClick={() => { setAvatarFile(null); setAvatarPreview(null); }}
+                className="px-3 py-1.5 rounded-full bg-slate-100 text-xs font-bold text-slate-600"
+              >
+                Cancel
+              </button>
+              <button
+                disabled={uploadingAvatar}
+                onClick={handleUploadAvatar}
+                className="px-3.5 py-1.5 rounded-full bg-sweet-btn text-white text-xs font-bold flex items-center gap-1"
+              >
+                {uploadingAvatar ? <Loader2 className="w-3 h-3 animate-spin" /> : 'Save Photo'}
+              </button>
+            </div>
+          </div>
+        )}
+
         {previewMode ? (
           <div className="bg-white rounded-2xl p-4 border border-pink-200 space-y-2">
             <p className="text-xs font-bold text-[#ec0075] uppercase">Public Profile Preview</p>
-            <p className="text-sm font-extrabold text-[#0c1f57]">{onboarding.fullName} • {onboarding.height}</p>
-            <p className="text-xs text-[#0c1f57]/75">{onboarding.qualification} • {onboarding.occupation} ({onboarding.annualIncome})</p>
-            <p className="text-xs text-[#0c1f57]/80 pt-1">{onboarding.aboutMe}</p>
+            <p className="text-sm font-extrabold text-[#0c1f57]">{displayName} • {currentUser?.profile?.height || onboarding.height}</p>
+            <p className="text-xs text-[#0c1f57]/75">
+              {currentUser?.profile?.education || onboarding.qualification} • {currentUser?.profile?.occupation || onboarding.occupation}
+            </p>
+            <p className="text-xs text-[#0c1f57]/80 pt-1">{currentUser?.profile?.aboutMe || onboarding.aboutMe}</p>
           </div>
         ) : (
           <>
             {/* Quick Actions */}
             <div className="grid grid-cols-2 gap-3">
               <button
-                onClick={() => navigate('onboarding')}
+                onClick={() => {
+                  setEditForm({
+                    fullName: currentUser?.fullName || onboarding.fullName || '',
+                    email: currentUser?.email || '',
+                    phone: currentUser?.phone || '',
+                    dob: currentUser?.profile?.dob || onboarding.dob || '',
+                    gender: currentUser?.profile?.gender || onboarding.gender || 'Female',
+                    city: currentUser?.profile?.city || onboarding.city || '',
+                    state: currentUser?.profile?.state || onboarding.state || '',
+                    education: currentUser?.profile?.education || onboarding.qualification || '',
+                    occupation: currentUser?.profile?.occupation || onboarding.occupation || '',
+                    annualIncome: currentUser?.profile?.annualIncome || onboarding.annualIncome || '',
+                    aboutMe: currentUser?.profile?.aboutMe || onboarding.aboutMe || '',
+                  });
+                  setShowEditModal(true);
+                }}
                 className="bg-white/95 rounded-2xl p-3 shadow-sm border border-white flex items-center justify-between gap-2 text-left"
               >
                 <div className="flex items-center gap-2.5">
@@ -112,8 +260,8 @@ export const MyProfileScreen: React.FC = () => {
                     <Edit3 className="w-4 h-4" />
                   </div>
                   <div>
-                    <div className="text-xs font-extrabold text-[#0c1f57]">Edit Biodata</div>
-                    <div className="text-[10px] text-[#0c1f57]/60">Update 5-step profile</div>
+                    <div className="text-xs font-extrabold text-[#0c1f57]">Edit Profile</div>
+                    <div className="text-[10px] text-[#0c1f57]/60">Name, bio &amp; photo</div>
                   </div>
                 </div>
                 <ChevronRight className="w-4 h-4 text-[#ec0075]" />
@@ -155,14 +303,15 @@ export const MyProfileScreen: React.FC = () => {
                   return (
                     <button
                       key={opt.id}
-                      onClick={() => {
+                      onClick={async () => {
                         setPhotoPrivacy(opt.id);
+                        try {
+                          await api.updateUserProfile({ profile: { privacy: { photoVisibility: opt.id, profileVisible: !profileHidden } } });
+                        } catch { /* ignore */ }
                         showToast(`Photo privacy set to: ${opt.label}`);
                       }}
                       className={`relative py-2.5 px-2 rounded-2xl text-[11px] font-bold border flex flex-col items-center justify-center gap-1 transition ${
-                        active
-                          ? 'bg-sweet-btn text-white border-transparent shadow-md'
-                          : 'bg-slate-50 text-[#0c1f57]/80 border-slate-200'
+                        active ? 'bg-sweet-btn text-white border-transparent shadow-md' : 'bg-slate-50 text-[#0c1f57]/80 border-slate-200'
                       }`}
                     >
                       {active && (
@@ -186,7 +335,7 @@ export const MyProfileScreen: React.FC = () => {
                   <span>Profile Activity</span>
                 </div>
                 <p className="text-[11px] text-white/85 mt-0.5">
-                  18 members viewed your profile • 6 shortlisted you
+                  View recommended matches and profile insights
                 </p>
               </div>
               <button
@@ -204,33 +353,47 @@ export const MyProfileScreen: React.FC = () => {
                 <Wallet className="w-4 h-4 text-[#ec0075]" />
                 <h2 className="text-sm font-extrabold text-[#0c1f57]">Payment History</h2>
               </div>
-              {payments.slice(0, 2).map((pay) => (
-                <div
-                  key={pay.id}
-                  className="flex items-center justify-between text-xs py-1.5 border-b last:border-0 border-slate-100"
-                >
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-8 h-8 rounded-full bg-amber-50 text-amber-500 flex items-center justify-center">
-                      <Crown className="w-4 h-4" />
+              {payments.length === 0 ? (
+                <p className="text-xs text-slate-400">No payments yet.</p>
+              ) : (
+                payments.slice(0, 2).map((pay) => (
+                  <div key={pay.id} className="flex items-center justify-between text-xs py-1.5 border-b last:border-0 border-slate-100">
+                    <div className="flex items-center gap-2.5">
+                      <div className="w-8 h-8 rounded-full bg-amber-50 text-amber-500 flex items-center justify-center">
+                        <Crown className="w-4 h-4" />
+                      </div>
+                      <div>
+                        <span className="font-extrabold text-[#0c1f57] uppercase">{pay.plan}</span>
+                        <span className="block text-[10px] text-slate-500">{pay.transactionId} • {pay.date}</span>
+                      </div>
                     </div>
-                    <div>
-                      <span className="font-extrabold text-[#0c1f57] uppercase">{pay.plan} PLAN</span>
-                      <span className="block text-[10px] text-slate-500">{pay.transactionId} • {pay.date}</span>
-                    </div>
+                    <span className="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 font-extrabold">₹{pay.amount}</span>
                   </div>
-                  <span className="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 font-extrabold">
-                    ₹{pay.amount}
-                  </span>
-                </div>
-              ))}
+                ))
+              )}
             </div>
 
-            {/* Account Settings */}
+            {/* Account Settings & Security */}
             <div className="bg-white/95 rounded-2xl p-3 shadow-sm border border-white divide-y divide-slate-100">
               <button
-                onClick={() => {
-                  setProfileHidden(!profileHidden);
-                  showToast(profileHidden ? 'Profile is now visible' : 'Profile hidden from search');
+                onClick={openAccountSettings}
+                className="w-full py-2.5 px-2 flex items-center justify-between text-xs font-bold text-[#0c1f57]"
+              >
+                <span className="flex items-center gap-2.5">
+                  <Settings className="w-4 h-4 text-[#ec0075]" />
+                  Account Settings, Password &amp; Security
+                </span>
+                <ChevronRight className="w-4 h-4 text-slate-400" />
+              </button>
+
+              <button
+                onClick={async () => {
+                  const next = !profileHidden;
+                  setProfileHidden(next);
+                  try {
+                    await api.updateUserProfile({ profile: { privacy: { photoVisibility: photoPrivacy, profileVisible: !next } } });
+                  } catch { /* ignore */ }
+                  showToast(next ? 'Profile hidden from search' : 'Profile is now visible');
                 }}
                 className="w-full py-2.5 px-2 flex items-center justify-between text-xs font-bold text-[#0c1f57]"
               >
@@ -241,20 +404,14 @@ export const MyProfileScreen: React.FC = () => {
                 <span className="text-[#ec0075]">{profileHidden ? 'Hidden' : 'Visible'}</span>
               </button>
 
-              <button
-                onClick={() => navigate('support')}
-                className="w-full py-2.5 px-2 flex items-center justify-between text-xs font-bold text-[#0c1f57]"
-              >
+              <button onClick={() => navigate('support')} className="w-full py-2.5 px-2 flex items-center justify-between text-xs font-bold text-[#0c1f57]">
                 <span className="flex items-center gap-2.5">
                   <HelpCircle className="w-4 h-4 text-[#0a4bb5]" />
                   Help &amp; Support / FAQs
                 </span>
               </button>
 
-              <button
-                onClick={logoutUser}
-                className="w-full py-2.5 px-2 flex items-center gap-2.5 text-xs font-bold text-rose-600"
-              >
+              <button onClick={logoutUser} className="w-full py-2.5 px-2 flex items-center gap-2.5 text-xs font-bold text-rose-600">
                 <LogOut className="w-4 h-4" />
                 Logout
               </button>
@@ -262,6 +419,121 @@ export const MyProfileScreen: React.FC = () => {
           </>
         )}
       </main>
+
+      {/* Edit Profile Modal */}
+      {showEditModal && (
+        <div className="fixed inset-0 z-50 bg-black/45 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <form onSubmit={handleSaveProfile} className="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 space-y-3 max-h-[85vh] overflow-y-auto">
+            <div className="flex justify-between items-center">
+              <h3 className="text-base font-extrabold text-[#0c1f57]">Edit Profile Details</h3>
+              <button type="button" onClick={() => setShowEditModal(false)}><X className="w-5 h-5 text-slate-400" /></button>
+            </div>
+            <div className="space-y-2.5 text-xs">
+              <input required placeholder="Full Name" value={editForm.fullName} onChange={(e) => setEditForm({ ...editForm, fullName: e.target.value })} className="w-full px-3 py-2 rounded-xl border border-slate-200 font-semibold" />
+              <div className="grid grid-cols-2 gap-2">
+                <input placeholder="Email" value={editForm.email} onChange={(e) => setEditForm({ ...editForm, email: e.target.value })} className="px-3 py-2 rounded-xl border border-slate-200 font-semibold" />
+                <input placeholder="Mobile" value={editForm.phone} onChange={(e) => setEditForm({ ...editForm, phone: e.target.value })} className="px-3 py-2 rounded-xl border border-slate-200 font-semibold" />
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <input placeholder="Date of Birth" value={editForm.dob} onChange={(e) => setEditForm({ ...editForm, dob: e.target.value })} className="px-3 py-2 rounded-xl border border-slate-200 font-semibold" />
+                <select value={editForm.gender} onChange={(e) => setEditForm({ ...editForm, gender: e.target.value })} className="px-3 py-2 rounded-xl border border-slate-200 font-bold">
+                  <option>Female</option>
+                  <option>Male</option>
+                </select>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <input placeholder="City" value={editForm.city} onChange={(e) => setEditForm({ ...editForm, city: e.target.value })} className="px-3 py-2 rounded-xl border border-slate-200 font-semibold" />
+                <input placeholder="State" value={editForm.state} onChange={(e) => setEditForm({ ...editForm, state: e.target.value })} className="px-3 py-2 rounded-xl border border-slate-200 font-semibold" />
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <input placeholder="Education" value={editForm.education} onChange={(e) => setEditForm({ ...editForm, education: e.target.value })} className="px-3 py-2 rounded-xl border border-slate-200 font-semibold" />
+                <input placeholder="Occupation" value={editForm.occupation} onChange={(e) => setEditForm({ ...editForm, occupation: e.target.value })} className="px-3 py-2 rounded-xl border border-slate-200 font-semibold" />
+              </div>
+              <textarea rows={2} placeholder="About Me" value={editForm.aboutMe} onChange={(e) => setEditForm({ ...editForm, aboutMe: e.target.value })} className="w-full px-3 py-2 rounded-xl border border-slate-200 font-semibold resize-none" />
+            </div>
+            <button disabled={savingProfile} type="submit" className="w-full bg-sweet-btn text-white font-bold py-3 rounded-full text-xs shadow">
+              {savingProfile ? 'Saving...' : 'Save Changes to Database'}
+            </button>
+          </form>
+        </div>
+      )}
+
+      {/* Account Settings Modal (Password, Sessions, Logout All, Delete) */}
+      {showSettingsModal && (
+        <div className="fixed inset-0 z-50 bg-black/45 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <div className="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 space-y-4 max-h-[85vh] overflow-y-auto">
+            <div className="flex justify-between items-center">
+              <h3 className="text-base font-extrabold text-[#0c1f57] flex items-center gap-2">
+                <Shield className="w-4 h-4 text-[#ec0075]" /> Account Settings &amp; Security
+              </h3>
+              <button onClick={() => setShowSettingsModal(false)}><X className="w-5 h-5 text-slate-400" /></button>
+            </div>
+
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (passForm.newPassword !== passForm.confirmPassword) {
+                  showToast('Passwords do not match');
+                  return;
+                }
+                try {
+                  const res = await api.changeUserPassword(passForm.currentPassword, passForm.newPassword);
+                  showToast(res.message);
+                  setPassForm({ currentPassword: '', newPassword: '', confirmPassword: '' });
+                } catch (err: any) {
+                  showToast(err.message);
+                }
+              }}
+              className="space-y-2 bg-slate-50 p-3.5 rounded-2xl border border-slate-200/80 text-xs"
+            >
+              <div className="font-extrabold text-[#0c1f57] flex items-center gap-1.5">
+                <KeyRound className="w-3.5 h-3.5 text-[#ec0075]" /> Change Password
+              </div>
+              <input type="password" placeholder="Current Password" value={passForm.currentPassword} onChange={(e) => setPassForm({ ...passForm, currentPassword: e.target.value })} className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white" />
+              <input type="password" required minLength={6} placeholder="New Password (min 6 chars)" value={passForm.newPassword} onChange={(e) => setPassForm({ ...passForm, newPassword: e.target.value })} className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white" />
+              <input type="password" required minLength={6} placeholder="Confirm New Password" value={passForm.confirmPassword} onChange={(e) => setPassForm({ ...passForm, confirmPassword: e.target.value })} className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white" />
+              <button type="submit" className="w-full bg-sweet-btn text-white font-bold py-2 rounded-full">Update Password</button>
+            </form>
+
+            <div className="space-y-2 text-xs">
+              <div className="font-extrabold text-[#0c1f57]">Active Sessions ({sessions.length})</div>
+              {sessions.map((s) => (
+                <div key={s.id} className="p-2 rounded-xl bg-slate-50 border border-slate-100 flex justify-between">
+                  <span className="truncate max-w-[200px]">{s.device_info}</span>
+                  <span className="text-emerald-600 font-bold">Active</span>
+                </div>
+              ))}
+              <button
+                onClick={async () => {
+                  try {
+                    await api.logoutAllDevices();
+                    logoutUser();
+                  } catch {
+                    logoutUser();
+                  }
+                }}
+                className="w-full py-2 rounded-xl bg-amber-50 text-amber-700 font-bold"
+              >
+                Logout from All Devices
+              </button>
+              <button
+                onClick={async () => {
+                  if (!window.confirm('Permanently delete your account?')) return;
+                  try {
+                    await api.deleteUserAccount();
+                    logoutUser();
+                  } catch (err: any) {
+                    showToast(err.message);
+                  }
+                }}
+                className="w-full py-2 rounded-xl bg-rose-50 text-rose-600 font-bold flex items-center justify-center gap-1"
+              >
+                <Trash2 className="w-3.5 h-3.5" /> Delete Account
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

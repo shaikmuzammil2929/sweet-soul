@@ -658,48 +658,60 @@ export const FraudDetectionTab: React.FC = () => {
 /* -------------------------------------------------------------------------- */
 /* 3. PROFILE APPROVAL TAB (image copy 46.png)                                */
 /* -------------------------------------------------------------------------- */
-export const ProfileApprovalTab: React.FC = () => {
-  const { profiles, approveMember, toggleBlockMemberAdmin, showToast } = useApp();
-  const [selectedQueueId, setSelectedQueueId] = useState('SSM100458');
+export const ProfileApprovalTab: React.FC<{
+  dbUsers?: any[];
+  setDbUsers?: React.Dispatch<React.SetStateAction<any[]>>;
+}> = ({ dbUsers = [], setDbUsers }) => {
+  const { showToast } = useApp();
+  const [selectedQueueId, setSelectedQueueId] = useState(dbUsers[0]?.id || '');
   const [previewTab, setPreviewTab] = useState<'details' | 'docs' | 'activity' | 'audit'>('details');
   const [rejectReason, setRejectReason] = useState('Select Reason');
   const [rejectNote, setRejectNote] = useState('');
-  const [selectedIds, setSelectedIds] = useState<string[]>(['SSM100458']);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
 
-  const [queue, setQueue] = useState([
-    { id: 'SSM100458', name: 'Priya Reddy', age: 26, gender: 'Female', city: 'Hyderabad, Telangana', registered: '10 Dec 2026, 04:12 PM', photo: PHOTOS.priya, education: 'B.Tech (CSE)', occupation: 'Software Engineer', religion: 'Hindu', caste: 'Reddy', status: 'Pending' },
-    { id: 'SSM100457', name: 'Arjun Kumar', age: 29, gender: 'Male', city: 'Vijayawada, AP', registered: '10 Dec 2026, 03:48 PM', photo: PHOTOS.rohit, education: 'MBA', occupation: 'Product Manager', religion: 'Hindu', caste: 'Kamma', status: 'Pending' },
-    { id: 'SSM100456', name: 'Sneha Varma', age: 27, gender: 'Female', city: 'Visakhapatnam, AP', registered: '10 Dec 2026, 03:21 PM', photo: PHOTOS.sneha, education: 'M.Sc', occupation: 'Data Analyst', religion: 'Hindu', caste: 'Raju', status: 'Pending' },
-    { id: 'SSM100455', name: 'Rahul Chowdary', age: 31, gender: 'Male', city: 'Bengaluru, KA', registered: '10 Dec 2026, 02:57 PM', photo: PHOTOS.sandeep, education: 'B.E.', occupation: 'Tech Lead', religion: 'Hindu', caste: 'Chowdary', status: 'Pending' },
-    { id: 'SSM100454', name: 'Meghana Sri', age: 25, gender: 'Female', city: 'Warangal, TS', registered: '10 Dec 2026, 02:34 PM', photo: PHOTOS.ananya, education: 'B.Com', occupation: 'Financial Analyst', religion: 'Hindu', caste: 'Velama', status: 'Pending' },
-  ]);
+  const queue = dbUsers.map((u) => ({
+    id: u.id,
+    memberId: u.memberId,
+    name: u.fullName,
+    age: u.profile?.dob || '—',
+    gender: u.profile?.gender || 'Female',
+    city: u.profile?.city || 'India',
+    registered: u.createdAt,
+    photo: u.avatarUrl || PHOTOS.anjali,
+    education: u.profile?.education || '—',
+    occupation: u.profile?.occupation || '—',
+    religion: u.profile?.religion || 'Hindu',
+    caste: u.profile?.caste || '—',
+    status: u.verifiedBadge ? 'Approved' : !u.active ? 'Rejected' : 'Pending',
+  }));
 
-  const [auditHistory, setAuditHistory] = useState([
-    { time: '10 Dec 2026, 04:12 PM', action: 'Profile Submitted', by: 'Priya Reddy (User)', remarks: 'New profile registration' },
-    { time: '10 Dec 2026, 04:14 PM', action: 'Under Review', by: 'Admin', remarks: 'Profile moved to verification queue' },
-  ]);
-
+  const [auditHistory, setAuditHistory] = useState<any[]>([]);
   const active = queue.find((q) => q.id === selectedQueueId) || queue[0];
 
-  const handleAction = (status: 'Approved' | 'Rejected') => {
+  const handleAction = async (status: 'Approved' | 'Rejected') => {
     if (!active) return;
-    setQueue((prev) => prev.map((q) => (q.id === active.id ? { ...q, status } : q)));
-    setAuditHistory((prev) => [
-      {
-        time: 'Just now',
-        action: status === 'Approved' ? 'Profile Approved' : 'Profile Rejected',
-        by: 'Super Admin',
-        remarks: status === 'Approved' ? 'Verified & published live' : `${rejectReason} ${rejectNote}`.trim(),
-      },
-      ...prev,
-    ]);
-    // Also sync with website profiles if matching
-    const match = profiles.find((p) => p.name.includes(active.name.split(' ')[0]));
-    if (match) {
-      if (status === 'Approved') approveMember(match.id);
-      else toggleBlockMemberAdmin(match.id);
+    try {
+      const { api } = await import('../../services/api');
+      const res = await api.patchAdminUser(active.id, {
+        verifiedBadge: status === 'Approved',
+        active: status === 'Approved',
+      });
+      if (setDbUsers) {
+        setDbUsers((prev) => prev.map((u) => (u.id === active.id ? res.user : u)));
+      }
+      setAuditHistory((prev) => [
+        {
+          time: 'Just now',
+          action: status === 'Approved' ? 'Profile Approved' : 'Profile Rejected',
+          by: 'Super Admin',
+          remarks: status === 'Approved' ? 'Verified & published live' : `${rejectReason} ${rejectNote}`.trim(),
+        },
+        ...prev,
+      ]);
+      showToast(`${active.name} (${active.memberId}) ${status}!`);
+    } catch (err: any) {
+      showToast(err.message);
     }
-    showToast(`${active.name} (${active.id}) ${status}!`);
   };
 
   return (
@@ -710,12 +722,12 @@ export const ProfileApprovalTab: React.FC = () => {
         </h2>
       </div>
 
-      {/* 4 Top KPI Cards */}
+      {/* 4 Top KPI Cards (Real Zeroed DB Counts) */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <RoleKpi icon={<Users className="w-5 h-5 text-[#0a4bb5]" />} bg="bg-blue-50" title="Pending Approval" value={queue.filter((q) => q.status === 'Pending').length + 40} sub="Verification Queue" />
-        <RoleKpi icon={<CheckCircle2 className="w-5 h-5 text-emerald-600" />} bg="bg-emerald-50" title="Approved" value={queue.filter((q) => q.status === 'Approved').length + 3280} sub="Live on Website" />
-        <RoleKpi icon={<XCircle className="w-5 h-5 text-rose-600" />} bg="bg-rose-50" title="Rejected" value={queue.filter((q) => q.status === 'Rejected').length + 126} sub="Declined Profiles" />
-        <RoleKpi icon={<Users className="w-5 h-5 text-purple-600" />} bg="bg-purple-50" title="Total Members" value="3,451" sub="All Profiles" />
+        <RoleKpi icon={<Users className="w-5 h-5 text-[#0a4bb5]" />} bg="bg-blue-50" title="Pending Approval" value={queue.filter((q) => q.status === 'Pending').length} sub="Verification Queue" />
+        <RoleKpi icon={<CheckCircle2 className="w-5 h-5 text-emerald-600" />} bg="bg-emerald-50" title="Approved" value={queue.filter((q) => q.status === 'Approved').length} sub="Live on Website" />
+        <RoleKpi icon={<XCircle className="w-5 h-5 text-rose-600" />} bg="bg-rose-50" title="Rejected" value={queue.filter((q) => q.status === 'Rejected').length} sub="Declined Profiles" />
+        <RoleKpi icon={<Users className="w-5 h-5 text-purple-600" />} bg="bg-purple-50" title="Total Members" value={queue.length} sub="All Profiles" />
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">

@@ -45,6 +45,9 @@ export const AdminPanelScreen: React.FC = () => {
   const [adminPlans, setAdminPlans] = useState<any[]>([]);
   const [offers, setOffers] = useState<any[]>([]);
   const [broadcasts, setBroadcasts] = useState<any[]>([]);
+  const [dbUsers, setDbUsers] = useState<any[]>([]);
+  const [emailLogs, setEmailLogs] = useState<any[]>([]);
+  const [resetLogs, setResetLogs] = useState<any[]>([]);
 
   useEffect(() => {
     const token = getAdminToken();
@@ -66,7 +69,7 @@ export const AdminPanelScreen: React.FC = () => {
 
   const loadAllAdminData = async () => {
     try {
-      const [mon, sec, k, imp, pem, pay, pl, off, notif] = await Promise.all([
+      const [mon, sec, k, imp, pem, pay, pl, off, notif, usrs, logs] = await Promise.all([
         api.getMonitoring(),
         api.getAdminSections(),
         api.getKeys(),
@@ -76,6 +79,8 @@ export const AdminPanelScreen: React.FC = () => {
         api.getAdminPlans(),
         api.getOffers(),
         api.getBroadcastNotifications(),
+        api.getAdminUsers(),
+        api.getAdminEmailLogs(),
       ]);
       setMonitoring(mon);
       setSectionsList(sec.sections || []);
@@ -86,6 +91,9 @@ export const AdminPanelScreen: React.FC = () => {
       setAdminPlans(pl.plans || []);
       setOffers(off.offers || []);
       setBroadcasts(notif.notifications || []);
+      setDbUsers(usrs.users || []);
+      setEmailLogs(logs.emailLogs || []);
+      setResetLogs(logs.resetLogs || []);
     } catch (err: any) {
       showToast(err.message || 'Loaded offline fallback mode');
     }
@@ -196,9 +204,11 @@ export const AdminPanelScreen: React.FC = () => {
       setGlobalSearch={setGlobalSearch}
     >
       {activeTab === 'dashboard' && (
-        <DashboardTab onNavigateTab={setActiveTab} transactions={transactions} />
+        <DashboardTab onNavigateTab={setActiveTab} transactions={transactions} dbUsers={dbUsers} />
       )}
-      {activeTab === 'members' && <MembersTab globalSearch={globalSearch} />}
+      {activeTab === 'members' && (
+        <MembersTab globalSearch={globalSearch} dbUsers={dbUsers} setDbUsers={setDbUsers} />
+      )}
       {activeTab === 'subscriptions' && (
         <SubscriptionsTab
           adminPlans={adminPlans}
@@ -210,7 +220,7 @@ export const AdminPanelScreen: React.FC = () => {
         <RevenueTab transactions={transactions} setTransactions={setTransactions} />
       )}
       {activeTab === 'matches-interests' && <MatchesInterestsTab />}
-      {activeTab === 'profile-approval' && <ProfileApprovalTab />}
+      {activeTab === 'profile-approval' && <ProfileApprovalTab dbUsers={dbUsers} setDbUsers={setDbUsers} />}
       {activeTab === 'fraud-detection' && <FraudDetectionTab />}
       {activeTab === 'content' && (
         <ContentManagementTab
@@ -219,7 +229,12 @@ export const AdminPanelScreen: React.FC = () => {
         />
       )}
       {activeTab === 'notifications' && (
-        <NotificationsTab broadcasts={broadcasts} setBroadcasts={setBroadcasts} />
+        <NotificationsTab
+          broadcasts={broadcasts}
+          setBroadcasts={setBroadcasts}
+          emailLogs={emailLogs}
+          resetLogs={resetLogs}
+        />
       )}
       {activeTab === 'support' && <SupportEnquiriesTab />}
       {activeTab === 'roles-permissions' && <RolesPermissionsTab />}

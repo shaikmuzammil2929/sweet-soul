@@ -1,0 +1,224 @@
+import express from 'express';
+import multer from 'multer';
+import bcrypt from 'bcryptjs';
+import { S3Client, PutObjectCommand } from '@aws-sdk/client-s3';
+import { db, logAudit } from '../db.js';
+import { decryptSecret } from '../crypto.js';
+import { requireUser } from '../middleware/userAuth.js';
+import { requireAdmin } from '../middleware/auth.js';
+import { buildFullUser } from './userAuth.js';
+
+const router = express.Router();
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024 } });
+
+// Current logged-in user
+router.get('/me', requireUser, (req, res) => {
+  res.json({ user: buildFullUser(req.user.id) });
+});
+
+// Update user profile & account details (persists to SQLite, reflects everywhere)
+router.put('/profile', requireUser, (req, res) => {
+  const b = req.body || {};
+  const userId = req.user.id;
+
+  if (b.email) {
+    const cleanEmail = String(b.email).trim().toLowerCase();
+    const dup = db.prepare('SELECT id FROM users WHERE LOWER(email) = ? AND id != ?').get(cleanEmail, userId);
+    if (dup) return res.status(409).json({ error: 'Email already in use by another account' });
+  }
+  if (b.phone) {
+    const cleanPhone = String(b.phone).trim();
+    const dup = db.prepare('SELECT id FROM users WHERE phone = ? AND id != ?').get(cleanPhone, userId);
+    if (dup) return res.status(409).json({ error: 'Mobile number already in use by another account' });
+  }
+
+  db.prepare(`
+    UPDATE users SET
+      full_name = COALESCE(?, full_name),
+      email = COALESCE(?, email),
+      phone = COALESCE(?, phone),
+      avatar_url = COALESCE(?, avatar_url),
+      updated_at = datetime('now')
+    WHERE id = ?
+  `).run(
+    b.fullName?.trim() || null,
+    b.email ? String(b.email).trim().toLowerCase() : null,
+    b.phone?.trim() || null,
+    b.avatarUrl !== undefined ? b.avatarUrl : null,
+    userId
+  );
+
+  const p = b.profile || b;
+  const cur = db.prepare('SELECT * FROM user_profiles WHERE user_id = ?').get(userId) || {};
+  db.prepare(`
+    UPDATE user_profiles SET
+      gender = ?, dob = ?, height = ?, marital_status = ?, mother_tongue = ?,
+      religion = ?, caste = ?, city = ?, state = ?, country = ?,
+      education = ?, occupation = ?, annual_income = ?,
+      father_occupation = ?, mother_occupation = ?, siblings = ?, family_type = ?,
+      diet = ?, about_me = ?, preferences_json = ?, privacy_json = ?, notification_prefs_json = ?,
+      updated_at = datetime('now')
+    WHERE user_id = ?
+  `).run(
+    p.gender ?? cur.gender ?? 'Female',
+    p.dob ?? cur.dob ?? '',
+    p.height ?? cur.height ?? '5 ft 6 in',
+    p.maritalStatus ?? cur.marital_status ?? 'Never Married',
+    p.motherTongue ?? cur.mother_tongue ?? 'Tamil',
+    p.religion ?? cur.religion ?? 'Hindu',
+    p.caste ?? cur.caste ?? '',
+    p.city ?? cur.city ?? '',
+    p.state ?? cur.state ?? '',
+    p.country ?? cur.country ?? 'India',
+    p.education ?? cur.education ?? '',
+    p.occupation ?? cur.occupation ?? '',
+    p.annualIncome ?? cur.annual_income ?? '',
+    p.fatherOccupation ?? cur.father_occupation ?? '',
+    p.motherOccupation ?? cur.mother_occupation ?? '',
+    p.siblings ?? cur.siblings ?? '',
+    p.familyType ?? cur.family_type ?? 'Nuclear',
+    p.diet ?? cur.diet ?? 'Vegetarian',
+    p.aboutMe ?? cur.about_me ?? '',
+    JSON.stringify(p.preferences ?? JSON.parse(cur.preferences_json || '{}')),
+    JSON.stringify(p.privacy ?? JSON.parse(cur.privacy_json || '{"photoVisibility":"subscribers","profileVisible":true}')),
+    JSON.stringify(p.notificationPrefs ?? JSON.parse(cur.notification_prefs_json || '{"email":true,"sms":true,"matches":true}')),
+    userId
+  );
+
+  logAudit(req.user.email || req.user.member_id, 'UPDATE_PROFILE', req.user.member_id, 'User updated profile');
+  res.json({ user: buildFullUser(userId) });
+});
+
+// Upload Profile Avatar (AWS S3 'sweetsoul' bucket with base64 fallback)
+router.post('/upload-avatar', requireUser, upload.single('file'), async (req, res) => {
+  if (!req.file) return res.status(400).json({ error: 'No image file provided' });
+
+  const awsRow = db.prepare("SELECT * FROM api_keys WHERE provider = 'aws_s3' AND active = 1 LIMIT 1").get();
+  const accessKeyId = awsRow?.key_id || process.env.AWS_ACCESS_KEY_ID;
+  const secretAccessKey = awsRow ? decryptSecret(awsRow.encrypted_secret) : process.env.AWS_SECRET_ACCESS_KEY;
+  const region = process.env.AWS_REGION || 'ap-south-2';
+  const bucket = process.env.AWS_S3_BUCKET || 'sweetsoul';
+
+  let avatarUrl = '';
+  let storage = 's3';
+
+  if (accessKeyId && secretAccessKey) {
+    try {
+      const key = `avatars/${req.user.member_id}-${Date.now()}-${req.file.originalname.replace(/\s+/g, '_')}`;
+      const s3 = new S3Client({ region, credentials: { accessKeyId, secretAccessKey } });
+      await s3.send(new PutObjectCommand({
+        Bucket: bucket,
+        Key: key,
+        Body: req.file.buffer,
+        ContentType: req.file.mimetype,
+      }));
+      avatarUrl = `https://${bucket}.s3.${region}.amazonaws.com/${key}`;
+    } catch {
+      storage = 'database';
+    }
+  } else {
+    storage = 'database';
+  }
+
+  if (!avatarUrl) {
+    const b64 = req.file.buffer.toString('base64');
+    avatarUrl = `data:${req.file.mimetype};base64,${b64}`;
+  }
+
+  db.prepare("UPDATE users SET avatar_url = ?, updated_at = datetime('now') WHERE id = ?").run(avatarUrl, req.user.id);
+  logAudit(req.user.email || req.user.member_id, 'UPLOAD_AVATAR', req.user.member_id, `Storage=${storage}`);
+  res.json({ ok: true, avatarUrl, storage, user: buildFullUser(req.user.id) });
+});
+
+// Change Password
+router.put('/change-password', requireUser, (req, res) => {
+  const { currentPassword, newPassword } = req.body || {};
+  if (!newPassword || newPassword.length < 6) {
+    return res.status(400).json({ error: 'New password must be at least 6 characters' });
+  }
+  if (req.user.password_hash && (!currentPassword || !bcrypt.compareSync(currentPassword, req.user.password_hash))) {
+    return res.status(401).json({ error: 'Current password is incorrect' });
+  }
+  const hash = bcrypt.hashSync(newPassword, 10);
+  db.prepare("UPDATE users SET password_hash = ?, updated_at = datetime('now') WHERE id = ?").run(hash, req.user.id);
+  logAudit(req.user.email || req.user.member_id, 'CHANGE_PASSWORD', req.user.member_id, 'Password changed');
+  res.json({ ok: true, message: 'Password updated successfully' });
+});
+
+// Active sessions & Logout all devices
+router.get('/sessions', requireUser, (req, res) => {
+  const rows = db
+    .prepare('SELECT id, device_info, ip, active, created_at FROM user_sessions WHERE user_id = ? AND active = 1 ORDER BY created_at DESC')
+    .all(req.user.id);
+  res.json({ sessions: rows });
+});
+
+router.post('/logout-all', requireUser, (req, res) => {
+  db.prepare('UPDATE user_sessions SET active = 0 WHERE user_id = ?').run(req.user.id);
+  res.json({ ok: true });
+});
+
+router.delete('/account', requireUser, (req, res) => {
+  db.prepare('DELETE FROM users WHERE id = ?').run(req.user.id);
+  res.json({ ok: true });
+});
+
+// ---------------- ADMIN ENDPOINTS FOR REAL USERS & LOGS ----------------
+router.get('/admin/users', requireAdmin(), (_req, res) => {
+  const rows = db.prepare('SELECT id FROM users ORDER BY created_at DESC').all();
+  res.json({ users: rows.map((r) => buildFullUser(r.id)).filter(Boolean) });
+});
+
+router.patch('/admin/users/:id', requireAdmin(), (req, res) => {
+  const { id } = req.params;
+  const b = req.body || {};
+  const existing = db.prepare('SELECT * FROM users WHERE id = ?').get(id);
+  if (!existing) return res.status(404).json({ error: 'User not found' });
+
+  db.prepare(`
+    UPDATE users SET
+      full_name = COALESCE(?, full_name),
+      plan = COALESCE(?, plan),
+      status = COALESCE(?, status),
+      active = COALESCE(?, active),
+      verified_badge = COALESCE(?, verified_badge),
+      updated_at = datetime('now')
+    WHERE id = ?
+  `).run(
+    b.fullName || null,
+    b.plan || null,
+    b.status || null,
+    typeof b.active === 'boolean' ? (b.active ? 1 : 0) : null,
+    typeof b.verifiedBadge === 'boolean' ? (b.verifiedBadge ? 1 : 0) : null,
+    id
+  );
+
+  if (b.city || b.occupation || b.education) {
+    db.prepare(`
+      UPDATE user_profiles SET
+        city = COALESCE(?, city),
+        occupation = COALESCE(?, occupation),
+        education = COALESCE(?, education),
+        updated_at = datetime('now')
+      WHERE user_id = ?
+    `).run(b.city || null, b.occupation || null, b.education || null, id);
+  }
+
+  logAudit(req.admin.email, 'ADMIN_UPDATE_USER', existing.member_id, JSON.stringify(b));
+  res.json({ user: buildFullUser(id) });
+});
+
+router.delete('/admin/users/:id', requireAdmin(), (req, res) => {
+  const existing = db.prepare('SELECT member_id FROM users WHERE id = ?').get(req.params.id);
+  db.prepare('DELETE FROM users WHERE id = ?').run(req.params.id);
+  if (existing) logAudit(req.admin.email, 'ADMIN_DELETE_USER', existing.member_id);
+  res.json({ ok: true });
+});
+
+router.get('/admin/logs', requireAdmin(), (_req, res) => {
+  const emailLogs = db.prepare('SELECT * FROM email_logs ORDER BY id DESC LIMIT 50').all();
+  const resetLogs = db.prepare('SELECT * FROM password_reset_logs ORDER BY id DESC LIMIT 50').all();
+  res.json({ emailLogs, resetLogs });
+});
+
+export default router;

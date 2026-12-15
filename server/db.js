@@ -134,6 +134,105 @@ export function initDatabase() {
       details TEXT,
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
+
+    CREATE TABLE IF NOT EXISTS users (
+      id TEXT PRIMARY KEY,
+      member_id TEXT UNIQUE NOT NULL,
+      full_name TEXT NOT NULL,
+      email TEXT UNIQUE,
+      phone TEXT UNIQUE,
+      password_hash TEXT,
+      google_id TEXT UNIQUE,
+      avatar_url TEXT DEFAULT '',
+      email_verified INTEGER NOT NULL DEFAULT 0,
+      phone_verified INTEGER NOT NULL DEFAULT 0,
+      verified_badge INTEGER NOT NULL DEFAULT 0,
+      plan TEXT NOT NULL DEFAULT 'free',
+      status TEXT NOT NULL DEFAULT 'Active',
+      active INTEGER NOT NULL DEFAULT 1,
+      role TEXT NOT NULL DEFAULT 'user',
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS user_profiles (
+      user_id TEXT PRIMARY KEY,
+      gender TEXT DEFAULT 'Female',
+      dob TEXT DEFAULT '',
+      height TEXT DEFAULT '5 ft 6 in',
+      marital_status TEXT DEFAULT 'Never Married',
+      mother_tongue TEXT DEFAULT 'Tamil',
+      religion TEXT DEFAULT 'Hindu',
+      caste TEXT DEFAULT '',
+      city TEXT DEFAULT '',
+      state TEXT DEFAULT '',
+      country TEXT DEFAULT 'India',
+      education TEXT DEFAULT '',
+      occupation TEXT DEFAULT '',
+      annual_income TEXT DEFAULT '',
+      father_occupation TEXT DEFAULT '',
+      mother_occupation TEXT DEFAULT '',
+      siblings TEXT DEFAULT '',
+      family_type TEXT DEFAULT 'Nuclear',
+      diet TEXT DEFAULT 'Vegetarian',
+      about_me TEXT DEFAULT '',
+      preferences_json TEXT DEFAULT '{}',
+      privacy_json TEXT DEFAULT '{"photoVisibility":"subscribers","profileVisible":true}',
+      notification_prefs_json TEXT DEFAULT '{"email":true,"sms":true,"matches":true}',
+      updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS user_sessions (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      device_info TEXT DEFAULT 'Web Browser',
+      ip TEXT DEFAULT '',
+      active INTEGER NOT NULL DEFAULT 1,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS otp_verifications (
+      id TEXT PRIMARY KEY,
+      target TEXT NOT NULL,
+      channel TEXT NOT NULL,
+      otp_hash TEXT NOT NULL,
+      purpose TEXT NOT NULL DEFAULT 'register',
+      expires_at TEXT NOT NULL,
+      used INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS password_reset_tokens (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      email TEXT NOT NULL,
+      token_hash TEXT NOT NULL,
+      expires_at TEXT NOT NULL,
+      used INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS email_logs (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      to_email TEXT NOT NULL,
+      subject TEXT NOT NULL,
+      template TEXT NOT NULL,
+      status TEXT NOT NULL,
+      message_id TEXT DEFAULT '',
+      error TEXT DEFAULT '',
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS password_reset_logs (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      email TEXT NOT NULL,
+      event TEXT NOT NULL,
+      ip TEXT DEFAULT '',
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
   `);
 
   seedInitialData();

@@ -1,4 +1,5 @@
 const ADMIN_TOKEN_KEY = 'sweet_souls_admin_token';
+const USER_TOKEN_KEY = 'sweet_souls_user_token';
 
 export function getAdminToken(): string | null {
   return localStorage.getItem(ADMIN_TOKEN_KEY);
@@ -9,14 +10,26 @@ export function setAdminToken(token: string | null) {
   else localStorage.removeItem(ADMIN_TOKEN_KEY);
 }
 
-async function request<T>(url: string, options: RequestInit = {}, auth = false): Promise<T> {
+export function getUserToken(): string | null {
+  return localStorage.getItem(USER_TOKEN_KEY);
+}
+
+export function setUserToken(token: string | null) {
+  if (token) localStorage.setItem(USER_TOKEN_KEY, token);
+  else localStorage.removeItem(USER_TOKEN_KEY);
+}
+
+async function request<T>(url: string, options: RequestInit = {}, auth: false | 'admin' | 'user' = false): Promise<T> {
   const headers: Record<string, string> = {
     ...(options.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
     ...(options.headers as Record<string, string> || {}),
   };
 
-  if (auth) {
+  if (auth === 'admin') {
     const token = getAdminToken();
+    if (token) headers.Authorization = `Bearer ${token}`;
+  } else if (auth === 'user') {
+    const token = getUserToken();
     if (token) headers.Authorization = `Bearer ${token}`;
   }
 
@@ -56,77 +69,111 @@ export const api = {
       '/api/admin/login',
       { method: 'POST', body: JSON.stringify({ email, password }) }
     ),
-  adminMe: () => request<{ user: any }>('/api/admin/me', {}, true),
-  adminLogout: () => request('/api/admin/logout', { method: 'POST' }, true),
+  adminMe: () => request<{ user: any }>('/api/admin/me', {}, 'admin'),
+  adminLogout: () => request('/api/admin/logout', { method: 'POST' }, 'admin'),
 
   // Admin Sections (Partial Editing)
-  getAdminSections: () => request<{ sections: any[] }>('/api/sections', {}, true),
+  getAdminSections: () => request<{ sections: any[] }>('/api/sections', {}, 'admin'),
   patchSection: (key: string, body: { fields?: Record<string, any>; enabled?: boolean; title?: string }) =>
-    request<{ section: any }>(`/api/sections/${key}`, { method: 'PATCH', body: JSON.stringify(body) }, true),
+    request<{ section: any }>(`/api/sections/${key}`, { method: 'PATCH', body: JSON.stringify(body) }, 'admin'),
 
   // Admin Plans
-  getAdminPlans: () => request<{ plans: any[] }>('/api/plans', {}, true),
+  getAdminPlans: () => request<{ plans: any[] }>('/api/plans', {}, 'admin'),
   patchPlan: (id: string, body: any) =>
-    request<{ plan: any }>(`/api/plans/${id}`, { method: 'PATCH', body: JSON.stringify(body) }, true),
+    request<{ plan: any }>(`/api/plans/${id}`, { method: 'PATCH', body: JSON.stringify(body) }, 'admin'),
 
   // Admin API Keys, CSV, PEM
-  getKeys: () => request<{ keys: any[] }>('/api/admin/integrations/keys', {}, true),
+  getKeys: () => request<{ keys: any[] }>('/api/admin/integrations/keys', {}, 'admin'),
   addKey: (body: { provider: string; label: string; keyId: string; keySecret: string; mode: string }) =>
-    request<{ key: any }>('/api/admin/integrations/keys', { method: 'POST', body: JSON.stringify(body) }, true),
+    request<{ key: any }>('/api/admin/integrations/keys', { method: 'POST', body: JSON.stringify(body) }, 'admin'),
   patchKey: (id: string, body: any) =>
-    request<{ key: any }>(`/api/admin/integrations/keys/${id}`, { method: 'PATCH', body: JSON.stringify(body) }, true),
+    request<{ key: any }>(`/api/admin/integrations/keys/${id}`, { method: 'PATCH', body: JSON.stringify(body) }, 'admin'),
   deleteKey: (id: string) =>
-    request('/api/admin/integrations/keys/' + id, { method: 'DELETE' }, true),
+    request('/api/admin/integrations/keys/' + id, { method: 'DELETE' }, 'admin'),
   testKey: (id: string) =>
-    request<{ ok: boolean; message: string; key: any }>(`/api/admin/integrations/keys/${id}/test`, { method: 'POST' }, true),
+    request<{ ok: boolean; message: string; key: any }>(`/api/admin/integrations/keys/${id}/test`, { method: 'POST' }, 'admin'),
 
   previewCsv: (file: File) => {
     const fd = new FormData();
     fd.append('file', file);
-    return request<any>('/api/admin/integrations/csv/preview', { method: 'POST', body: fd }, true);
+    return request<any>('/api/admin/integrations/csv/preview', { method: 'POST', body: fd }, 'admin');
   },
   importCsv: (file: File) => {
     const fd = new FormData();
     fd.append('file', file);
-    return request<any>('/api/admin/integrations/csv/import', { method: 'POST', body: fd }, true);
+    return request<any>('/api/admin/integrations/csv/import', { method: 'POST', body: fd }, 'admin');
   },
-  getCsvImports: () => request<{ imports: any[] }>('/api/admin/integrations/csv/imports', {}, true),
+  getCsvImports: () => request<{ imports: any[] }>('/api/admin/integrations/csv/imports', {}, 'admin'),
   deleteCsvImport: (id: string) =>
-    request(`/api/admin/integrations/csv/imports/${id}`, { method: 'DELETE' }, true),
+    request(`/api/admin/integrations/csv/imports/${id}`, { method: 'DELETE' }, 'admin'),
 
   uploadPem: (file: File) => {
     const fd = new FormData();
     fd.append('file', file);
-    return request<{ certificate: any }>('/api/admin/integrations/pem/upload', { method: 'POST', body: fd }, true);
+    return request<{ certificate: any }>('/api/admin/integrations/pem/upload', { method: 'POST', body: fd }, 'admin');
   },
-  getPemCertificates: () => request<{ certificates: any[] }>('/api/admin/integrations/pem', {}, true),
+  getPemCertificates: () => request<{ certificates: any[] }>('/api/admin/integrations/pem', {}, 'admin'),
   deletePem: (id: string) =>
-    request(`/api/admin/integrations/pem/${id}`, { method: 'DELETE' }, true),
+    request(`/api/admin/integrations/pem/${id}`, { method: 'DELETE' }, 'admin'),
 
   // Payments & Monitoring
-  getAdminPayments: () => request<{ transactions: any[] }>('/api/payments/admin/list', {}, true),
+  getAdminPayments: () => request<{ transactions: any[] }>('/api/payments/admin/list', {}, 'admin'),
   refundPayment: (id: string) =>
-    request<{ ok: boolean; refundId: string }>(`/api/payments/admin/${id}/refund`, { method: 'POST' }, true),
-  getMonitoring: () => request<{ services: any; redisLogs: any[]; auditLogs: any[] }>('/api/admin/monitoring', {}, true),
-  testRedis: () => request<{ ok: boolean; status: string; pong?: string; error?: string }>('/api/admin/monitoring/test-redis', { method: 'POST' }, true),
+    request<{ ok: boolean; refundId: string }>(`/api/payments/admin/${id}/refund`, { method: 'POST' }, 'admin'),
+  getMonitoring: () => request<{ services: any; redisLogs: any[]; auditLogs: any[] }>('/api/admin/monitoring', {}, 'admin'),
+  testRedis: () => request<{ ok: boolean; status: string; pong?: string; error?: string }>('/api/admin/monitoring/test-redis', { method: 'POST' }, 'admin'),
 
   // Platform Settings, Offers, Broadcast Notifications, AWS S3 Upload
   getPublicSettings: () => request<{ settings: any }>('/api/platform/settings/public'),
   patchSettings: (body: any) =>
-    request<{ settings: any }>('/api/platform/settings', { method: 'PATCH', body: JSON.stringify(body) }, true),
+    request<{ settings: any }>('/api/platform/settings', { method: 'PATCH', body: JSON.stringify(body) }, 'admin'),
   getOffers: () => request<{ offers: any[] }>('/api/platform/offers'),
   createOffer: (body: any) =>
-    request<{ offer: any }>('/api/platform/offers', { method: 'POST', body: JSON.stringify(body) }, true),
+    request<{ offer: any }>('/api/platform/offers', { method: 'POST', body: JSON.stringify(body) }, 'admin'),
   deleteOffer: (id: string) =>
-    request(`/api/platform/offers/${id}`, { method: 'DELETE' }, true),
+    request(`/api/platform/offers/${id}`, { method: 'DELETE' }, 'admin'),
   getBroadcastNotifications: () => request<{ notifications: any[] }>('/api/platform/notifications'),
   sendBroadcastNotification: (body: any) =>
-    request<{ notification: any }>('/api/platform/notifications', { method: 'POST', body: JSON.stringify(body) }, true),
+    request<{ notification: any }>('/api/platform/notifications', { method: 'POST', body: JSON.stringify(body) }, 'admin'),
   deleteBroadcastNotification: (id: string) =>
-    request(`/api/platform/notifications/${id}`, { method: 'DELETE' }, true),
+    request(`/api/platform/notifications/${id}`, { method: 'DELETE' }, 'admin'),
   uploadToS3: (file: File) => {
     const fd = new FormData();
     fd.append('file', file);
-    return request<{ ok: boolean; url: string; key: string }>('/api/platform/s3/upload', { method: 'POST', body: fd }, true);
+    return request<{ ok: boolean; url: string; key: string }>('/api/platform/s3/upload', { method: 'POST', body: fd }, 'admin');
   },
+
+  // Real User Auth & Profile
+  sendUserOtp: (body: { target: string; channel?: 'email' | 'mobile'; purpose?: 'register' | 'login'; name?: string }) =>
+    request<{ ok: boolean; message: string }>('/api/user/auth/send-otp', { method: 'POST', body: JSON.stringify(body) }),
+  registerUser: (body: any) =>
+    request<{ token: string; user: any }>('/api/user/auth/register', { method: 'POST', body: JSON.stringify(body) }),
+  loginUser: (body: { identifier: string; password?: string; otp?: string; rememberMe?: boolean }) =>
+    request<{ token: string; user: any }>('/api/user/auth/login', { method: 'POST', body: JSON.stringify(body) }),
+  googleLogin: (credential: string) =>
+    request<{ token: string; user: any }>('/api/user/auth/google', { method: 'POST', body: JSON.stringify({ credential }) }),
+  forgotPassword: (email: string) =>
+    request<{ ok: boolean; message: string }>('/api/user/auth/forgot-password', { method: 'POST', body: JSON.stringify({ email }) }),
+  resetPassword: (token: string, newPassword: string) =>
+    request<{ ok: boolean; message: string }>('/api/user/auth/reset-password', { method: 'POST', body: JSON.stringify({ token, newPassword }) }),
+  logoutUserSession: () => request('/api/user/auth/logout', { method: 'POST' }, 'user'),
+
+  getCurrentUser: () => request<{ user: any }>('/api/user/me', {}, 'user'),
+  updateUserProfile: (body: any) => request<{ user: any }>('/api/user/profile', { method: 'PUT', body: JSON.stringify(body) }, 'user'),
+  uploadUserAvatar: (file: File) => {
+    const fd = new FormData();
+    fd.append('file', file);
+    return request<{ ok: boolean; avatarUrl: string; storage: string; user: any }>('/api/user/upload-avatar', { method: 'POST', body: fd }, 'user');
+  },
+  changeUserPassword: (currentPassword: string, newPassword: string) =>
+    request<{ ok: boolean; message: string }>('/api/user/change-password', { method: 'PUT', body: JSON.stringify({ currentPassword, newPassword }) }, 'user'),
+  getUserSessions: () => request<{ sessions: any[] }>('/api/user/sessions', {}, 'user'),
+  logoutAllDevices: () => request('/api/user/logout-all', { method: 'POST' }, 'user'),
+  deleteUserAccount: () => request('/api/user/account', { method: 'DELETE' }, 'user'),
+
+  // Admin Real Users & Email/Reset Logs
+  getAdminUsers: () => request<{ users: any[] }>('/api/user/admin/users', {}, 'admin'),
+  patchAdminUser: (id: string, body: any) => request<{ user: any }>(`/api/user/admin/users/${id}`, { method: 'PATCH', body: JSON.stringify(body) }, 'admin'),
+  deleteAdminUser: (id: string) => request(`/api/user/admin/users/${id}`, { method: 'DELETE' }, 'admin'),
+  getAdminEmailLogs: () => request<{ emailLogs: any[]; resetLogs: any[] }>('/api/user/admin/logs', {}, 'admin'),
 };
