@@ -2,6 +2,7 @@ import express from 'express';
 import crypto from 'node:crypto';
 import { db } from '../db.js';
 import { requireUser } from '../middleware/userAuth.js';
+import { hasAccess } from '../services/subscriptionAccess.js';
 
 const router = express.Router();
 
@@ -134,8 +135,13 @@ router.get('/messages/:peerId', requireUser, (req, res) => {
   });
 });
 
-// 4. Send Message (persists permanently + creates real Notification for recipient)
+// 4. Send Message (enforces Chat Access permission + persists permanently + creates Notification)
 router.post('/messages', requireUser, (req, res) => {
+  if (!hasAccess(req.user.id, 'personalChat')) {
+    return res.status(403).json({
+      error: 'Personal chat is disabled on your current membership plan. Upgrade to initiate chat.',
+    });
+  }
   const { toProfileId, text, clientMsgId } = req.body || {};
   if (!toProfileId || !text?.trim()) {
     return res.status(400).json({ error: 'Recipient and message text are required' });

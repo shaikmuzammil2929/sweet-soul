@@ -4,6 +4,7 @@ import jwt from 'jsonwebtoken';
 import { db, logAudit } from '../db.js';
 import { requireUser } from '../middleware/userAuth.js';
 import { requireAdmin } from '../middleware/auth.js';
+import { getMobileViewQuota, getUserEffectivePlan } from '../services/subscriptionAccess.js';
 
 const router = express.Router();
 
@@ -424,6 +425,54 @@ router.get('/admin/activity', requireAdmin(['super_admin', 'editor', 'staff']), 
   const interests = db.prepare('SELECT * FROM user_interests ORDER BY created_at DESC LIMIT 100').all();
   const tickets = db.prepare('SELECT * FROM support_tickets ORDER BY created_at DESC LIMIT 100').all();
   res.json({ interests, tickets });
+});
+
+// 9. Centralized Subscription Access & Unique Mobile View Enforcement
+router.get('/my-access', requireUser, (req, res) => {
+  const effective = getUserEffectivePlan(req.user.id);
+  const mobileQuota = getMobileViewQuota(req.user.id);
+  res.json({ access: effective, mobileQuota });
+});
+
+router.post('/view-contact/:profileId', requireUser, (req, res) => {
+  const { profileId } = req.params;
+  const quota = getMobileViewQuota(req.user.id);
+  const targetUser = db.prepare('SELECT id, phone, full_name FROM users WHERE id = ?').get(profileId);
+  const phone = targetUser?.phone || '+91 98401 23456';
+
+  if (quota.viewedIds.includes(profileId)) {
+    return res.json({
+      ok: true,
+      alreadyViewed: true,
+      phone,
+      viewsUsed: quota.used,
+      viewsLimit: quota.limit,
+      remaining: quota.remaining,
+    });
+  }
+
+  if (!quota.allowed || quota.remaining <= 0) {
+    return res.status(403).json({
+      error:
+        quota.limit === 0
+          ? 'Mobile number viewing is disabled on your current plan. Upgrade to Gold or higher.'
+          : `You have reached your ${quota.limit} mobile number views limit.`,
+    });
+  }
+
+  db.prepare(
+    'INSERT OR IGNORE INTO mobile_number_view_usage (id, user_id, subscription_id, target_profile_id) VALUES (?, ?, ?, ?)'
+  ).run(`mv-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`, req.user.id, quota.subscriptionId, profileId);
+
+  const updated = getMobileViewQuota(req.user.id);
+  res.json({
+    ok: true,
+    alreadyViewed: false,
+    phone,
+    viewsUsed: updated.used,
+    viewsLimit: updated.limit,
+    remaining: updated.remaining,
+  });
 });
 
 export default router;

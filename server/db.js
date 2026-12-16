@@ -331,6 +331,39 @@ export function initDatabase() {
     CREATE INDEX IF NOT EXISTS idx_messages_pair ON user_messages(from_user_id, to_profile_id, created_at);
     CREATE INDEX IF NOT EXISTS idx_notifications_user ON user_notifications(user_id, created_at);
 
+    CREATE TABLE IF NOT EXISTS user_subscriptions (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      plan_id TEXT NOT NULL,
+      plan_name TEXT NOT NULL,
+      price_paid INTEGER NOT NULL DEFAULT 0,
+      started_at TEXT NOT NULL DEFAULT (datetime('now')),
+      expires_at TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'active',
+      FOREIGN KEY (plan_id) REFERENCES subscription_plans(id)
+    );
+
+    CREATE TABLE IF NOT EXISTS mobile_number_view_usage (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      subscription_id TEXT DEFAULT '',
+      target_profile_id TEXT NOT NULL,
+      viewed_at TEXT NOT NULL DEFAULT (datetime('now')),
+      UNIQUE(user_id, target_profile_id)
+    );
+
+    CREATE TABLE IF NOT EXISTS subscription_audit_logs (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      actor TEXT NOT NULL,
+      action TEXT NOT NULL,
+      plan_id TEXT NOT NULL,
+      details TEXT DEFAULT '',
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_user_subs_user ON user_subscriptions(user_id, status);
+    CREATE INDEX IF NOT EXISTS idx_mobile_usage_user ON mobile_number_view_usage(user_id);
+
     CREATE TABLE IF NOT EXISTS support_tickets (
       id TEXT PRIMARY KEY,
       user_id TEXT DEFAULT '',
@@ -360,6 +393,11 @@ export function initDatabase() {
   ensureColumn('user_messages', 'sender_name', "TEXT DEFAULT ''");
   ensureColumn('user_messages', 'sender_avatar', "TEXT DEFAULT ''");
   ensureColumn('user_messages', 'read_at', 'INTEGER DEFAULT NULL');
+  ensureColumn('subscription_plans', 'original_price', 'INTEGER DEFAULT 0');
+  ensureColumn('subscription_plans', 'discount_label', "TEXT DEFAULT ''");
+  ensureColumn('subscription_plans', 'validity_unit', "TEXT DEFAULT 'Months'");
+  ensureColumn('subscription_plans', 'benefits_json', "TEXT DEFAULT '[]'");
+  ensureColumn('subscription_plans', 'permissions_json', "TEXT DEFAULT '{}'");
 
   seedInitialData();
 }
@@ -555,64 +593,109 @@ function seedInitialData() {
     insertSection.run(s.section_key, s.title, s.category, JSON.stringify(s.fields));
   }
 
-  // 3. Seed Subscription Plans
-  const plansCount = db.prepare('SELECT COUNT(*) as c FROM subscription_plans').get().c;
-  if (plansCount === 0) {
+  // 3. Seed Exactly 5 Default Telugu Matrimony Subscription Plans (remove legacy silver/assisted)
+  db.prepare("DELETE FROM subscription_plans WHERE id IN ('silver', 'assisted', 'till_u_marry')").run();
+  const hasDiamond = db.prepare("SELECT id FROM subscription_plans WHERE id = 'diamond'").get();
+  if (!hasDiamond) {
     const defaultPlans = [
       {
         id: 'free',
-        name: 'Free Soul',
+        name: 'Free Membership',
         price: 0,
+        original_price: 0,
+        discount_label: '',
         validity_label: 'Lifetime',
         validity_days: 3650,
-        description: 'Create profile, basic search and limited view.',
+        validity_unit: 'Days',
+        description: 'Create matrimony profile, upload photos, basic search & shortlist eligible profiles.',
         most_popular: 0,
-        limits: { profileViews: 50, contactViews: 0, interests: 5, chatAccess: false, horoscopeAccess: false, profileHighlight: false },
-      },
-      {
-        id: 'silver',
-        name: 'Silver Soul',
-        price: 999,
-        validity_label: '3 Months',
-        validity_days: 90,
-        description: 'View more profiles, send interests, limited chat.',
-        most_popular: 0,
-        limits: { profileViews: 200, contactViews: 25, interests: 50, chatAccess: true, horoscopeAccess: false, profileHighlight: false },
+        limits: { profileViews: 50, contactViews: 0, interests: 10, dailyMessages: 0, chatAccess: false, horoscopeAccess: false, profileHighlight: false },
+        benefits: ['Create Matrimony Profile', 'Upload Profile Photos', 'Access Basic Profile Search', 'Receive Matching Recommendations', 'Add Eligible Profiles to Shortlist'],
+        permissions: { profileCreation: true, photoUpload: true, profileViewing: true, mobileViewing: false, personalChat: false, priorityVisibility: false, advancedSearch: false, shortlist: true, premiumBadge: false, matchingRecommendations: true, horoscopeAccess: false, voiceCall: false, videoCall: false },
       },
       {
         id: 'gold',
-        name: 'Gold Soul',
-        price: 1899,
-        validity_label: '6 Months',
-        validity_days: 180,
-        description: 'Full profile access, view contacts, chat, horoscope, profile highlight.',
+        name: 'Gold Membership',
+        price: 5900,
+        original_price: 7500,
+        discount_label: '21% OFF',
+        validity_label: '3 Months',
+        validity_days: 90,
+        validity_unit: 'Months',
+        description: 'All Free benefits plus mobile number viewing, direct personal chat & priority visibility.',
         most_popular: 1,
-        limits: { profileViews: 500, contactViews: 75, interests: 150, chatAccess: true, horoscopeAccess: true, profileHighlight: true },
+        limits: { profileViews: 300, contactViews: 40, interests: 50, dailyMessages: 50, chatAccess: true, horoscopeAccess: true, profileHighlight: false },
+        benefits: ['All Free Membership Benefits', 'View 40 Unique Mobile Numbers', 'Direct Personal Chat Access', 'Priority Profile Visibility', 'Horoscope & Verified Access'],
+        permissions: { profileCreation: true, photoUpload: true, profileViewing: true, mobileViewing: true, personalChat: true, priorityVisibility: true, advancedSearch: false, shortlist: true, premiumBadge: true, matchingRecommendations: true, horoscopeAccess: true, voiceCall: false, videoCall: false },
+      },
+      {
+        id: 'diamond',
+        name: 'Diamond Membership',
+        price: 7900,
+        original_price: 9900,
+        discount_label: '20% OFF',
+        validity_label: '3 Months',
+        validity_days: 90,
+        validity_unit: 'Months',
+        description: 'All Gold features with higher mobile viewing limits, enhanced visibility & premium search.',
+        most_popular: 0,
+        limits: { profileViews: 600, contactViews: 50, interests: 100, dailyMessages: 100, chatAccess: true, horoscopeAccess: true, profileHighlight: false },
+        benefits: ['All Gold Membership Features', 'View 50 Unique Mobile Numbers', 'Enhanced Profile Visibility', 'Premium Search Access', 'Diamond Membership Badge'],
+        permissions: { profileCreation: true, photoUpload: true, profileViewing: true, mobileViewing: true, personalChat: true, priorityVisibility: true, advancedSearch: true, shortlist: true, premiumBadge: true, matchingRecommendations: true, horoscopeAccess: true, voiceCall: false, videoCall: false },
       },
       {
         id: 'platinum',
-        name: 'Platinum Soul',
-        price: 2999,
-        validity_label: '12 Months',
-        validity_days: 365,
-        description: 'All Gold features + higher limits, priority support and more visibility.',
+        name: 'Platinum Membership',
+        price: 9900,
+        original_price: 12900,
+        discount_label: '23% OFF',
+        validity_label: '3 Months',
+        validity_days: 90,
+        validity_unit: 'Months',
+        description: 'All Diamond features plus extended profile search, higher priority & Platinum badge.',
         most_popular: 0,
-        limits: { profileViews: 1500, contactViews: 200, interests: 500, chatAccess: true, horoscopeAccess: true, profileHighlight: true },
+        limits: { profileViews: 1500, contactViews: 120, interests: 200, dailyMessages: 200, chatAccess: true, horoscopeAccess: true, profileHighlight: true },
+        benefits: ['All Diamond Membership Features', 'View 120 Unique Mobile Numbers', 'Premium Profile Visibility', 'Extended Profile Search', 'Platinum Membership Badge'],
+        permissions: { profileCreation: true, photoUpload: true, profileViewing: true, mobileViewing: true, personalChat: true, priorityVisibility: true, advancedSearch: true, shortlist: true, premiumBadge: true, matchingRecommendations: true, horoscopeAccess: true, voiceCall: false, videoCall: false },
+      },
+      {
+        id: 'prime',
+        name: 'Prime Membership',
+        price: 11900,
+        original_price: 15900,
+        discount_label: '25% OFF',
+        validity_label: '3 Months',
+        validity_days: 90,
+        validity_unit: 'Months',
+        description: 'Highest profile visibility priority, highest mobile viewing limit & Prime Membership badge.',
+        most_popular: 0,
+        limits: { profileViews: 5000, contactViews: 999, interests: 999, dailyMessages: 999, chatAccess: true, horoscopeAccess: true, profileHighlight: true },
+        benefits: ['All Platinum Membership Features', 'Highest Configurable Mobile Views', 'Highest Visibility Priority', 'Advanced Search & Prime Matches', 'Prime Membership Badge'],
+        permissions: { profileCreation: true, photoUpload: true, profileViewing: true, mobileViewing: true, personalChat: true, priorityVisibility: true, advancedSearch: true, shortlist: true, premiumBadge: true, matchingRecommendations: true, horoscopeAccess: true, voiceCall: false, videoCall: false },
       },
     ];
     const insPlan = db.prepare(`
-      INSERT INTO subscription_plans (id, name, price, validity_label, validity_days, description, most_popular, active, limits_json)
-      VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?)
+      INSERT OR REPLACE INTO subscription_plans
+      (id, name, price, original_price, discount_label, validity_label, validity_days, validity_unit, description, most_popular, active, limits_json, benefits_json, permissions_json)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)
     `);
     for (const p of defaultPlans) {
-      insPlan.run(p.id, p.name, p.price, p.validity_label, p.validity_days, p.description, p.most_popular, JSON.stringify(p.limits));
+      insPlan.run(
+        p.id,
+        p.name,
+        p.price,
+        p.original_price,
+        p.discount_label,
+        p.validity_label,
+        p.validity_days,
+        p.validity_unit,
+        p.description,
+        p.most_popular,
+        JSON.stringify(p.limits),
+        JSON.stringify(p.benefits),
+        JSON.stringify(p.permissions)
+      );
     }
-  } else {
-    // Ensure existing DB rows also reflect Soul plan branding
-    db.prepare("UPDATE subscription_plans SET name = 'Free Soul' WHERE id = 'free' AND name = 'Free'").run();
-    db.prepare("UPDATE subscription_plans SET name = 'Silver Soul' WHERE id = 'silver' AND name = 'Silver'").run();
-    db.prepare("UPDATE subscription_plans SET name = 'Gold Soul' WHERE id = 'gold' AND name = 'Gold'").run();
-    db.prepare("UPDATE subscription_plans SET name = 'Platinum Soul' WHERE id = 'platinum' AND name = 'Platinum'").run();
   }
 
   // 4. Seed API Keys from environment variables if not yet in DB (encrypted at rest!)

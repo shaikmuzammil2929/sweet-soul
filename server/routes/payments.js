@@ -116,11 +116,25 @@ router.post('/verify', (req, res) => {
 
   const txn = db.prepare('SELECT * FROM payment_transactions WHERE razorpay_order_id = ?').get(razorpay_order_id);
   if (txn?.plan_id && txn?.member_id) {
+    const targetUser = db
+      .prepare('SELECT id FROM users WHERE member_id = ? OR id = ?')
+      .get(txn.member_id, txn.member_id);
+    const planRow = db.prepare('SELECT * FROM subscription_plans WHERE id = ?').get(txn.plan_id);
     db.prepare("UPDATE users SET plan = ?, updated_at = datetime('now') WHERE member_id = ? OR id = ?").run(
       txn.plan_id,
       txn.member_id,
       txn.member_id
     );
+    if (targetUser && planRow) {
+      db.prepare("UPDATE user_subscriptions SET status = 'expired' WHERE user_id = ? AND status = 'active'").run(
+        targetUser.id
+      );
+      const expiresAt = new Date(Date.now() + (Number(planRow.validity_days) || 90) * 86400000).toISOString();
+      db.prepare(`
+        INSERT INTO user_subscriptions (id, user_id, plan_id, plan_name, price_paid, expires_at, status)
+        VALUES (?, ?, ?, ?, ?, ?, 'active')
+      `).run(`sub-${Date.now()}`, targetUser.id, planRow.id, planRow.name, txn.amount, expiresAt);
+    }
   }
   logAudit('payment_gateway', 'PAYMENT_VERIFIED', razorpay_payment_id, `Order=${razorpay_order_id}`);
   res.json({ verified: true, transaction: txn });

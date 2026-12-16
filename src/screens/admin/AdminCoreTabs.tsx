@@ -539,7 +539,7 @@ export const MembersTab: React.FC<{
 };
 
 /* -------------------------------------------------------------------------- */
-/* 3. SUBSCRIPTIONS MANAGEMENT TAB (image copy 18.png & 28.png)               */
+/* 3. SUBSCRIPTIONS MANAGEMENT TAB (image copy 90.png)                        */
 /* -------------------------------------------------------------------------- */
 export const SubscriptionsTab: React.FC<{
   adminPlans: any[];
@@ -547,131 +547,557 @@ export const SubscriptionsTab: React.FC<{
   transactions: any[];
 }> = ({ adminPlans, setAdminPlans, transactions }) => {
   const { refreshPublicConfig, showToast, payments } = useApp();
-  const [subTab, setSubTab] = useState<'plans' | 'subscribers' | 'renewals' | 'expired' | 'transactions'>('plans');
-  const [editingPlan, setEditingPlan] = useState<any | null>(null);
+  const [subTab, setSubTab] = useState<'plans' | 'coupons' | 'renewals' | 'payments' | 'memberships'>('plans');
+  const [searchPlan, setSearchPlan] = useState('');
+  const [selectedPlanId, setSelectedPlanId] = useState<string>('gold');
+  const [configTab, setConfigTab] = useState<'general' | 'limits' | 'features' | 'visibility'>('general');
+  const [configDraft, setConfigDraft] = useState<any | null>(null);
   const [showCreatePlan, setShowCreatePlan] = useState(false);
-  const [newPlanForm, setNewPlanForm] = useState({ name: '', price: 1499, validityLabel: '3 Months', description: 'Custom matrimony plan' });
+  const [newPlanForm, setNewPlanForm] = useState({
+    name: '',
+    price: 5900,
+    validityLabel: '3 Months',
+    validityDays: 90,
+    description: 'Custom matrimony membership plan',
+    contactViews: 40,
+    dailyMessages: 50,
+    interests: 50,
+    chatAccess: true,
+    priorityVisibility: true,
+    advancedSearch: false,
+    horoscopeAccess: true,
+    premiumBadge: true,
+  });
+
+  const activePlan =
+    adminPlans.find((p) => p.id === selectedPlanId) ||
+    adminPlans.find((p) => p.id === 'gold') ||
+    adminPlans[0];
+
+  React.useEffect(() => {
+    if (activePlan) {
+      setConfigDraft(JSON.parse(JSON.stringify(activePlan)));
+    }
+  }, [selectedPlanId, adminPlans.length]);
 
   const planIcon = (id: string) => {
-    if (id === 'free') return <div className="w-9 h-9 rounded-xl bg-sky-50 flex items-center justify-center"><Leaf className="w-5 h-5 text-sky-500" /></div>;
-    if (id === 'silver') return <div className="w-9 h-9 rounded-xl bg-slate-100 flex items-center justify-center"><Award className="w-5 h-5 text-slate-500" /></div>;
-    if (id === 'gold') return <div className="w-9 h-9 rounded-xl bg-amber-50 flex items-center justify-center"><Crown className="w-5 h-5 text-amber-500" /></div>;
-    return <div className="w-9 h-9 rounded-xl bg-purple-50 flex items-center justify-center"><Gem className="w-5 h-5 text-purple-600" /></div>;
+    if (id === 'free') return <div className="w-7 h-7 rounded-lg bg-slate-100 flex items-center justify-center shrink-0"><Users className="w-4 h-4 text-slate-500" /></div>;
+    if (id === 'gold') return <div className="w-7 h-7 rounded-lg bg-amber-50 flex items-center justify-center shrink-0"><Crown className="w-4 h-4 text-amber-500" /></div>;
+    if (id === 'diamond') return <div className="w-7 h-7 rounded-lg bg-sky-50 flex items-center justify-center shrink-0"><Gem className="w-4 h-4 text-sky-500" /></div>;
+    if (id === 'platinum') return <div className="w-7 h-7 rounded-lg bg-purple-50 flex items-center justify-center shrink-0"><Crown className="w-4 h-4 text-purple-600" /></div>;
+    return <div className="w-7 h-7 rounded-lg bg-amber-50 flex items-center justify-center shrink-0"><Award className="w-4 h-4 text-amber-600" /></div>;
+  };
+
+  const filteredPlans = adminPlans.filter((p) =>
+    !searchPlan.trim() || p.name.toLowerCase().includes(searchPlan.toLowerCase())
+  );
+
+  const activePlansCount = adminPlans.filter((p) => p.active).length;
+  const inactivePlansCount = adminPlans.filter((p) => !p.active).length;
+  const paidTxns = transactions.filter((t) => t.status === 'paid');
+  const totalRevenue = paidTxns.reduce((s, t) => s + Number(t.amount || 0), 0);
+
+  const handleSaveConfig = async () => {
+    if (!configDraft) return;
+    try {
+      const res = await api.patchPlan(configDraft.id, {
+        name: configDraft.name,
+        price: Number(configDraft.price),
+        originalPrice: Number(configDraft.originalPrice || 0),
+        discountLabel: configDraft.discountLabel || '',
+        validityLabel: configDraft.validityLabel,
+        validityDays: Number(configDraft.validityDays || 90),
+        description: configDraft.description,
+        active: Boolean(configDraft.active),
+        limits: configDraft.limits,
+        benefits: configDraft.benefits,
+        permissions: configDraft.permissions,
+      });
+      setAdminPlans((prev) => prev.map((p) => (p.id === configDraft.id ? res.plan : p)));
+      await refreshPublicConfig();
+      showToast(`${res.plan.name} saved & synced to live website!`);
+    } catch (err: any) {
+      showToast(err.message || 'Failed to update plan');
+    }
+  };
+
+  const handleCreatePlan = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      const res = await api.createAdminPlan({
+        name: newPlanForm.name,
+        price: newPlanForm.price,
+        validityLabel: newPlanForm.validityLabel,
+        validityDays: newPlanForm.validityDays,
+        description: newPlanForm.description,
+        limits: {
+          profileViews: 500,
+          contactViews: newPlanForm.contactViews,
+          interests: newPlanForm.interests,
+          dailyMessages: newPlanForm.dailyMessages,
+          chatAccess: newPlanForm.chatAccess,
+          horoscopeAccess: newPlanForm.horoscopeAccess,
+          profileHighlight: newPlanForm.priorityVisibility,
+        },
+        benefits: [
+          `View ${newPlanForm.contactViews} Unique Mobile Numbers`,
+          newPlanForm.chatAccess ? 'Direct Personal Chat Enabled' : 'Basic Profile Access',
+          newPlanForm.priorityVisibility ? 'Priority Profile Visibility' : 'Standard Visibility',
+        ],
+        permissions: {
+          profileCreation: true,
+          photoUpload: true,
+          profileViewing: true,
+          mobileViewing: newPlanForm.contactViews > 0,
+          personalChat: newPlanForm.chatAccess,
+          priorityVisibility: newPlanForm.priorityVisibility,
+          advancedSearch: newPlanForm.advancedSearch,
+          shortlist: true,
+          premiumBadge: newPlanForm.premiumBadge,
+          matchingRecommendations: true,
+          horoscopeAccess: newPlanForm.horoscopeAccess,
+          voiceCall: false,
+          videoCall: false,
+        },
+      });
+      setAdminPlans((prev) => [...prev, res.plan]);
+      setSelectedPlanId(res.plan.id);
+      await refreshPublicConfig();
+      setShowCreatePlan(false);
+      showToast(`Plan "${res.plan.name}" created & published!`);
+    } catch (err: any) {
+      showToast(err.message || 'Failed to create plan');
+    }
   };
 
   return (
     <div className="space-y-4">
       <div>
         <h2 className="text-lg font-extrabold text-[#0c1f57]">Subscription Management</h2>
-        <p className="text-xs text-slate-500">Create, manage and track subscription plans, renewals and expiries.</p>
+        <p className="text-xs text-slate-500">Dynamically manage all 5 membership plans, pricing, mobile view limits, chat access &amp; visibility.</p>
       </div>
 
-      {/* 5 KPI Cards with Icons (Zeroed Real Counts) */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
-        <MiniKpi icon={<Users className="w-5 h-5 text-[#ec0075]" />} iconBg="bg-pink-50" label="Total Subscribers" value={transactions.filter((t) => t.status === 'paid').length} />
-        <MiniKpi icon={<UserPlus className="w-5 h-5 text-emerald-600" />} iconBg="bg-emerald-50" label="New Subscriptions" value={transactions.filter((t) => t.status === 'paid').length} />
-        <MiniKpi icon={<RefreshCw className="w-5 h-5 text-[#0a4bb5]" />} iconBg="bg-blue-50" label="Renewals" value={0} />
-        <MiniKpi icon={<Clock className="w-5 h-5 text-amber-500" />} iconBg="bg-amber-50" label="Expiring Soon" value={0} />
-        <MiniKpi icon={<XCircle className="w-5 h-5 text-rose-500" />} iconBg="bg-rose-50" label="Expired Plans" value={0} />
+      {/* 6 KPI Cards (Live Zeroed Real Counts matching image copy 90.png) */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3">
+        <MiniKpi icon={<Layers className="w-5 h-5 text-emerald-600" />} iconBg="bg-emerald-50" label="Active Plans" value={activePlansCount} />
+        <MiniKpi icon={<XCircle className="w-5 h-5 text-rose-500" />} iconBg="bg-rose-50" label="Inactive Plans" value={inactivePlansCount} />
+        <MiniKpi icon={<Users className="w-5 h-5 text-[#0a4bb5]" />} iconBg="bg-blue-50" label="Active Members" value={paidTxns.length} />
+        <MiniKpi icon={<Clock className="w-5 h-5 text-amber-500" />} iconBg="bg-amber-50" label="Expired Members" value={0} />
+        <MiniKpi icon={<UserCheck className="w-5 h-5 text-purple-600" />} iconBg="bg-purple-50" label="Free Members" value={0} />
+        <MiniKpi icon={<Coins className="w-5 h-5 text-emerald-600" />} iconBg="bg-emerald-50" label="Total Revenue" value={`₹${totalRevenue.toLocaleString('en-IN')}`} />
       </div>
 
-      {/* Tabs + Create New Plan button */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap gap-2">
-          {(
-            [
-              { id: 'plans', label: 'Subscription Plans', icon: Crown },
-              { id: 'subscribers', label: 'Subscribers', icon: Users },
-              { id: 'renewals', label: 'Renewals', icon: RefreshCw },
-              { id: 'expired', label: 'Expired', icon: XCircle },
-              { id: 'transactions', label: 'Transactions', icon: CreditCard },
-            ] as const
-          ).map((t) => {
-            const Icon = t.icon;
-            return (
-              <button
-                key={t.id}
-                onClick={() => setSubTab(t.id)}
-                className={`px-3.5 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 transition ${
-                  subTab === t.id ? 'bg-sweet-btn text-white shadow' : 'bg-white text-[#0c1f57] border border-slate-200'
-                }`}
-              >
-                <Icon className="w-3.5 h-3.5" />
-                <span>{t.label}</span>
-              </button>
-            );
-          })}
-        </div>
-        <button
-          onClick={() => setShowCreatePlan(true)}
-          className="bg-sweet-btn text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow flex items-center gap-1.5"
-        >
-          <Plus className="w-4 h-4" /> Create New Plan
-        </button>
+      {/* Sub-Tabs */}
+      <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-2">
+        {(
+          [
+            { id: 'plans', label: 'Subscription Plans' },
+            { id: 'coupons', label: 'Coupons & Promotions' },
+            { id: 'renewals', label: 'Upgrades & Renewals' },
+            { id: 'payments', label: 'Payments & Revenue' },
+            { id: 'memberships', label: 'Memberships' },
+          ] as const
+        ).map((t) => (
+          <button
+            key={t.id}
+            onClick={() => setSubTab(t.id)}
+            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition ${
+              subTab === t.id ? 'bg-sweet-btn text-white shadow-xs' : 'bg-white text-[#0c1f57] border border-slate-200'
+            }`}
+          >
+            {t.label}
+          </button>
+        ))}
       </div>
 
-      {/* Manage Subscription Plans */}
+      {/* Main 2-Column Plan Table + Right Configuration Drawer (image copy 90.png) */}
       {subTab === 'plans' && (
-        <div className="space-y-4">
-          <h3 className="text-sm font-extrabold text-[#0c1f57]">Manage Subscription Plans</h3>
-          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-            {adminPlans.map((plan) => (
-              <div key={plan.id} className="bg-white rounded-2xl p-4 border border-slate-200 shadow-2xs flex flex-col justify-between space-y-3">
-                <div>
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2.5">
-                      {planIcon(plan.id)}
-                      <div>
-                        <h4 className="text-sm font-extrabold text-[#0c1f57]">{plan.name} Plan</h4>
-                        <div className="text-xs font-extrabold text-[#0c1f57]">
-                          ₹{plan.price.toLocaleString('en-IN')} <span className="font-normal text-slate-500">/ {plan.validityLabel}</span>
-                        </div>
-                      </div>
-                    </div>
-                    <button
-                      onClick={async () => {
-                        const res = await api.patchPlan(plan.id, { active: !plan.active });
-                        setAdminPlans((prev) => prev.map((p) => (p.id === plan.id ? res.plan : p)));
-                        await refreshPublicConfig();
-                        showToast(`${plan.name} ${res.plan.active ? 'activated' : 'deactivated'}`);
-                      }}
-                      className={`w-10 h-5 rounded-full transition relative shrink-0 ${plan.active ? 'bg-emerald-500' : 'bg-slate-300'}`}
-                    >
-                      <span className={`absolute top-0.5 w-4 h-4 rounded-full bg-white transition ${plan.active ? 'right-0.5' : 'left-0.5'}`} />
-                    </button>
-                  </div>
-                  <p className="text-[11px] text-slate-600 mt-2">{plan.description}</p>
-                  <ul className="mt-2.5 space-y-1 text-[11px] text-slate-600">
-                    <li><span className="text-emerald-600 font-bold">✓</span> Profile Views: {plan.limits?.profileViews}</li>
-                    <li><span className="text-emerald-600 font-bold">✓</span> Contact Views: {plan.limits?.contactViews}</li>
-                    <li><span className="text-emerald-600 font-bold">✓</span> Chat Access: {plan.limits?.chatAccess ? 'Yes' : 'No'}</li>
-                  </ul>
-                </div>
-                <div className="grid grid-cols-2 gap-2 pt-1">
-                  <button
-                    onClick={() => setEditingPlan({ ...plan })}
-                    className="py-1.5 rounded-xl bg-slate-100 hover:bg-pink-50 text-[#0c1f57] hover:text-[#ec0075] text-xs font-bold flex items-center justify-center gap-1"
-                  >
-                    <Edit3 className="w-3.5 h-3.5" /> Edit
-                  </button>
-                  <button
-                    onClick={() => showToast(`Cannot delete core "${plan.name}" tier; toggle it Inactive instead.`)}
-                    className="py-1.5 rounded-xl bg-rose-50 text-rose-600 text-xs font-bold flex items-center justify-center gap-1"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" /> Delete
-                  </button>
-                </div>
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
+          {/* Left: Manage Subscription Plans Table */}
+          <div className="xl:col-span-8 bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
+            <div className="p-3.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-sm font-extrabold text-[#0c1f57]">Manage Subscription Plans</h3>
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  value={searchPlan}
+                  onChange={(e) => setSearchPlan(e.target.value)}
+                  placeholder="Search plan by name..."
+                  className="px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-semibold w-44"
+                />
+                <button
+                  onClick={() => setShowCreatePlan(true)}
+                  className="bg-sweet-btn text-white text-xs font-bold px-3.5 py-1.5 rounded-xl shadow flex items-center gap-1"
+                >
+                  <Plus className="w-3.5 h-3.5" /> Create Plan
+                </button>
               </div>
-            ))}
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs min-w-[680px]">
+                <thead className="bg-slate-50 text-slate-500 font-bold border-b border-slate-200">
+                  <tr>
+                    <th className="p-3">Plan Name</th>
+                    <th className="p-3">Price</th>
+                    <th className="p-3">Validity</th>
+                    <th className="p-3">Mobile Views</th>
+                    <th className="p-3">Daily Limits</th>
+                    <th className="p-3">Chat</th>
+                    <th className="p-3">Status</th>
+                    <th className="p-3 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {filteredPlans.map((plan) => {
+                    const isSelected = activePlan?.id === plan.id;
+                    const chatOn = plan.permissions?.personalChat ?? plan.limits?.chatAccess;
+                    return (
+                      <tr
+                        key={plan.id}
+                        onClick={() => setSelectedPlanId(plan.id)}
+                        className={`cursor-pointer transition ${isSelected ? 'bg-pink-50/50' : 'hover:bg-slate-50'}`}
+                      >
+                        <td className="p-3">
+                          <div className="flex items-center gap-2">
+                            {planIcon(plan.id)}
+                            <span className="font-extrabold text-[#0c1f57]">{plan.name}</span>
+                          </div>
+                        </td>
+                        <td className="p-3 font-extrabold text-[#0c1f57]">₹{Number(plan.price).toLocaleString('en-IN')}</td>
+                        <td className="p-3 text-slate-600 font-semibold">{plan.validityLabel}</td>
+                        <td className="p-3 font-bold text-[#0c1f57]">
+                          {Number(plan.limits?.contactViews || 0) >= 999 ? 'Unlimited' : plan.limits?.contactViews ?? 0}
+                        </td>
+                        <td className="p-3 text-slate-600 font-semibold">
+                          {plan.limits?.interests ?? 10} / {plan.limits?.dailyMessages ?? 0}
+                        </td>
+                        <td className="p-3">
+                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${chatOn ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'}`}>
+                            {chatOn ? 'Enabled' : 'Disabled'}
+                          </span>
+                        </td>
+                        <td className="p-3">
+                          <button
+                            type="button"
+                            onClick={async (e) => {
+                              e.stopPropagation();
+                              const res = await api.patchPlan(plan.id, { active: !plan.active });
+                              setAdminPlans((prev) => prev.map((p) => (p.id === plan.id ? res.plan : p)));
+                              await refreshPublicConfig();
+                              showToast(`${plan.name} ${res.plan.active ? 'Activated' : 'Deactivated'}`);
+                            }}
+                            className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold ${
+                              plan.active ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'
+                            }`}
+                          >
+                            {plan.active ? 'Active' : 'Inactive'}
+                          </button>
+                        </td>
+                        <td className="p-3 text-right whitespace-nowrap space-x-1" onClick={(e) => e.stopPropagation()}>
+                          <button
+                            type="button"
+                            onClick={() => setSelectedPlanId(plan.id)}
+                            className="p-1.5 rounded-lg bg-slate-100 hover:bg-pink-100 text-[#0c1f57] hover:text-[#ec0075]"
+                            title="Edit Plan"
+                          >
+                            <Edit3 className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              const res = await api.duplicateAdminPlan(plan.id);
+                              setAdminPlans((prev) => [...prev, res.plan]);
+                              await refreshPublicConfig();
+                              showToast(`Duplicated ${plan.name}`);
+                            }}
+                            className="p-1.5 rounded-lg bg-blue-50 text-[#0a4bb5]"
+                            title="Duplicate Plan"
+                          >
+                            <Plus className="w-3.5 h-3.5" />
+                          </button>
+                          {plan.id !== 'free' && (
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                try {
+                                  await api.deleteAdminPlan(plan.id);
+                                  setAdminPlans((prev) => prev.filter((p) => p.id !== plan.id));
+                                  await refreshPublicConfig();
+                                  showToast('Plan deleted');
+                                } catch (err: any) {
+                                  showToast(err.message);
+                                }
+                              }}
+                              className="p-1.5 rounded-lg bg-rose-50 text-rose-600"
+                              title="Delete Plan"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
           </div>
+
+          {/* Right: Plan Configuration Panel (image copy 90.png) */}
+          {configDraft && (
+            <div className="xl:col-span-4 bg-white rounded-2xl border border-slate-200 shadow-2xs p-4 space-y-3">
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-extrabold text-[#0c1f57]">
+                  Plan Configuration <span className="text-[#ec0075]">({configDraft.name})</span>
+                </h3>
+              </div>
+
+              <div className="grid grid-cols-4 gap-1 bg-slate-100 p-1 rounded-xl text-[10px] font-bold">
+                {(
+                  [
+                    { id: 'general', label: 'General' },
+                    { id: 'limits', label: 'Limits' },
+                    { id: 'features', label: 'Access' },
+                    { id: 'visibility', label: 'Visibility' },
+                  ] as const
+                ).map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => setConfigTab(t.id)}
+                    className={`py-1.5 rounded-lg transition ${configTab === t.id ? 'bg-sweet-btn text-white shadow-xs' : 'text-slate-600'}`}
+                  >
+                    {t.label}
+                  </button>
+                ))}
+              </div>
+
+              {configTab === 'general' && (
+                <div className="space-y-2.5 text-xs">
+                  <div>
+                    <label className="font-bold text-slate-600">Plan Name *</label>
+                    <input
+                      value={configDraft.name}
+                      onChange={(e) => setConfigDraft({ ...configDraft, name: e.target.value })}
+                      className="w-full mt-1 px-3 py-2 rounded-xl border border-slate-200 font-bold"
+                    />
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="font-bold text-slate-600">Price (₹) *</label>
+                      <input
+                        type="number"
+                        value={configDraft.price}
+                        onChange={(e) => setConfigDraft({ ...configDraft, price: Number(e.target.value) })}
+                        className="w-full mt-1 px-3 py-2 rounded-xl border border-slate-200 font-bold"
+                      />
+                    </div>
+                    <div>
+                      <label className="font-bold text-slate-600">Validity *</label>
+                      <input
+                        value={configDraft.validityLabel}
+                        onChange={(e) => setConfigDraft({ ...configDraft, validityLabel: e.target.value })}
+                        className="w-full mt-1 px-3 py-2 rounded-xl border border-slate-200 font-bold"
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="font-bold text-slate-600">Description</label>
+                    <textarea
+                      rows={2}
+                      value={configDraft.description}
+                      onChange={(e) => setConfigDraft({ ...configDraft, description: e.target.value })}
+                      className="w-full mt-1 px-3 py-2 rounded-xl border border-slate-200 font-semibold"
+                    />
+                  </div>
+                  <label className="flex items-center justify-between pt-1 cursor-pointer">
+                    <span className="font-bold text-[#0c1f57]">Plan Active</span>
+                    <input
+                      type="checkbox"
+                      checked={Boolean(configDraft.active)}
+                      onChange={(e) => setConfigDraft({ ...configDraft, active: e.target.checked })}
+                      className="w-4 h-4 accent-[#ec0075]"
+                    />
+                  </label>
+                </div>
+              )}
+
+              {configTab === 'limits' && (
+                <div className="space-y-2.5 text-xs">
+                  <div>
+                    <label className="font-bold text-slate-600">Unique Mobile Views Limit</label>
+                    <input
+                      type="number"
+                      value={configDraft.limits?.contactViews ?? 0}
+                      onChange={(e) =>
+                        setConfigDraft({
+                          ...configDraft,
+                          limits: { ...configDraft.limits, contactViews: Number(e.target.value) },
+                          permissions: { ...configDraft.permissions, mobileViewing: Number(e.target.value) > 0 },
+                        })
+                      }
+                      className="w-full mt-1 px-3 py-2 rounded-xl border border-slate-200 font-bold"
+                    />
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="font-bold text-slate-600">Daily Interests</label>
+                      <input
+                        type="number"
+                        value={configDraft.limits?.interests ?? 0}
+                        onChange={(e) =>
+                          setConfigDraft({ ...configDraft, limits: { ...configDraft.limits, interests: Number(e.target.value) } })
+                        }
+                        className="w-full mt-1 px-3 py-2 rounded-xl border border-slate-200 font-bold"
+                      />
+                    </div>
+                    <div>
+                      <label className="font-bold text-slate-600">Daily Messages</label>
+                      <input
+                        type="number"
+                        value={configDraft.limits?.dailyMessages ?? 0}
+                        onChange={(e) =>
+                          setConfigDraft({ ...configDraft, limits: { ...configDraft.limits, dailyMessages: Number(e.target.value) } })
+                        }
+                        className="w-full mt-1 px-3 py-2 rounded-xl border border-slate-200 font-bold"
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="font-bold text-slate-600">Validity Days (for expiry)</label>
+                    <input
+                      type="number"
+                      value={configDraft.validityDays ?? 90}
+                      onChange={(e) => setConfigDraft({ ...configDraft, validityDays: Number(e.target.value) })}
+                      className="w-full mt-1 px-3 py-2 rounded-xl border border-slate-200 font-bold"
+                    />
+                  </div>
+                </div>
+              )}
+
+              {configTab === 'features' && (
+                <div className="space-y-2 text-xs">
+                  {[
+                    { key: 'personalChat', label: 'Enable Personal Chat', syncLimit: 'chatAccess' },
+                    { key: 'mobileViewing', label: 'Enable Mobile Number Viewing' },
+                    { key: 'advancedSearch', label: 'Advanced Profile Search' },
+                    { key: 'horoscopeAccess', label: 'Horoscope Access', syncLimit: 'horoscopeAccess' },
+                    { key: 'shortlist', label: 'Shortlist Profiles' },
+                  ].map((item) => {
+                    const checked = Boolean(configDraft.permissions?.[item.key]);
+                    return (
+                      <label key={item.key} className="flex items-center justify-between p-2 rounded-xl bg-slate-50 cursor-pointer">
+                        <span className="font-bold text-[#0c1f57]">{item.label}</span>
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={(e) => {
+                            const val = e.target.checked;
+                            setConfigDraft({
+                              ...configDraft,
+                              permissions: { ...configDraft.permissions, [item.key]: val },
+                              limits: item.syncLimit ? { ...configDraft.limits, [item.syncLimit]: val } : configDraft.limits,
+                            });
+                          }}
+                          className="w-4 h-4 accent-[#ec0075]"
+                        />
+                      </label>
+                    );
+                  })}
+                  <p className="text-[10px] text-slate-400 pt-1">
+                    Voice &amp; Video calling remain disabled until approved.
+                  </p>
+                </div>
+              )}
+
+              {configTab === 'visibility' && (
+                <div className="space-y-2 text-xs">
+                  {[
+                    { key: 'priorityVisibility', label: 'Priority Profile Visibility', syncLimit: 'profileHighlight' },
+                    { key: 'premiumBadge', label: 'Show Premium Membership Badge' },
+                    { key: 'matchingRecommendations', label: 'Matching Recommendations' },
+                    { key: 'profileCreation', label: 'Profile Creation & Photo Upload' },
+                  ].map((item) => (
+                    <label key={item.key} className="flex items-center justify-between p-2 rounded-xl bg-slate-50 cursor-pointer">
+                      <span className="font-bold text-[#0c1f57]">{item.label}</span>
+                      <input
+                        type="checkbox"
+                        checked={Boolean(configDraft.permissions?.[item.key])}
+                        onChange={(e) => {
+                          const val = e.target.checked;
+                          setConfigDraft({
+                            ...configDraft,
+                            permissions: { ...configDraft.permissions, [item.key]: val },
+                            limits: item.syncLimit ? { ...configDraft.limits, [item.syncLimit]: val } : configDraft.limits,
+                          });
+                        }}
+                        className="w-4 h-4 accent-[#ec0075]"
+                      />
+                    </label>
+                  ))}
+                </div>
+              )}
+
+              <div className="grid grid-cols-2 gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => activePlan && setConfigDraft(JSON.parse(JSON.stringify(activePlan)))}
+                  className="py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-600"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSaveConfig}
+                  className="py-2 rounded-xl bg-sweet-btn text-white text-xs font-bold shadow"
+                >
+                  Save Changes
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       )}
 
-      {/* Recent Subscribers Table (always shown below plans matching image copy 18.png, or when subtabs selected) */}
+      {/* Plan Controls & Features 12-Tile Grid (image copy 90.png) */}
+      <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
+        <h3 className="text-sm font-extrabold text-[#0c1f57]">Plan Controls &amp; Features</h3>
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+          {[
+            { title: 'Create / Edit Plans', sub: 'Add, update plan details', tab: 'general' as const },
+            { title: 'Pricing & Validity', sub: 'Set prices & duration', tab: 'general' as const },
+            { title: 'Mobile View Limits', sub: 'Configure contact views', tab: 'limits' as const },
+            { title: 'Interest & Msg Limits', sub: 'Set daily quotas', tab: 'limits' as const },
+            { title: 'Chat Access Control', sub: 'Enable or disable chat', tab: 'features' as const },
+            { title: 'Profile Visibility', sub: 'Manage priority boosts', tab: 'visibility' as const },
+            { title: 'Premium Badges', sub: 'Assign plan badges', tab: 'visibility' as const },
+            { title: 'Horoscope Access', sub: 'Enable horoscope view', tab: 'features' as const },
+            { title: 'Verified Access', sub: 'Allow verified profiles', tab: 'features' as const },
+            { title: 'Coupons & Offers', sub: 'Discount management', tab: 'general' as const },
+            { title: 'Upgrades & Renewals', sub: 'Manage plan upgrades', tab: 'general' as const },
+            { title: 'Auto Expiry Lock', sub: 'Revert to Free on expiry', tab: 'visibility' as const },
+          ].map((tile) => (
+            <button
+              key={tile.title}
+              type="button"
+              onClick={() => {
+                setSubTab('plans');
+                setConfigTab(tile.tab);
+              }}
+              className="text-left p-2.5 rounded-xl border border-slate-200 hover:border-[#ec0075] hover:bg-pink-50/30 transition"
+            >
+              <div className="text-xs font-extrabold text-[#0c1f57]">{tile.title}</div>
+              <div className="text-[10px] text-slate-500 mt-0.5">{tile.sub}</div>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Recent Subscribers / Transactions */}
       <div className="bg-white rounded-2xl border border-slate-200 overflow-x-auto">
         <div className="p-3.5 border-b border-slate-100 flex items-center justify-between">
           <h3 className="text-sm font-extrabold text-[#0c1f57] flex items-center gap-2">
-            <Users className="w-4 h-4 text-[#ec0075]" /> Recent Subscribers
+            <Users className="w-4 h-4 text-[#ec0075]" /> Subscription Transactions ({transactions.length + payments.length})
           </h3>
         </div>
         <table className="w-full text-left text-xs min-w-[700px]">
@@ -681,79 +1107,56 @@ export const SubscriptionsTab: React.FC<{
               <th className="p-3">Member</th>
               <th className="p-3">Plan</th>
               <th className="p-3">Amount</th>
-              <th className="p-3">Payment Status</th>
-              <th className="p-3">Date</th>
               <th className="p-3">Status</th>
+              <th className="p-3">Date</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
-            {[...transactions, ...payments].map((t: any) => (
-              <tr key={t.id}>
-                <td className="p-3 font-mono font-bold text-[#0c1f57]">{t.razorpay_order_id || t.transactionId}</td>
-                <td className="p-3 font-bold">{t.member_name || t.memberName} <span className="text-slate-400 font-normal">({t.member_id || t.memberId})</span></td>
-                <td className="p-3 uppercase font-bold text-[#ec0075]">{t.plan_id || t.plan}</td>
-                <td className="p-3 font-extrabold">₹{t.amount}</td>
-                <td className="p-3"><span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-bold text-[10px]">✓ Paid</span></td>
-                <td className="p-3 text-slate-500">{t.created_at || t.date}</td>
-                <td className="p-3"><span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-bold text-[10px]">Active</span></td>
+            {transactions.length === 0 && payments.length === 0 ? (
+              <tr>
+                <td colSpan={6} className="p-6 text-center text-slate-400 font-semibold">
+                  No subscription transactions recorded yet.
+                </td>
               </tr>
-            ))}
+            ) : (
+              [...transactions, ...payments].map((t: any) => (
+                <tr key={t.id}>
+                  <td className="p-3 font-mono font-bold text-[#0c1f57]">{t.razorpay_order_id || t.transactionId}</td>
+                  <td className="p-3 font-bold">{t.member_name || t.memberName}</td>
+                  <td className="p-3 uppercase font-bold text-[#ec0075]">{t.plan_id || t.plan}</td>
+                  <td className="p-3 font-extrabold">₹{t.amount}</td>
+                  <td className="p-3"><span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-bold text-[10px]">{t.status}</span></td>
+                  <td className="p-3 text-slate-500">{t.created_at || t.date}</td>
+                </tr>
+              ))
+            )}
           </tbody>
         </table>
       </div>
 
-      {editingPlan && (
-        <div className="fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl p-5 w-full max-w-md space-y-3 shadow-2xl">
-            <div className="flex justify-between items-center">
-              <h3 className="text-base font-extrabold text-[#0c1f57]">Edit {editingPlan.name} Plan</h3>
-              <button onClick={() => setEditingPlan(null)}><X className="w-5 h-5 text-slate-400" /></button>
-            </div>
-            <div>
-              <label className="text-xs font-bold text-slate-500">Price (₹)</label>
-              <input type="number" value={editingPlan.price} onChange={(e) => setEditingPlan({ ...editingPlan, price: Number(e.target.value) })} className="w-full mt-1 px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold" />
-            </div>
-            <div>
-              <label className="text-xs font-bold text-slate-500">Description</label>
-              <textarea rows={2} value={editingPlan.description} onChange={(e) => setEditingPlan({ ...editingPlan, description: e.target.value })} className="w-full mt-1 px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold" />
-            </div>
-            <button
-              onClick={async () => {
-                const res = await api.patchPlan(editingPlan.id, { price: editingPlan.price, description: editingPlan.description });
-                setAdminPlans((prev) => prev.map((p) => (p.id === editingPlan.id ? res.plan : p)));
-                await refreshPublicConfig();
-                setEditingPlan(null);
-                showToast('Plan updated & synced to website!');
-              }}
-              className="w-full bg-sweet-btn text-white font-bold py-2.5 rounded-full text-xs"
-            >
-              Save & Update Live Website
-            </button>
-          </div>
-        </div>
-      )}
-
+      {/* Create New Plan Modal */}
       {showCreatePlan && (
         <div className="fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-4">
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              showToast(`Custom plan "${newPlanForm.name}" saved!`);
-              setShowCreatePlan(false);
-            }}
-            className="bg-white rounded-3xl p-5 w-full max-w-md space-y-3 shadow-2xl"
-          >
+          <form onSubmit={handleCreatePlan} className="bg-white rounded-3xl p-5 w-full max-w-md space-y-3 shadow-2xl">
             <div className="flex justify-between items-center">
-              <h3 className="text-base font-extrabold text-[#0c1f57]">Create New Plan</h3>
+              <h3 className="text-base font-extrabold text-[#0c1f57]">Create New Subscription Plan</h3>
               <button type="button" onClick={() => setShowCreatePlan(false)}><X className="w-5 h-5 text-slate-400" /></button>
             </div>
-            <input required placeholder="Plan Name (e.g. Diamond)" value={newPlanForm.name} onChange={(e) => setNewPlanForm({ ...newPlanForm, name: e.target.value })} className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold" />
+            <input required placeholder="Plan Name (e.g. Royal Prime)" value={newPlanForm.name} onChange={(e) => setNewPlanForm({ ...newPlanForm, name: e.target.value })} className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold" />
             <div className="grid grid-cols-2 gap-2">
               <input type="number" placeholder="Price (₹)" value={newPlanForm.price} onChange={(e) => setNewPlanForm({ ...newPlanForm, price: Number(e.target.value) })} className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold" />
-              <input placeholder="Validity (e.g. 6 Months)" value={newPlanForm.validityLabel} onChange={(e) => setNewPlanForm({ ...newPlanForm, validityLabel: e.target.value })} className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold" />
+              <input placeholder="Validity (e.g. 3 Months)" value={newPlanForm.validityLabel} onChange={(e) => setNewPlanForm({ ...newPlanForm, validityLabel: e.target.value })} className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold" />
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <input type="number" placeholder="Mobile View Limit" value={newPlanForm.contactViews} onChange={(e) => setNewPlanForm({ ...newPlanForm, contactViews: Number(e.target.value) })} className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold" />
+              <input type="number" placeholder="Daily Message Limit" value={newPlanForm.dailyMessages} onChange={(e) => setNewPlanForm({ ...newPlanForm, dailyMessages: Number(e.target.value) })} className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold" />
+            </div>
+            <div className="grid grid-cols-2 gap-2 text-xs">
+              <label className="flex items-center gap-2 font-bold"><input type="checkbox" checked={newPlanForm.chatAccess} onChange={(e) => setNewPlanForm({ ...newPlanForm, chatAccess: e.target.checked })} className="accent-[#ec0075]" /> Enable Chat</label>
+              <label className="flex items-center gap-2 font-bold"><input type="checkbox" checked={newPlanForm.priorityVisibility} onChange={(e) => setNewPlanForm({ ...newPlanForm, priorityVisibility: e.target.checked })} className="accent-[#ec0075]" /> Priority Visibility</label>
             </div>
             <textarea rows={2} placeholder="Plan description..." value={newPlanForm.description} onChange={(e) => setNewPlanForm({ ...newPlanForm, description: e.target.value })} className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold" />
-            <button type="submit" className="w-full bg-sweet-btn text-white font-bold py-2.5 rounded-full text-xs">Create Plan</button>
+            <button type="submit" className="w-full bg-sweet-btn text-white font-bold py-2.5 rounded-full text-xs">Save &amp; Publish Plan</button>
           </form>
         </div>
       )}

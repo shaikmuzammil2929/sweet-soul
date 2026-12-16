@@ -1,4 +1,4 @@
-export type PlanTier = 'free' | 'silver' | 'gold' | 'platinum';
+export type PlanTier = 'free' | 'gold' | 'diamond' | 'platinum' | 'prime' | string;
 
 export type ScreenName =
   | 'splash'
@@ -117,10 +117,13 @@ export interface SubscriptionPlan {
   description: string;
   mostPopular?: boolean;
   active: boolean;
+  benefits?: string[];
+  permissions?: Record<string, boolean>;
   limits: {
     profileViews: number;
     contactViews: number;
     interests: number;
+    dailyMessages?: number;
     chatAccess: boolean;
     horoscopeAccess: boolean;
     profileHighlight: boolean;

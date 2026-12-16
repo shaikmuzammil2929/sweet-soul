@@ -78,9 +78,15 @@ export const api = {
     request<{ section: any }>(`/api/sections/${key}`, { method: 'PATCH', body: JSON.stringify(body) }, 'admin'),
 
   // Admin Plans
-  getAdminPlans: () => request<{ plans: any[] }>('/api/plans', {}, 'admin'),
+  getAdminPlans: () => request<{ plans: any[]; analytics?: any }>('/api/plans', {}, 'admin'),
+  createAdminPlan: (body: any) =>
+    request<{ plan: any }>('/api/plans/admin/create', { method: 'POST', body: JSON.stringify(body) }, 'admin'),
+  duplicateAdminPlan: (id: string) =>
+    request<{ plan: any }>(`/api/plans/admin/${id}/duplicate`, { method: 'POST' }, 'admin'),
   patchPlan: (id: string, body: any) =>
     request<{ plan: any }>(`/api/plans/${id}`, { method: 'PATCH', body: JSON.stringify(body) }, 'admin'),
+  deleteAdminPlan: (id: string) =>
+    request(`/api/plans/admin/${id}`, { method: 'DELETE' }, 'admin'),
 
   // Admin API Keys, CSV, PEM
   getKeys: () => request<{ keys: any[] }>('/api/admin/integrations/keys', {}, 'admin'),
@@ -246,4 +252,13 @@ export const api = {
   getUserNotifications: () => request<{ notifications: any[] }>('/api/messaging/notifications', {}, 'user'),
   clearAllNotificationsApi: () => request('/api/messaging/notifications/read-all', { method: 'POST' }, 'user'),
   deleteNotificationApi: (id: string) => request(`/api/messaging/notifications/${id}`, { method: 'DELETE' }, 'user'),
+
+  // Subscription Access Control & Mobile View Enforcement
+  getMyAccess: () => request<{ access: any; mobileQuota: any }>('/api/matrimony/my-access', {}, 'user'),
+  viewContactApi: (profileId: string) =>
+    request<{ ok: boolean; alreadyViewed: boolean; phone: string; viewsUsed: number; viewsLimit: number; remaining: number }>(
+      `/api/matrimony/view-contact/${profileId}`,
+      { method: 'POST' },
+      'user'
+    ),
 };

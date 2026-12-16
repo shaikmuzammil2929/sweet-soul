@@ -133,6 +133,31 @@ export const SubscriptionsScreen: React.FC = () => {
                     <p className="text-[11px] font-medium text-[#0c1f57]/75 mt-0.5 leading-snug">
                       {plan.description}
                     </p>
+                    <div className="flex flex-wrap gap-1.5 mt-1.5">
+                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                        Number(plan.limits?.contactViews || 0) > 0
+                          ? 'bg-amber-50 text-amber-800 border border-amber-200'
+                          : 'bg-slate-100 text-slate-400'
+                      }`}>
+                        {Number(plan.limits?.contactViews || 0) >= 999
+                          ? 'Unlimited Mobile Views'
+                          : Number(plan.limits?.contactViews || 0) > 0
+                          ? `${plan.limits.contactViews} Mobile Views`
+                          : 'Mobile Views Locked'}
+                      </span>
+                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                        plan.permissions?.personalChat ?? plan.limits?.chatAccess
+                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                          : 'bg-slate-100 text-slate-400'
+                      }`}>
+                        {plan.permissions?.personalChat ?? plan.limits?.chatAccess ? 'Chat Enabled' : 'Chat Locked'}
+                      </span>
+                      {(plan.permissions?.priorityVisibility ?? plan.limits?.profileHighlight) && (
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-pink-50 text-[#ec0075] border border-pink-200">
+                          Priority Visibility
+                        </span>
+                      )}
+                    </div>
                   </div>
 
                   <div className="flex items-center gap-3 pl-2 border-l border-slate-200/80 shrink-0">

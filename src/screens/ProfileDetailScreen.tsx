@@ -24,6 +24,7 @@ import {
 import { BrandHeader } from '../components/BrandHeader';
 import { CircularProgress } from '../components/CircularProgress';
 import { formatProfileCreatedBy, useApp } from '../context/AppContext';
+import { api, getUserToken } from '../services/api';
 
 export const ProfileDetailScreen: React.FC = () => {
   const {
@@ -56,7 +57,23 @@ export const ProfileDetailScreen: React.FC = () => {
   const alreadySent = interests.some((i) => i.profileId === member.id);
   const contactUnlocked = viewedContacts.includes(member.id) && currentPlan !== 'free';
 
-  const handleViewContact = () => {
+  const handleViewContact = async () => {
+    if (getUserToken()) {
+      try {
+        const res = await api.viewContactApi(member.id);
+        revealContact(member.id);
+        showToast(
+          res.alreadyViewed
+            ? `Contact: ${res.phone} (${res.remaining} views left)`
+            : `Unlocked: ${res.phone} • ${res.remaining} of ${res.viewsLimit} views remaining`
+        );
+        return;
+      } catch (err: any) {
+        showToast(err.message || 'Upgrade to view mobile numbers');
+        navigate('subscriptions');
+        return;
+      }
+    }
     const res = revealContact(member.id);
     if (!res.ok) {
       showToast(res.reason || 'Upgrade to Gold & above to view contact');
