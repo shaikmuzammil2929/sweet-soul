@@ -785,23 +785,55 @@ export const ContentManagementTab: React.FC<{
                 </div>
                 <button onClick={() => setEditing(null)}><X className="w-4 h-4 text-slate-400" /></button>
               </div>
-              {Object.entries(draftFields).map(([key, val]) => (
-                <div key={key} className="bg-slate-50 rounded-xl p-2.5 border border-slate-200/70">
-                  <div className="flex justify-between items-center mb-1">
-                    <span className="text-[11px] font-extrabold text-[#0c1f57]">{key}</span>
-                    <button onClick={() => saveField(key)} className="text-[10px] font-bold text-[#ec0075] hover:underline flex items-center gap-1">
-                      <Save className="w-3 h-3" /> Save Field
-                    </button>
+              {Object.entries(draftFields).map(([key, val]) => {
+                const isImageField = /image|img|photo|banner|logo/i.test(key);
+                return (
+                  <div key={key} className="bg-slate-50 rounded-xl p-2.5 border border-slate-200/70 space-y-1.5">
+                    <div className="flex justify-between items-center mb-1">
+                      <span className="text-[11px] font-extrabold text-[#0c1f57]">{key}</span>
+                      <button onClick={() => saveField(key)} className="text-[10px] font-bold text-[#ec0075] hover:underline flex items-center gap-1">
+                        <Save className="w-3 h-3" /> Save Field
+                      </button>
+                    </div>
+                    {isImageField && (
+                      <div className="flex items-center gap-2.5 pb-1">
+                        {String(val) && (
+                          <img src={String(val)} alt={key} className="h-12 w-16 object-cover rounded-lg border border-slate-200 bg-white" />
+                        )}
+                        <label className="px-3 py-1.5 rounded-lg bg-white border border-pink-200 text-[11px] font-bold text-[#ec0075] cursor-pointer hover:bg-pink-50">
+                          Upload Image
+                          <input
+                            type="file"
+                            accept="image/*"
+                            className="hidden"
+                            onChange={async (e) => {
+                              const file = e.target.files?.[0];
+                              if (!file) return;
+                              try {
+                                const res = await api.uploadToS3(file);
+                                const next = { ...draftFields, [key]: res.url };
+                                setDraftFields(next);
+                                await api.patchSection(editing.key, { fields: { [key]: res.url } });
+                                await refreshPublicConfig();
+                                showToast(`${key} uploaded & published live!`);
+                              } catch (err: any) {
+                                showToast(err.message || 'Image upload failed');
+                              }
+                            }}
+                          />
+                        </label>
+                      </div>
+                    )}
+                    {typeof val === 'boolean' ? (
+                      <input type="checkbox" checked={val} onChange={(e) => setDraftFields((f) => ({ ...f, [key]: e.target.checked }))} className="accent-[#ec0075]" />
+                    ) : String(val).length > 60 ? (
+                      <textarea rows={3} value={String(val)} onChange={(e) => setDraftFields((f) => ({ ...f, [key]: e.target.value }))} className="w-full bg-white px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs" />
+                    ) : (
+                      <input type="text" value={String(val)} onChange={(e) => setDraftFields((f) => ({ ...f, [key]: e.target.value }))} className="w-full bg-white px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs" />
+                    )}
                   </div>
-                  {typeof val === 'boolean' ? (
-                    <input type="checkbox" checked={val} onChange={(e) => setDraftFields((f) => ({ ...f, [key]: e.target.checked }))} className="accent-[#ec0075]" />
-                  ) : String(val).length > 60 ? (
-                    <textarea rows={3} value={String(val)} onChange={(e) => setDraftFields((f) => ({ ...f, [key]: e.target.value }))} className="w-full bg-white px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs" />
-                  ) : (
-                    <input type="text" value={String(val)} onChange={(e) => setDraftFields((f) => ({ ...f, [key]: e.target.value }))} className="w-full bg-white px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs" />
-                  )}
-                </div>
-              ))}
+                );
+              })}
               <button onClick={() => saveField()} className="w-full bg-sweet-btn text-white font-bold py-2.5 rounded-full text-xs">
                 Save All & Publish Live
               </button>

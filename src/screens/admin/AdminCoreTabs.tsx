@@ -277,7 +277,7 @@ export const MembersTab: React.FC<{
   dbUsers: any[];
   setDbUsers: React.Dispatch<React.SetStateAction<any[]>>;
 }> = ({ globalSearch, dbUsers, setDbUsers }) => {
-  const { showToast } = useApp();
+  const { showToast, refreshMatchesFromDb, refreshCurrentUser } = useApp();
   const [search, setSearch] = useState('');
   const [gender, setGender] = useState('All');
   const [plan, setPlan] = useState('All');
@@ -308,6 +308,8 @@ export const MembersTab: React.FC<{
     try {
       const res = await api.patchAdminUser(userId, body);
       setDbUsers((prev) => prev.map((u) => (u.id === userId ? res.user : u)));
+      refreshMatchesFromDb().catch(() => {});
+      refreshCurrentUser().catch(() => {});
       showToast(msg);
     } catch (err: any) {
       showToast(err.message);
@@ -507,7 +509,13 @@ export const MembersTab: React.FC<{
             e.preventDefault();
             await handlePatchUser(
               editing.id,
-              { fullName: editing.fullName, plan: editing.plan, city: editing.city, occupation: editing.occupation },
+              {
+                fullName: editing.fullName,
+                avatarUrl: editing.avatarUrl,
+                plan: editing.plan,
+                city: editing.city,
+                occupation: editing.occupation,
+              },
               'User updated in DB & live website!'
             );
             setEditing(null);
@@ -518,6 +526,28 @@ export const MembersTab: React.FC<{
             <div className="flex justify-between items-center">
               <h3 className="text-base font-extrabold text-[#0c1f57]">Edit {editing.fullName}</h3>
               <button type="button" onClick={() => setEditing(null)}><X className="w-5 h-5 text-slate-400" /></button>
+            </div>
+            <div className="flex items-center gap-3 bg-slate-50 p-2.5 rounded-2xl border border-slate-200">
+              <img src={editing.avatarUrl || PHOTOS.anjali} alt={editing.fullName} className="w-12 h-12 rounded-xl object-cover" />
+              <label className="px-3 py-1.5 rounded-xl bg-white border border-pink-200 text-xs font-bold text-[#ec0075] cursor-pointer hover:bg-pink-50">
+                Upload Profile Photo
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    try {
+                      const res = await api.uploadToS3(file);
+                      setEditing((prev: any) => ({ ...prev, avatarUrl: res.url }));
+                      showToast('Photo uploaded! Click Save & Sync to apply.');
+                    } catch (err: any) {
+                      showToast(err.message || 'Upload failed');
+                    }
+                  }}
+                />
+              </label>
             </div>
             <input value={editing.fullName} onChange={(e) => setEditing({ ...editing, fullName: e.target.value })} placeholder="Full Name" className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold" />
             <input value={editing.city} onChange={(e) => setEditing({ ...editing, city: e.target.value })} placeholder="City" className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold" />

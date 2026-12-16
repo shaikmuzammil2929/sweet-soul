@@ -197,6 +197,7 @@ router.patch('/admin/users/:id', requireAdmin(['super_admin', 'editor', 'staff']
   db.prepare(`
     UPDATE users SET
       full_name = COALESCE(?, full_name),
+      avatar_url = COALESCE(?, avatar_url),
       plan = COALESCE(?, plan),
       status = COALESCE(?, status),
       active = COALESCE(?, active),
@@ -205,6 +206,7 @@ router.patch('/admin/users/:id', requireAdmin(['super_admin', 'editor', 'staff']
     WHERE id = ?
   `).run(
     b.fullName || null,
+    b.avatarUrl !== undefined ? b.avatarUrl : null,
     b.plan || null,
     b.status || null,
     typeof b.active === 'boolean' ? (b.active ? 1 : 0) : null,

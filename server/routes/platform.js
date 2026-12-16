@@ -174,8 +174,8 @@ router.delete('/notifications/:id', requireAdmin(['super_admin', 'editor', 'staf
   res.json({ ok: true });
 });
 
-// AWS S3 Background Upload (for Logo, Banners, Profile Photos)
-router.post('/s3/upload', requireAdmin(), upload.single('file'), async (req, res) => {
+// AWS S3 Background Upload (with automatic base64 Data URL fallback so Admin uploads always display)
+router.post('/s3/upload', requireAdmin(['super_admin', 'editor', 'staff']), upload.single('file'), async (req, res) => {
   if (!req.file) return res.status(400).json({ error: 'No file uploaded' });
   const awsRow = db.prepare("SELECT * FROM api_keys WHERE provider = 'aws_s3' AND active = 1 LIMIT 1").get();
   const accessKeyId = awsRow?.key_id || process.env.AWS_ACCESS_KEY_ID;
@@ -183,25 +183,33 @@ router.post('/s3/upload', requireAdmin(), upload.single('file'), async (req, res
   const region = process.env.AWS_REGION || 'ap-south-2';
   const bucket = process.env.AWS_S3_BUCKET || 'sweetsoul';
 
-  if (!accessKeyId || !secretAccessKey) {
-    return res.status(400).json({ error: 'AWS S3 credentials not configured' });
+  let url = '';
+  let key = '';
+  let storage = 's3';
+
+  if (accessKeyId && secretAccessKey) {
+    try {
+      key = `uploads/${Date.now()}-${req.file.originalname.replace(/\s+/g, '_')}`;
+      const s3 = new S3Client({ region, credentials: { accessKeyId, secretAccessKey } });
+      await s3.send(new PutObjectCommand({
+        Bucket: bucket,
+        Key: key,
+        Body: req.file.buffer,
+        ContentType: req.file.mimetype,
+      }));
+      url = `https://${bucket}.s3.${region}.amazonaws.com/${key}`;
+    } catch {
+      url = '';
+    }
   }
 
-  try {
-    const key = `uploads/${Date.now()}-${req.file.originalname.replace(/\s+/g, '_')}`;
-    const s3 = new S3Client({ region, credentials: { accessKeyId, secretAccessKey } });
-    await s3.send(new PutObjectCommand({
-      Bucket: bucket,
-      Key: key,
-      Body: req.file.buffer,
-      ContentType: req.file.mimetype,
-    }));
-    const url = `https://${bucket}.s3.${region}.amazonaws.com/${key}`;
-    logAudit(req.admin.email, 'S3_UPLOAD', key, bucket);
-    res.json({ ok: true, url, key });
-  } catch (err) {
-    res.status(500).json({ error: `S3 upload failed: ${err.message}` });
+  if (!url) {
+    storage = 'inline-fallback';
+    url = `data:${req.file.mimetype};base64,${req.file.buffer.toString('base64')}`;
   }
+
+  logAudit(req.admin.email, 'S3_UPLOAD', key || req.file.originalname, storage);
+  res.json({ ok: true, url, key, storage });
 });
 
 export default router;
