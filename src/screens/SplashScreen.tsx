@@ -16,8 +16,16 @@ export const SplashScreen: React.FC = () => {
   return (
     <div
       onClick={() => navigate('auth')}
-      className="relative w-full h-full min-h-[100dvh] sm:min-h-[780px] flex flex-col justify-end overflow-hidden cursor-pointer select-none bg-[#0b1b4f]"
+      className="relative w-full h-full min-h-[100dvh] lg:min-h-[calc(100dvh-2rem)] flex flex-col items-center justify-end overflow-hidden cursor-pointer select-none bg-gradient-to-br from-[#06184c] via-[#132f7a] to-[#5e0f4c]"
     >
+      {/* Ambient Blurred Backdrop for Desktop */}
+      <img
+        src="/assets/splash.png"
+        alt=""
+        aria-hidden="true"
+        className="hidden md:block absolute inset-0 w-full h-full object-cover scale-110 blur-2xl opacity-45 pointer-events-none"
+      />
+
       {/* Animated Splash Video */}
       <video
         ref={videoRef}
@@ -27,7 +35,7 @@ export const SplashScreen: React.FC = () => {
         playsInline
         onEnded={() => navigate('auth')}
         poster="/assets/splash.png"
-        className="absolute inset-0 w-full h-full object-cover object-center"
+        className="absolute inset-0 w-full h-full object-cover md:object-contain object-center"
       />
 
       {/* Subtle Skip / Get Started pill */}

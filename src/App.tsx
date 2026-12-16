@@ -72,40 +72,10 @@ const AppRouter: React.FC = () => {
     }
   };
 
-  const quickNav: { id: ScreenName; label: string }[] = [
-    { id: 'splash', label: 'Splash' },
-    { id: 'auth', label: 'Login' },
-    { id: 'onboarding', label: 'Onboarding' },
-    { id: 'home', label: 'Home' },
-    { id: 'matches', label: 'Matches' },
-    { id: 'profile-detail', label: 'Profile' },
-    { id: 'interests', label: 'Interests' },
-    { id: 'chats', label: 'Chats' },
-    { id: 'subscriptions', label: 'Plans' },
-    { id: 'admin', label: 'Admin' },
-  ];
-
   return (
     <div className="min-h-[100dvh] w-full bg-gradient-to-br from-[#e7effd] via-[#f7e9f6] to-[#fce7f3] lg:py-4 lg:px-4 flex flex-col items-center">
-      {/* Desktop Quick Navigation Bar */}
-      <div className="hidden lg:flex items-center gap-1.5 mb-3 bg-white/90 backdrop-blur-md px-3 py-1.5 rounded-full shadow-sm border border-pink-100 sticky top-3 z-40">
-        {quickNav.map((item) => (
-          <button
-            key={item.id}
-            onClick={() => navigate(item.id)}
-            className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition ${
-              screen === item.id
-                ? 'bg-sweet-btn text-white shadow-xs'
-                : 'text-[#0c1f57]/75 hover:bg-pink-50 hover:text-[#ec0075]'
-            }`}
-          >
-            {item.label}
-          </button>
-        ))}
-      </div>
-
       {/* Responsive Mobile + Desktop App Container */}
-      <div className="relative w-full max-w-6xl min-h-[100dvh] lg:min-h-[calc(100dvh-5.5rem)] bg-sweet-canvas lg:rounded-[28px] lg:shadow-[0_24px_60px_rgba(12,31,87,0.14)] lg:border lg:border-white overflow-x-hidden flex flex-col">
+      <div className="relative w-full max-w-6xl min-h-[100dvh] lg:min-h-[calc(100dvh-2rem)] bg-sweet-canvas lg:rounded-[28px] lg:shadow-[0_24px_60px_rgba(12,31,87,0.14)] lg:border lg:border-white overflow-x-hidden flex flex-col">
         {renderScreen()}
         {screen !== 'splash' && screen !== 'auth' && screen !== 'onboarding' && <BottomNav />}
         <TodayMatchesSwipeModal />

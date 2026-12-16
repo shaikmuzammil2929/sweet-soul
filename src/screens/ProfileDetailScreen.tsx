@@ -140,23 +140,46 @@ export const ProfileDetailScreen: React.FC = () => {
           )}
         </div>
 
-        {/* Hero Photo Gallery */}
-        <div
-          onClick={() => setPhotoIdx((i) => (i + 1) % member.photos.length)}
-          className="relative h-56 md:h-80 rounded-[24px] overflow-hidden shadow-md cursor-pointer group"
-        >
-          <img
-            src={member.photos[photoIdx]}
-            alt={member.name}
-            className="w-full h-full object-cover transition duration-300 group-hover:scale-[1.02]"
-          />
-          <div className="absolute bottom-3 right-3 bg-black/70 backdrop-blur-sm text-white text-xs font-bold px-2.5 py-1 rounded-lg flex items-center gap-1.5">
-            <ImageIcon className="w-3.5 h-3.5" />
-            <span>
-              {photoIdx + 1} / {member.photos.length}
-            </span>
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-start">
+          {/* Left Column: Portrait Photo Gallery + Thumbnails */}
+          <div className="md:col-span-5 md:sticky md:top-4 space-y-2.5">
+            <div
+              onClick={() => setPhotoIdx((i) => (i + 1) % member.photos.length)}
+              className="relative h-72 sm:h-80 md:h-[430px] rounded-[24px] overflow-hidden shadow-md cursor-pointer group bg-slate-100"
+            >
+              <img
+                src={member.photos[photoIdx]}
+                alt={member.name}
+                className="w-full h-full object-cover object-top transition duration-300 group-hover:scale-[1.02]"
+              />
+              <div className="absolute bottom-3 right-3 bg-black/70 backdrop-blur-sm text-white text-xs font-bold px-2.5 py-1 rounded-lg flex items-center gap-1.5">
+                <ImageIcon className="w-3.5 h-3.5" />
+                <span>
+                  {photoIdx + 1} / {member.photos.length}
+                </span>
+              </div>
+            </div>
+
+            {member.photos.length > 1 && (
+              <div className="grid grid-cols-6 gap-1.5">
+                {member.photos.slice(0, 6).map((src, idx) => (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={() => setPhotoIdx(idx)}
+                    className={`aspect-square rounded-xl overflow-hidden border-2 transition ${
+                      photoIdx === idx ? 'border-[#ec0075] shadow-sm' : 'border-transparent opacity-70 hover:opacity-100'
+                    }`}
+                  >
+                    <img src={src} alt={`${member.name} ${idx + 1}`} className="w-full h-full object-cover object-top" />
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
-        </div>
+
+          {/* Right Column: Profile Details */}
+          <div className="md:col-span-7 space-y-3">
 
         {/* Name, Meta & Match Percentage */}
         <div className="flex items-center justify-between gap-3 pt-1">
@@ -319,10 +342,12 @@ export const ProfileDetailScreen: React.FC = () => {
             ))}
           </div>
         </div>
+          </div>
+        </div>
       </div>
 
       {/* Action Bar above BottomNav */}
-      <div className="sticky bottom-[74px] z-20 bg-white/95 backdrop-blur-md border-t border-pink-100 px-4 py-2.5 mb-20 space-y-2">
+      <div className="sticky bottom-[74px] z-20 bg-white/95 backdrop-blur-md border-t border-pink-100 px-4 lg:px-8 py-2.5 mb-20 space-y-2 max-w-4xl w-full mx-auto lg:rounded-2xl lg:border">
         <div className="grid grid-cols-3 gap-2">
           <button
             type="button"
