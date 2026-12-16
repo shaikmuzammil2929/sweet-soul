@@ -1,16 +1,27 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, Sparkles } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 
-const FLOWER_COLORS = ['#ff1e6e', '#ff69b4', '#ffb6c1', '#ffd700', '#ff4081', '#ffffff'];
+const FLOWER_COLORS = [
+  '#ff1e6e',
+  '#ff69b4',
+  '#ffb6c1',
+  '#ffd700',
+  '#ff4081',
+  '#ffffff',
+  '#f59e0b',
+  '#ec4899',
+];
 
-interface PetalItem {
+interface CelebrationPiece {
   id: number;
-  left: number;
+  kind: 'flower' | 'sparkle' | 'ribbon';
+  startX: number;
   size: number;
   color: string;
   delay: number;
   duration: number;
+  peakY: number;
   drift: number;
   rotate: number;
 }
@@ -23,12 +34,11 @@ export const LaunchEntranceModal: React.FC<{
   const launchEnabled = (platformSettings as any)?.launch_mode_enabled !== 0;
   const animEnabled = (platformSettings as any)?.launch_animation_enabled !== 0;
   const announcement =
-    (platformSettings as any)?.launch_announcement_text ||
-    'Sweet Souls Matrimony';
+    (platformSettings as any)?.launch_announcement_text || 'Sweet Souls Matrimony';
 
   const [phase, setPhase] = useState<'checking' | 'playing' | 'revealing' | 'done'>('checking');
   const [countdown, setCountdown] = useState(5);
-  const [petals, setPetals] = useState<PetalItem[]>([]);
+  const [pieces, setPieces] = useState<CelebrationPiece[]>([]);
   const hasStarted = useRef(false);
   const timersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
 
@@ -37,19 +47,37 @@ export const LaunchEntranceModal: React.FC<{
     timersRef.current = [];
   };
 
-  const spawnCelebrationFlowers = () => {
-    const generated: PetalItem[] = Array.from({ length: 55 }).map((_, i) => ({
-      id: i,
-      left: Math.random() * 100,
-      size: 16 + Math.random() * 18,
-      color: FLOWER_COLORS[i % FLOWER_COLORS.length],
-      delay: Math.random() * 0.45,
-      duration: 2.8 + Math.random() * 1.8,
-      drift: (Math.random() - 0.5) * 180,
-      rotate: Math.random() * 360,
-    }));
-    setPetals(generated);
-    const cleanup = setTimeout(() => setPetals([]), 5200);
+  const spawnHugeCelebration = () => {
+    const generated: CelebrationPiece[] = Array.from({ length: 120 }).map((_, i) => {
+      const cannon = i % 3; // 0: left cannon, 1: right cannon, 2: center/full-width shower
+      const startX =
+        cannon === 0
+          ? 4 + Math.random() * 18
+          : cannon === 1
+            ? 78 + Math.random() * 18
+            : Math.random() * 100;
+      const drift =
+        cannon === 0
+          ? 120 + Math.random() * 280
+          : cannon === 1
+            ? -(120 + Math.random() * 280)
+            : (Math.random() - 0.5) * 260;
+
+      return {
+        id: i,
+        kind: i % 5 === 0 ? 'ribbon' : i % 3 === 0 ? 'sparkle' : 'flower',
+        startX,
+        size: i % 5 === 0 ? 12 + Math.random() * 10 : 18 + Math.random() * 22,
+        color: FLOWER_COLORS[i % FLOWER_COLORS.length],
+        delay: Math.random() * 0.55,
+        duration: 3.0 + Math.random() * 2.0,
+        peakY: -(68 + Math.random() * 24),
+        drift,
+        rotate: Math.random() * 360,
+      };
+    });
+    setPieces(generated);
+    const cleanup = setTimeout(() => setPieces([]), 5600);
     timersRef.current.push(cleanup);
   };
 
@@ -70,41 +98,40 @@ export const LaunchEntranceModal: React.FC<{
 
     if (reducedMotion || !animEnabled) {
       setPhase('revealing');
-      spawnCelebrationFlowers();
+      spawnHugeCelebration();
       const t = setTimeout(() => {
         if (typeof document !== 'undefined') document.body.style.overflow = 'auto';
         setPhase('done');
         if (isPreview) onClosePreview?.();
-      }, 900);
+      }, 1000);
       timersRef.current.push(t);
       return;
     }
 
-    // 5-second countdown: 5 -> 4 -> 3 -> 2 -> 1, then curtains open automatically at 5.0s
+    // Second-by-second 5, 4, 3, 2, 1 countdown
     const c4 = setTimeout(() => setCountdown(4), 1000);
     const c3 = setTimeout(() => setCountdown(3), 2000);
     const c2 = setTimeout(() => setCountdown(2), 3000);
     const c1 = setTimeout(() => setCountdown(1), 4000);
 
-    // At 5.0s: grand curtains automatically split open & celebration flowers pop upward
+    // At 5.0s: curtains automatically open + huge celebration cannon & flower shower
     const revealTimer = setTimeout(() => {
       setPhase('revealing');
-      spawnCelebrationFlowers();
+      spawnHugeCelebration();
     }, 5000);
 
-    // At 6.2s: after 1.2s curtain slide finishes, unmount overlay cleanly
+    // At 6.3s: after curtain reveal completes, unmount overlay cleanly
     const finishTimer = setTimeout(() => {
       if (typeof document !== 'undefined') {
         document.body.style.overflow = 'auto';
       }
       setPhase('done');
       if (isPreview) onClosePreview?.();
-    }, 6200);
+    }, 6300);
 
     timersRef.current.push(c4, c3, c2, c1, revealTimer, finishTimer);
   };
 
-  // Single-run session intro guard (never re-triggers on re-render or route change)
   useEffect(() => {
     if (forceOpen) return;
     if (hasStarted.current) return;
@@ -134,7 +161,6 @@ export const LaunchEntranceModal: React.FC<{
     };
   }, []);
 
-  // Admin "Preview Launch Page" support
   useEffect(() => {
     if (!forceOpen) return;
     clearAllTimers();
@@ -156,11 +182,11 @@ export const LaunchEntranceModal: React.FC<{
       sessionStorage.setItem('sweetSoulsIntroPlayed', 'true');
     }
     setPhase('revealing');
-    spawnCelebrationFlowers();
+    spawnHugeCelebration();
     setTimeout(() => {
       setPhase('done');
       if (forceOpen) onClosePreview?.();
-    }, 800);
+    }, 900);
   };
 
   if (phase === 'checking') return null;
@@ -174,15 +200,15 @@ export const LaunchEntranceModal: React.FC<{
             phase === 'revealing' ? 'opacity-0 pointer-events-none' : 'opacity-100'
           }`}
           role="dialog"
-          aria-label="Sweet Souls Matrimony Grand Opening"
+          aria-label="Sweet Souls Matrimony Grand Launch"
         >
           {/* Left Royal Pink Curtain */}
           <div
             style={{
               backgroundImage:
-                'repeating-linear-gradient(90deg, rgba(255,255,255,0.08) 0px, rgba(255,255,255,0.02) 18px, rgba(136,14,79,0.22) 34px, rgba(255,255,255,0.07) 52px), linear-gradient(135deg, #880e4f 0%, #d81b60 48%, #ff4d8d 100%)',
+                'repeating-linear-gradient(90deg, rgba(255,255,255,0.09) 0px, rgba(255,255,255,0.02) 18px, rgba(136,14,79,0.24) 34px, rgba(255,255,255,0.07) 52px), linear-gradient(135deg, #880e4f 0%, #d81b60 48%, #ff4d8d 100%)',
             }}
-            className={`absolute inset-y-0 left-0 w-1/2 border-r-2 border-amber-200/60 shadow-2xl transition-transform duration-[1200ms] ease-[cubic-bezier(0.77,0,0.175,1)] ${
+            className={`absolute inset-y-0 left-0 w-1/2 border-r-4 border-amber-200/75 shadow-2xl transition-transform duration-[1250ms] ease-[cubic-bezier(0.77,0,0.175,1)] ${
               phase === 'revealing' ? '-translate-x-full' : 'translate-x-0'
             }`}
           />
@@ -191,14 +217,14 @@ export const LaunchEntranceModal: React.FC<{
           <div
             style={{
               backgroundImage:
-                'repeating-linear-gradient(90deg, rgba(255,255,255,0.08) 0px, rgba(255,255,255,0.02) 18px, rgba(136,14,79,0.22) 34px, rgba(255,255,255,0.07) 52px), linear-gradient(225deg, #880e4f 0%, #d81b60 48%, #ff4d8d 100%)',
+                'repeating-linear-gradient(90deg, rgba(255,255,255,0.09) 0px, rgba(255,255,255,0.02) 18px, rgba(136,14,79,0.24) 34px, rgba(255,255,255,0.07) 52px), linear-gradient(225deg, #880e4f 0%, #d81b60 48%, #ff4d8d 100%)',
             }}
-            className={`absolute inset-y-0 right-0 w-1/2 border-l-2 border-amber-200/60 shadow-2xl transition-transform duration-[1200ms] ease-[cubic-bezier(0.77,0,0.175,1)] ${
+            className={`absolute inset-y-0 right-0 w-1/2 border-l-4 border-amber-200/75 shadow-2xl transition-transform duration-[1250ms] ease-[cubic-bezier(0.77,0,0.175,1)] ${
               phase === 'revealing' ? 'translate-x-full' : 'translate-x-0'
             }`}
           />
 
-          {/* Center Brand Presentation */}
+          {/* Center Brand & Second-by-Second 5-4-3-2-1 Countdown */}
           <div
             className={`relative z-10 text-center px-6 transition-all duration-1000 ${
               phase === 'revealing'
@@ -206,12 +232,13 @@ export const LaunchEntranceModal: React.FC<{
                 : 'scale-100 opacity-100 animate-fadeInUp'
             }`}
           >
-            <div className="inline-block px-5 py-1.5 mb-4 rounded-full border border-pink-200/40 bg-white/10 backdrop-blur-md text-pink-100 text-xs md:text-sm tracking-[0.25em] uppercase font-semibold">
-              Where Two Souls Meet Forever
+            <div className="inline-flex items-center gap-2 px-5 py-1.5 mb-4 rounded-full border border-pink-200/50 bg-white/15 backdrop-blur-md text-pink-100 text-xs md:text-sm tracking-[0.22em] uppercase font-bold">
+              <Sparkles className="w-4 h-4 text-amber-200" />
+              <span>Grand Launching • Where Two Souls Meet Forever</span>
             </div>
 
             <div className="mb-4 flex justify-center">
-              <div className="bg-white/95 rounded-3xl px-6 py-3 shadow-2xl border border-pink-200/70">
+              <div className="bg-white/95 rounded-3xl px-6 py-3 shadow-2xl border-2 border-amber-200/80">
                 <img
                   src={platformSettings.logo_url || '/assets/logo.png'}
                   alt="Sweet Souls Matrimony"
@@ -223,64 +250,81 @@ export const LaunchEntranceModal: React.FC<{
             <h1 className="text-3xl md:text-6xl font-serif-brand font-bold text-white drop-shadow-[0_4px_20px_rgba(0,0,0,0.35)] tracking-wide">
               {announcement.includes('Sweet Soul') ? 'Sweet Souls Matrimony' : announcement}
             </h1>
-            <p className="mt-2 text-xs md:text-base text-pink-100/90 font-medium">
+            <p className="mt-1.5 text-xs md:text-base text-pink-100/95 font-medium">
               Find Your Perfect Partner Here
             </p>
-            <div className="mt-4 w-36 h-1 mx-auto rounded-full bg-gradient-to-r from-transparent via-amber-200 to-transparent" />
 
-            {/* 5-Second Live Countdown */}
-            <div className="mt-5 flex flex-col items-center gap-1.5">
-              <div className="w-20 h-20 md:w-24 md:h-24 rounded-full bg-white/15 backdrop-blur-md border-2 border-amber-200/80 flex items-center justify-center shadow-[0_0_40px_rgba(255,215,0,0.35)]">
-                <span className="text-4xl md:text-5xl font-extrabold text-amber-200 drop-shadow">
+            {/* Animated 5, 4, 3, 2, 1 Countdown */}
+            <div className="mt-6 flex flex-col items-center gap-2">
+              <div
+                key={countdown}
+                className="w-24 h-24 md:w-28 md:h-28 rounded-full bg-white/20 backdrop-blur-md border-4 border-amber-200 flex items-center justify-center shadow-[0_0_55px_rgba(255,215,0,0.5)] animate-countPop"
+              >
+                <span className="text-5xl md:text-6xl font-black text-amber-200 drop-shadow-lg">
                   {countdown}
                 </span>
               </div>
-              <span className="text-[11px] md:text-xs font-bold tracking-widest uppercase text-pink-100/90">
-                Opening in {countdown}s...
-              </span>
+              <p className="text-xs md:text-sm font-extrabold tracking-widest uppercase text-white/95">
+                Grand Opening in {countdown} {countdown === 1 ? 'Second' : 'Seconds'}...
+              </p>
             </div>
 
             <button
               type="button"
               onClick={handleSkip}
-              className="mt-5 inline-flex items-center gap-1.5 px-5 py-2 rounded-full bg-white/20 hover:bg-white/30 border border-white/35 text-xs font-bold text-white backdrop-blur-md transition"
+              className="mt-5 inline-flex items-center gap-1.5 px-5 py-2 rounded-full bg-white/20 hover:bg-white/30 border border-white/40 text-xs font-bold text-white backdrop-blur-md transition"
             >
-              <span>Enter Website</span>
+              <span>Open Now</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </button>
           </div>
         </div>
       )}
 
-      {/* Celebration Flower Shower & Bounce Effect on Reveal */}
-      {petals.length > 0 && (
+      {/* Huge Launch Celebration: 120 Flower Petals, Golden Sparkles & Ribbon Streamers */}
+      {pieces.length > 0 && (
         <div className="fixed inset-0 z-[9998] pointer-events-none overflow-hidden">
-          {petals.map((p) => (
+          {pieces.map((p) => (
             <div
               key={p.id}
               style={
                 {
-                  left: `${p.left}%`,
+                  left: `${p.startX}%`,
                   width: `${p.size}px`,
-                  height: `${p.size}px`,
+                  height: `${p.kind === 'ribbon' ? p.size * 1.9 : p.size}px`,
                   animationDelay: `${p.delay}s`,
                   animationDuration: `${p.duration}s`,
+                  '--peakY': `${p.peakY}vh`,
                   '--drift': `${p.drift}px`,
                   '--rot': `${p.rotate}deg`,
                 } as React.CSSProperties
               }
               className="absolute bottom-0 animate-flowerCelebration"
             >
-              <svg viewBox="0 0 64 64" className="w-full h-full drop-shadow-md">
-                <g fill={p.color}>
-                  <circle cx="32" cy="14" r="11" />
-                  <circle cx="49" cy="26" r="11" />
-                  <circle cx="42" cy="46" r="11" />
-                  <circle cx="22" cy="46" r="11" />
-                  <circle cx="15" cy="26" r="11" />
-                </g>
-                <circle cx="32" cy="32" r="7" fill="#ffd54f" />
-              </svg>
+              {p.kind === 'ribbon' ? (
+                <div
+                  className="w-full h-full rounded-full shadow-md"
+                  style={{ backgroundColor: p.color }}
+                />
+              ) : p.kind === 'sparkle' ? (
+                <svg viewBox="0 0 24 24" className="w-full h-full drop-shadow-md">
+                  <path
+                    fill={p.color}
+                    d="M12 0L14.8 9.2L24 12L14.8 14.8L12 24L9.2 14.8L0 12L9.2 9.2Z"
+                  />
+                </svg>
+              ) : (
+                <svg viewBox="0 0 64 64" className="w-full h-full drop-shadow-md">
+                  <g fill={p.color}>
+                    <circle cx="32" cy="14" r="11" />
+                    <circle cx="49" cy="26" r="11" />
+                    <circle cx="42" cy="46" r="11" />
+                    <circle cx="22" cy="46" r="11" />
+                    <circle cx="15" cy="26" r="11" />
+                  </g>
+                  <circle cx="32" cy="32" r="7" fill="#ffd54f" />
+                </svg>
+              )}
             </div>
           ))}
         </div>
@@ -292,29 +336,38 @@ export const LaunchEntranceModal: React.FC<{
           100% { opacity: 1; transform: translateY(0) scale(1); }
         }
         .animate-fadeInUp {
-          animation: fadeInUp 1.1s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+          animation: fadeInUp 1s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+
+        @keyframes countPop {
+          0% { transform: scale(0.55); opacity: 0.3; }
+          50% { transform: scale(1.16); opacity: 1; }
+          100% { transform: scale(1); opacity: 1; }
+        }
+        .animate-countPop {
+          animation: countPop 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
         }
 
         @keyframes flowerCelebration {
           0% {
-            transform: translateY(10vh) translateX(0) scale(0.4) rotate(0deg);
+            transform: translateY(8vh) translateX(0) scale(0.35) rotate(0deg);
             opacity: 0;
           }
-          20% {
+          15% {
             opacity: 1;
           }
-          45% {
-            transform: translateY(-78vh) translateX(calc(var(--drift) * 0.5)) scale(1.1) rotate(var(--rot));
+          42% {
+            transform: translateY(var(--peakY)) translateX(calc(var(--drift) * 0.45)) scale(1.18) rotate(var(--rot));
             opacity: 1;
           }
           100% {
-            transform: translateY(15vh) translateX(var(--drift)) scale(0.85) rotate(calc(var(--rot) * 2.5));
+            transform: translateY(18vh) translateX(var(--drift)) scale(0.9) rotate(calc(var(--rot) * 2.8));
             opacity: 0;
           }
         }
         .animate-flowerCelebration {
           animation-name: flowerCelebration;
-          animation-timing-function: cubic-bezier(0.25, 0.85, 0.35, 1);
+          animation-timing-function: cubic-bezier(0.22, 0.85, 0.35, 1);
           animation-fill-mode: forwards;
         }
       `}</style>
