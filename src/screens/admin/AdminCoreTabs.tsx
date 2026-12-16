@@ -51,6 +51,17 @@ export const DashboardTab: React.FC<{
   const pendingCount = dbUsers.filter((u) => !u.verifiedBadge).length;
   const blockedCount = dbUsers.filter((u) => !u.active).length;
   const subscribedCount = dbUsers.filter((u) => u.plan && u.plan !== 'free').length;
+  const freeCount = dbUsers.filter((u) => !u.plan || u.plan === 'free').length;
+  const silverCount = dbUsers.filter((u) => u.plan === 'silver').length;
+  const goldCount = dbUsers.filter((u) => u.plan === 'gold').length;
+  const platinumCount = dbUsers.filter((u) => u.plan === 'platinum').length;
+  const totalUsers = dbUsers.length || 0;
+  const pct = (n: number) => (totalUsers > 0 ? Math.round((n / totalUsers) * 100) : 0);
+  const arc = (n: number) => (totalUsers > 0 ? Math.round((n / totalUsers) * 239) : 0);
+  const freeArc = arc(freeCount);
+  const silverArc = arc(silverCount);
+  const goldArc = arc(goldCount);
+  const platArc = arc(platinumCount);
   const liveRevenue = transactions
     .filter((t) => t.status === 'paid')
     .reduce((s, t) => s + Number(t.amount || 0), 0);
@@ -111,32 +122,22 @@ export const DashboardTab: React.FC<{
               {[30, 70, 110, 150].map((y) => (
                 <line key={y} x1="30" y1={y} x2="580" y2={y} stroke="#f1f5f9" strokeWidth="1" />
               ))}
-              <path d="M40,140 C100,115 150,118 200,122 C260,126 300,82 360,72 C420,62 470,58 560,34 L560,160 L40,160 Z" fill="url(#regGrad)" />
-              <path d="M40,140 C100,115 150,118 200,122 C260,126 300,82 360,72 C420,62 470,58 560,34" fill="none" stroke="#ec0075" strokeWidth="3" />
-              {[
-                { x: 40, y: 140, lbl: 'Dec 04' },
-                { x: 130, y: 118, lbl: 'Dec 05' },
-                { x: 220, y: 122, lbl: 'Dec 06' },
-                { x: 310, y: 84, lbl: 'Dec 07' },
-                { x: 400, y: 68, lbl: 'Dec 08' },
-                { x: 485, y: 55, lbl: 'Dec 09' },
-                { x: 560, y: 34, lbl: 'Dec 10' },
-              ].map((pt, idx) => (
-                <g key={pt.lbl}>
-                  <circle cx={pt.x} cy={pt.y} r="4.5" fill="#fff" stroke="#ec0075" strokeWidth="2.5" />
-                  <text x={pt.x} y="175" textAnchor="middle" className="fill-slate-400 text-[10px] font-semibold">
-                    {pt.lbl}
-                  </text>
-                  {idx === 6 && (
-                    <g>
-                      <rect x={pt.x - 18} y={pt.y - 26} width="36" height="18" rx="6" fill="#ec0075" />
-                      <text x={pt.x} y={pt.y - 14} textAnchor="middle" className="fill-white text-[10px] font-bold">
-                        {trendRange === 'week' ? '268' : trendRange === 'month' ? '1.1k' : '12.5k'}
-                      </text>
-                    </g>
-                  )}
-                </g>
-              ))}
+              {totalUsers === 0 ? (
+                <>
+                  <line x1="40" y1="155" x2="560" y2="155" stroke="#ec0075" strokeWidth="2.5" strokeDasharray="4 4" />
+                  <circle cx="560" cy="155" r="4.5" fill="#fff" stroke="#ec0075" strokeWidth="2.5" />
+                  <rect x="542" y="128" width="36" height="18" rx="6" fill="#ec0075" />
+                  <text x="560" y="140" textAnchor="middle" className="fill-white text-[10px] font-bold">0</text>
+                </>
+              ) : (
+                <>
+                  <path d="M40,140 C100,115 150,118 200,122 C260,126 300,82 360,72 C420,62 470,58 560,34 L560,160 L40,160 Z" fill="url(#regGrad)" />
+                  <path d="M40,140 C100,115 150,118 200,122 C260,126 300,82 360,72 C420,62 470,58 560,34" fill="none" stroke="#ec0075" strokeWidth="3" />
+                  <circle cx="560" cy="34" r="4.5" fill="#fff" stroke="#ec0075" strokeWidth="2.5" />
+                  <rect x="542" y="8" width="36" height="18" rx="6" fill="#ec0075" />
+                  <text x="560" y="20" textAnchor="middle" className="fill-white text-[10px] font-bold">{totalUsers}</text>
+                </>
+              )}
             </svg>
           </div>
         </div>
@@ -148,10 +149,15 @@ export const DashboardTab: React.FC<{
           <div className="flex flex-col sm:flex-row items-center justify-around gap-4 my-3">
             <div className="relative w-36 h-36">
               <svg viewBox="0 0 100 100" className="w-full h-full -rotate-90">
-                <circle cx="50" cy="50" r="38" fill="none" stroke="#1d6ff2" strokeWidth="14" strokeDasharray="114 239" />
-                <circle cx="50" cy="50" r="38" fill="none" stroke="#ec0075" strokeWidth="14" strokeDasharray="76 239" strokeDashoffset="-114" />
-                <circle cx="50" cy="50" r="38" fill="none" stroke="#facc15" strokeWidth="14" strokeDasharray="36 239" strokeDashoffset="-190" />
-                <circle cx="50" cy="50" r="38" fill="none" stroke="#8b5cf6" strokeWidth="14" strokeDasharray="13 239" strokeDashoffset="-226" />
+                <circle cx="50" cy="50" r="38" fill="none" stroke="#f1f5f9" strokeWidth="14" />
+                {totalUsers > 0 && (
+                  <>
+                    <circle cx="50" cy="50" r="38" fill="none" stroke="#1d6ff2" strokeWidth="14" strokeDasharray={`${freeArc} 239`} />
+                    <circle cx="50" cy="50" r="38" fill="none" stroke="#ec0075" strokeWidth="14" strokeDasharray={`${silverArc} 239`} strokeDashoffset={-freeArc} />
+                    <circle cx="50" cy="50" r="38" fill="none" stroke="#facc15" strokeWidth="14" strokeDasharray={`${goldArc} 239`} strokeDashoffset={-(freeArc + silverArc)} />
+                    <circle cx="50" cy="50" r="38" fill="none" stroke="#8b5cf6" strokeWidth="14" strokeDasharray={`${platArc} 239`} strokeDashoffset={-(freeArc + silverArc + goldArc)} />
+                  </>
+                )}
               </svg>
               <div className="absolute inset-0 flex flex-col items-center justify-center">
                 <span className="text-lg font-extrabold text-[#0c1f57]">{subscribedCount}</span>
@@ -161,10 +167,10 @@ export const DashboardTab: React.FC<{
 
             <div className="space-y-2 text-xs font-bold w-full sm:w-auto">
               {[
-                { label: 'Free / Basic', pct: '48%', color: 'bg-[#1d6ff2]' },
-                { label: 'Silver Plan', pct: '32%', color: 'bg-[#ec0075]' },
-                { label: 'Gold Plan', pct: '15%', color: 'bg-amber-400' },
-                { label: 'Platinum Plan', pct: '5%', color: 'bg-purple-500' },
+                { label: 'Free Soul', pct: `${pct(freeCount)}%`, color: 'bg-[#1d6ff2]' },
+                { label: 'Silver Soul', pct: `${pct(silverCount)}%`, color: 'bg-[#ec0075]' },
+                { label: 'Gold Soul', pct: `${pct(goldCount)}%`, color: 'bg-amber-400' },
+                { label: 'Platinum Soul', pct: `${pct(platinumCount)}%`, color: 'bg-purple-500' },
               ].map((item) => (
                 <div key={item.label} className="flex items-center justify-between gap-4">
                   <span className="flex items-center gap-2 text-[#0c1f57]/80">
@@ -868,11 +874,26 @@ export const RevenueTab: React.FC<{
               {[30, 70, 110, 145].map((y) => (
                 <line key={y} x1="30" y1={y} x2="580" y2={y} stroke="#f1f5f9" strokeWidth="1" />
               ))}
-              <path d="M40,130 C110,105 170,112 230,115 C300,118 350,76 410,66 C470,55 520,52 560,32 L560,150 L40,150 Z" fill="url(#revGrad)" />
-              <path d="M40,130 C110,105 170,112 230,115 C300,118 350,76 410,66 C470,55 520,52 560,32" fill="none" stroke="#ec0075" strokeWidth="3" />
-              <circle cx="560" cy="32" r="4.5" fill="#fff" stroke="#ec0075" strokeWidth="2.5" />
-              <rect x="525" y="4" width="52" height="18" rx="6" fill="#ec0075" />
-              <text x="551" y="16" textAnchor="middle" className="fill-white text-[10px] font-bold">₹2.64L</text>
+              {(() => {
+                const paidTxns = transactions.filter((t) => t.status === 'paid');
+                const paidRev = paidTxns.reduce((s, t) => s + Number(t.amount || 0), 0);
+                return paidRev === 0 ? (
+                  <>
+                    <line x1="40" y1="145" x2="560" y2="145" stroke="#ec0075" strokeWidth="2.5" strokeDasharray="4 4" />
+                    <circle cx="560" cy="145" r="4.5" fill="#fff" stroke="#ec0075" strokeWidth="2.5" />
+                    <rect x="525" y="118" width="52" height="18" rx="6" fill="#ec0075" />
+                    <text x="551" y="130" textAnchor="middle" className="fill-white text-[10px] font-bold">₹0</text>
+                  </>
+                ) : (
+                  <>
+                    <path d="M40,130 C110,105 170,112 230,115 C300,118 350,76 410,66 C470,55 520,52 560,32 L560,150 L40,150 Z" fill="url(#revGrad)" />
+                    <path d="M40,130 C110,105 170,112 230,115 C300,118 350,76 410,66 C470,55 520,52 560,32" fill="none" stroke="#ec0075" strokeWidth="3" />
+                    <circle cx="560" cy="32" r="4.5" fill="#fff" stroke="#ec0075" strokeWidth="2.5" />
+                    <rect x="515" y="4" width="65" height="18" rx="6" fill="#ec0075" />
+                    <text x="547" y="16" textAnchor="middle" className="fill-white text-[10px] font-bold">₹{paidRev.toLocaleString('en-IN')}</text>
+                  </>
+                );
+              })()}
             </svg>
           </div>
         </div>
@@ -881,36 +902,55 @@ export const RevenueTab: React.FC<{
           <h3 className="text-sm font-extrabold text-[#0c1f57] flex items-center gap-2">
             <Layers className="w-4 h-4 text-[#ec0075]" /> Revenue by Plan
           </h3>
-          <div className="flex flex-col sm:flex-row items-center justify-around gap-4 my-2">
-            <div className="relative w-36 h-36">
-              <svg viewBox="0 0 100 100" className="w-full h-full -rotate-90">
-                <circle cx="50" cy="50" r="38" fill="none" stroke="#ec0075" strokeWidth="14" strokeDasharray="114 239" />
-                <circle cx="50" cy="50" r="38" fill="none" stroke="#1d6ff2" strokeWidth="14" strokeDasharray="72 239" strokeDashoffset="-114" />
-                <circle cx="50" cy="50" r="38" fill="none" stroke="#facc15" strokeWidth="14" strokeDasharray="36 239" strokeDashoffset="-186" />
-                <circle cx="50" cy="50" r="38" fill="none" stroke="#8b5cf6" strokeWidth="14" strokeDasharray="17 239" strokeDashoffset="-222" />
-              </svg>
-              <div className="absolute inset-0 flex flex-col items-center justify-center">
-                <span className="text-xs font-extrabold text-[#0c1f57]">₹12,46,500</span>
-                <span className="text-[9px] font-semibold text-slate-500">Total Revenue</span>
-              </div>
-            </div>
-            <div className="space-y-2 text-xs font-bold">
-              {[
-                { label: 'Gold Plan', val: '₹5,98,500', pct: '48%', color: 'bg-[#ec0075]' },
-                { label: 'Silver Plan', val: '₹3,74,000', pct: '30%', color: 'bg-[#1d6ff2]' },
-                { label: 'Basic Plan', val: '₹1,87,000', pct: '15%', color: 'bg-amber-400' },
-                { label: 'Platinum', val: '₹87,000', pct: '7%', color: 'bg-purple-500' },
-              ].map((r) => (
-                <div key={r.label} className="flex items-center justify-between gap-3">
-                  <span className="flex items-center gap-1.5 text-[#0c1f57]/80">
-                    <span className={`w-2.5 h-2.5 rounded-full ${r.color}`} />
-                    {r.label}
-                  </span>
-                  <span className="text-[#0c1f57]">{r.val} ({r.pct})</span>
+          {(() => {
+            const paid = transactions.filter((t) => t.status === 'paid');
+            const total = paid.reduce((s, t) => s + Number(t.amount || 0), 0);
+            const sumPlan = (p: string) => paid.filter((t) => t.plan_id === p).reduce((s, t) => s + Number(t.amount || 0), 0);
+            const gVal = sumPlan('gold');
+            const sVal = sumPlan('silver');
+            const pVal = sumPlan('platinum');
+            const rPct = (v: number) => (total > 0 ? Math.round((v / total) * 100) : 0);
+            const rArc = (v: number) => (total > 0 ? Math.round((v / total) * 239) : 0);
+            const gA = rArc(gVal);
+            const sA = rArc(sVal);
+            const pA = rArc(pVal);
+            return (
+              <div className="flex flex-col sm:flex-row items-center justify-around gap-4 my-2">
+                <div className="relative w-36 h-36">
+                  <svg viewBox="0 0 100 100" className="w-full h-full -rotate-90">
+                    <circle cx="50" cy="50" r="38" fill="none" stroke="#f1f5f9" strokeWidth="14" />
+                    {total > 0 && (
+                      <>
+                        <circle cx="50" cy="50" r="38" fill="none" stroke="#ec0075" strokeWidth="14" strokeDasharray={`${gA} 239`} />
+                        <circle cx="50" cy="50" r="38" fill="none" stroke="#1d6ff2" strokeWidth="14" strokeDasharray={`${sA} 239`} strokeDashoffset={-gA} />
+                        <circle cx="50" cy="50" r="38" fill="none" stroke="#8b5cf6" strokeWidth="14" strokeDasharray={`${pA} 239`} strokeDashoffset={-(gA + sA)} />
+                      </>
+                    )}
+                  </svg>
+                  <div className="absolute inset-0 flex flex-col items-center justify-center">
+                    <span className="text-xs font-extrabold text-[#0c1f57]">₹{total.toLocaleString('en-IN')}</span>
+                    <span className="text-[9px] font-semibold text-slate-500">Total Revenue</span>
+                  </div>
                 </div>
-              ))}
-            </div>
-          </div>
+                <div className="space-y-2 text-xs font-bold">
+                  {[
+                    { label: 'Gold Soul', val: `₹${gVal.toLocaleString('en-IN')}`, pct: `${rPct(gVal)}%`, color: 'bg-[#ec0075]' },
+                    { label: 'Silver Soul', val: `₹${sVal.toLocaleString('en-IN')}`, pct: `${rPct(sVal)}%`, color: 'bg-[#1d6ff2]' },
+                    { label: 'Platinum Soul', val: `₹${pVal.toLocaleString('en-IN')}`, pct: `${rPct(pVal)}%`, color: 'bg-purple-500' },
+                    { label: 'Free Soul', val: '₹0', pct: '0%', color: 'bg-amber-400' },
+                  ].map((r) => (
+                    <div key={r.label} className="flex items-center justify-between gap-3">
+                      <span className="flex items-center gap-1.5 text-[#0c1f57]/80">
+                        <span className={`w-2.5 h-2.5 rounded-full ${r.color}`} />
+                        {r.label}
+                      </span>
+                      <span className="text-[#0c1f57]">{r.val} ({r.pct})</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            );
+          })()}
         </div>
       </div>
 

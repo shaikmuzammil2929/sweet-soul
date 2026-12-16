@@ -421,13 +421,7 @@ export const FraudDetectionTab: React.FC = () => {
   const [search, setSearch] = useState('');
   const [reviewing, setReviewing] = useState<any | null>(null);
 
-  const [alerts, setAlerts] = useState([
-    { id: 'SSM105672', name: 'Rahul Verma', meta: '32 Yrs • Hyderabad, TS', photo: PHOTOS.rohit, score: 96, risk: 'High Risk', indicators: ['Fake Photos', 'Duplicate Profile', 'Unusual Activity'], lastActivity: 'Today, 04:20 PM', status: 'Under Review' },
-    { id: 'SSM105489', name: 'Priya Sharma', meta: '28 Yrs • Bengaluru, KA', photo: PHOTOS.priya, score: 88, risk: 'High Risk', indicators: ['Fake Photos', 'Location Mismatch', 'Spam Messages'], lastActivity: 'Today, 02:11 PM', status: 'Flagged' },
-    { id: 'SSM105321', name: 'Amit Kumar', meta: '34 Yrs • Chennai, TN', photo: PHOTOS.sandeep, score: 72, risk: 'Medium Risk', indicators: ['Invalid Phone', 'Multiple Accounts'], lastActivity: 'Today, 11:36 AM', status: 'Under Review' },
-    { id: 'SSM105298', name: 'Neha Reddy', meta: '27 Yrs • Vijayawada, AP', photo: PHOTOS.divya, score: 68, risk: 'Medium Risk', indicators: ['Suspicious Activity', 'Bulk Messaging'], lastActivity: 'Yesterday, 08:47 PM', status: 'Flagged' },
-    { id: 'SSM104987', name: 'Vikram Singh', meta: '31 Yrs • Mumbai, MH', photo: PHOTOS.karthik, score: 54, risk: 'Low Risk', indicators: ['Profile-Location Mismatch'], lastActivity: 'Yesterday, 05:12 PM', status: 'Active' },
-  ]);
+  const [alerts, setAlerts] = useState<any[]>([]);
 
   const filtered = alerts.filter((a) => {
     if (riskTab === 'Under Review' && a.status !== 'Under Review') return false;
@@ -445,11 +439,11 @@ export const FraudDetectionTab: React.FC = () => {
 
       {/* 5 KPI Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
-        <RoleKpi icon={<ShieldAlert className="w-5 h-5 text-rose-600" />} bg="bg-rose-50" title="Fraud Alerts" value="142" sub="↑ +18%" />
-        <RoleKpi icon={<Users className="w-5 h-5 text-[#0a4bb5]" />} bg="bg-blue-50" title="Members Flagged" value="78" sub="↑ +12%" />
-        <RoleKpi icon={<ShieldCheck className="w-5 h-5 text-emerald-600" />} bg="bg-emerald-50" title="Verified Members" value="24,368" sub="↑ +4.6%" />
-        <RoleKpi icon={<Eye className="w-5 h-5 text-amber-500" />} bg="bg-amber-50" title="Under Review" value="36" sub="Active Queue" />
-        <RoleKpi icon={<ShieldBan className="w-5 h-5 text-purple-600" />} bg="bg-purple-50" title="Blocked Members" value="215" sub="Auto & Manual" />
+        <RoleKpi icon={<ShieldAlert className="w-5 h-5 text-rose-600" />} bg="bg-rose-50" title="Fraud Alerts" value={`${alerts.length}`} sub="Live Queue" />
+        <RoleKpi icon={<Users className="w-5 h-5 text-[#0a4bb5]" />} bg="bg-blue-50" title="Members Flagged" value={`${alerts.length}`} sub="Live" />
+        <RoleKpi icon={<ShieldCheck className="w-5 h-5 text-emerald-600" />} bg="bg-emerald-50" title="Verified Members" value="0" sub="Live" />
+        <RoleKpi icon={<Eye className="w-5 h-5 text-amber-500" />} bg="bg-amber-50" title="Under Review" value={`${alerts.filter((a) => a.status === 'Under Review').length}`} sub="Active Queue" />
+        <RoleKpi icon={<ShieldBan className="w-5 h-5 text-purple-600" />} bg="bg-purple-50" title="Blocked Members" value="0" sub="Auto & Manual" />
       </div>
 
       {/* 3 Charts Row: Donut | Trend | Top Indicators */}
@@ -459,21 +453,18 @@ export const FraudDetectionTab: React.FC = () => {
           <div className="flex items-center justify-around gap-3 pt-1">
             <div className="relative w-28 h-28">
               <svg viewBox="0 0 100 100" className="w-full h-full -rotate-90">
-                <circle cx="50" cy="50" r="38" fill="none" stroke="#ef4444" strokeWidth="14" strokeDasharray="69 239" />
-                <circle cx="50" cy="50" r="38" fill="none" stroke="#f59e0b" strokeWidth="14" strokeDasharray="98 239" strokeDashoffset="-69" />
-                <circle cx="50" cy="50" r="38" fill="none" stroke="#2563eb" strokeWidth="14" strokeDasharray="48 239" strokeDashoffset="-167" />
-                <circle cx="50" cy="50" r="38" fill="none" stroke="#cbd5e1" strokeWidth="14" strokeDasharray="24 239" strokeDashoffset="-215" />
+                <circle cx="50" cy="50" r="38" fill="none" stroke="#f1f5f9" strokeWidth="14" />
               </svg>
               <div className="absolute inset-0 flex flex-col items-center justify-center">
-                <span className="text-base font-extrabold text-[#0c1f57]">142</span>
+                <span className="text-base font-extrabold text-[#0c1f57]">{alerts.length}</span>
                 <span className="text-[9px] text-slate-500 font-semibold">Total Alerts</span>
               </div>
             </div>
             <div className="space-y-1.5 text-[11px] font-bold">
-              <div className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-rose-500" /> High Risk: 42 (29%)</div>
-              <div className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-amber-500" /> Medium Risk: 58 (41%)</div>
-              <div className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-blue-600" /> Low Risk: 28 (20%)</div>
-              <div className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-slate-300" /> Under Review: 14 (10%)</div>
+              <div className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-rose-500" /> High Risk: 0 (0%)</div>
+              <div className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-amber-500" /> Medium Risk: 0 (0%)</div>
+              <div className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-blue-600" /> Low Risk: 0 (0%)</div>
+              <div className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-slate-300" /> Under Review: 0 (0%)</div>
             </div>
           </div>
         </div>
@@ -484,39 +475,20 @@ export const FraudDetectionTab: React.FC = () => {
             <span className="text-[10px] font-bold px-2 py-0.5 rounded-lg border border-slate-200">Last 7 Days</span>
           </div>
           <svg viewBox="0 0 360 120" className="w-full h-28 overflow-visible">
-            <defs>
-              <linearGradient id="fraudGrad" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#2563eb" stopOpacity="0.28" />
-                <stop offset="100%" stopColor="#2563eb" stopOpacity="0.02" />
-              </linearGradient>
-            </defs>
-            <path d="M20,90 C70,70 110,60 150,68 C200,75 240,42 340,22 L340,105 L20,105 Z" fill="url(#fraudGrad)" />
-            <path d="M20,90 C70,70 110,60 150,68 C200,75 240,42 340,22" fill="none" stroke="#2563eb" strokeWidth="2.5" />
-            {[
-              { x: 20, y: 90, d: 'Dec 4' },
-              { x: 75, y: 74, d: 'Dec 5' },
-              { x: 130, y: 64, d: 'Dec 6' },
-              { x: 185, y: 70, d: 'Dec 7' },
-              { x: 240, y: 52, d: 'Dec 8' },
-              { x: 290, y: 36, d: 'Dec 9' },
-              { x: 340, y: 22, d: 'Dec 10' },
-            ].map((p) => (
-              <g key={p.d}>
-                <circle cx={p.x} cy={p.y} r="3.5" fill="#fff" stroke="#2563eb" strokeWidth="2" />
-                <text x={p.x} y="118" textAnchor="middle" className="fill-slate-400 text-[9px]">{p.d}</text>
-              </g>
-            ))}
+            <line x1="20" y1="100" x2="340" y2="100" stroke="#2563eb" strokeWidth="2" strokeDasharray="4 4" />
+            <circle cx="340" cy="100" r="3.5" fill="#fff" stroke="#2563eb" strokeWidth="2" />
+            <text x="340" y="90" textAnchor="middle" className="fill-[#2563eb] text-[10px] font-bold">0</text>
           </svg>
         </div>
 
         <div className="lg:col-span-4 bg-white rounded-2xl p-4 border border-slate-200 space-y-2">
           <h3 className="text-sm font-extrabold text-[#0c1f57]">Top Fraud Indicators</h3>
           {[
-            { label: 'Fake Profile Photos', pct: 38 },
-            { label: 'Duplicate Accounts', pct: 24 },
-            { label: 'Invalid / Disposable Phone', pct: 18 },
-            { label: 'Location Mismatch', pct: 12 },
-            { label: 'Suspicious Messaging', pct: 8 },
+            { label: 'Fake Profile Photos', pct: 0 },
+            { label: 'Duplicate Accounts', pct: 0 },
+            { label: 'Invalid / Disposable Phone', pct: 0 },
+            { label: 'Location Mismatch', pct: 0 },
+            { label: 'Suspicious Messaging', pct: 0 },
           ].map((ind) => (
             <div key={ind.label} className="space-y-0.5 text-[11px]">
               <div className="flex justify-between font-bold text-[#0c1f57]">
@@ -544,7 +516,7 @@ export const FraudDetectionTab: React.FC = () => {
                   riskTab === t ? 'bg-[#0a4bb5] text-white' : 'bg-slate-100 text-slate-600'
                 }`}
               >
-                {t === 'all' ? 'All Alerts (142)' : t}
+                {t === 'all' ? `All Alerts (${alerts.length})` : t}
               </button>
             ))}
           </div>
@@ -590,7 +562,7 @@ export const FraudDetectionTab: React.FC = () => {
                 </td>
                 <td className="p-3">
                   <div className="flex flex-wrap gap-1">
-                    {a.indicators.map((ind) => (
+                    {a.indicators.map((ind: string) => (
                       <span key={ind} className="px-2 py-0.5 rounded-full bg-rose-50 text-rose-600 text-[10px] font-bold">
                         {ind}
                       </span>

@@ -71,8 +71,10 @@ export const AdminPanelScreen: React.FC = () => {
   }, []);
 
   const loadAllAdminData = async () => {
+    const pick = <T,>(r: PromiseSettledResult<T>, fallback: T): T =>
+      r.status === 'fulfilled' ? r.value : fallback;
     try {
-      const [mon, sec, k, imp, pem, pay, pl, off, notif, usrs, logs] = await Promise.all([
+      const results = await Promise.allSettled([
         api.getMonitoring(),
         api.getAdminSections(),
         api.getKeys(),
@@ -85,20 +87,21 @@ export const AdminPanelScreen: React.FC = () => {
         api.getAdminUsers(),
         api.getAdminEmailLogs(),
       ]);
-      setMonitoring(mon);
-      setSectionsList(sec.sections || []);
-      setKeys(k.keys || []);
-      setCsvImports(imp.imports || []);
-      setPemCerts(pem.certificates || []);
-      setTransactions(pay.transactions || []);
-      setAdminPlans(pl.plans || []);
-      setOffers(off.offers || []);
-      setBroadcasts(notif.notifications || []);
-      setDbUsers(usrs.users || []);
+      setMonitoring(pick(results[0], null));
+      setSectionsList(pick(results[1], { sections: [] }).sections || []);
+      setKeys(pick(results[2], { keys: [] }).keys || []);
+      setCsvImports(pick(results[3], { imports: [] }).imports || []);
+      setPemCerts(pick(results[4], { certificates: [] }).certificates || []);
+      setTransactions(pick(results[5], { transactions: [] }).transactions || []);
+      setAdminPlans(pick(results[6], { plans: [] }).plans || []);
+      setOffers(pick(results[7], { offers: [] }).offers || []);
+      setBroadcasts(pick(results[8], { notifications: [] }).notifications || []);
+      setDbUsers(pick(results[9], { users: [] }).users || []);
+      const logs = pick(results[10], { emailLogs: [], resetLogs: [] });
       setEmailLogs(logs.emailLogs || []);
       setResetLogs(logs.resetLogs || []);
     } catch (err: any) {
-      showToast(err.message || 'Loaded offline fallback mode');
+      showToast(err.message || 'Loaded partial data');
     }
   };
 

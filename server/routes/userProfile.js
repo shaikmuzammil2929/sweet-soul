@@ -181,12 +181,12 @@ router.delete('/account', requireUser, (req, res) => {
 });
 
 // ---------------- ADMIN ENDPOINTS FOR REAL USERS & LOGS ----------------
-router.get('/admin/users', requireAdmin(), (_req, res) => {
+router.get('/admin/users', requireAdmin(['super_admin', 'editor', 'staff']), (_req, res) => {
   const rows = db.prepare('SELECT id FROM users ORDER BY created_at DESC').all();
   res.json({ users: rows.map((r) => buildFullUser(r.id)).filter(Boolean) });
 });
 
-router.patch('/admin/users/:id', requireAdmin(), (req, res) => {
+router.patch('/admin/users/:id', requireAdmin(['super_admin', 'editor', 'staff']), (req, res) => {
   const { id } = req.params;
   const b = req.body || {};
   const existing = db.prepare('SELECT * FROM users WHERE id = ?').get(id);

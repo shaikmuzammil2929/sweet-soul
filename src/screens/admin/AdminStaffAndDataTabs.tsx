@@ -567,29 +567,31 @@ export const ReligionsCastesTab: React.FC = () => {
           </div>
         </form>
 
-        <form onSubmit={handleAddCaste} className="bg-white rounded-3xl p-4 border border-slate-100 shadow-xs space-y-3">
+        <form onSubmit={handleAddCaste} className="bg-white rounded-3xl p-4 sm:p-5 border border-slate-100 shadow-xs space-y-3">
           <h2 className="text-sm font-extrabold text-[#0c1f57] flex items-center gap-1.5">
             <ShieldCheck className="w-4 h-4 text-[#ec0075]" /> Add Caste to Religion
           </h2>
-          <div className="flex gap-2">
+          <div className="flex flex-col sm:flex-row gap-2">
             <select
               value={selectedRelId}
               onChange={(e) => setSelectedRelId(e.target.value)}
-              className="border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold"
+              className="w-full sm:w-auto border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold"
             >
               {religions.map((r) => (
                 <option key={r.id} value={r.id}>{r.name}</option>
               ))}
             </select>
-            <input
-              value={newCaste}
-              onChange={(e) => setNewCaste(e.target.value)}
-              placeholder="Caste name"
-              className="flex-1 border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold"
-            />
-            <button type="submit" className="bg-sweet-btn text-white text-xs font-bold px-4 rounded-xl">
-              Add
-            </button>
+            <div className="flex gap-2 flex-1 min-w-0">
+              <input
+                value={newCaste}
+                onChange={(e) => setNewCaste(e.target.value)}
+                placeholder="Caste name"
+                className="flex-1 min-w-0 border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold"
+              />
+              <button type="submit" className="bg-sweet-btn text-white text-xs font-bold px-4 py-2 rounded-xl shrink-0">
+                Add
+              </button>
+            </div>
           </div>
         </form>
       </div>
@@ -623,20 +625,20 @@ export const ReligionsCastesTab: React.FC = () => {
       )}
 
       {/* Database Backup & Safe Dummy Cleanup */}
-      <div className="bg-white rounded-3xl p-4 border border-slate-100 shadow-xs flex flex-wrap items-center justify-between gap-3">
-        <div>
+      <div className="bg-white rounded-3xl p-5 border border-slate-100 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="min-w-0">
           <h3 className="text-sm font-extrabold text-[#0c1f57] flex items-center gap-1.5">
-            <Database className="w-4 h-4 text-[#0a4bb5]" /> Database Backup &amp; Safe Dummy Cleanup
+            <Database className="w-4 h-4 text-[#0a4bb5] shrink-0" /> Database Backup &amp; Safe Dummy Cleanup
           </h3>
-          <p className="text-xs text-slate-500 mt-0.5">
+          <p className="text-xs text-slate-500 mt-1 leading-relaxed">
             Creates a reversible snapshot in SQLite before cleaning test/dev placeholder rows. Genuine users and paid transactions are never deleted.
           </p>
         </div>
-        <div className="flex gap-2">
-          <button type="button" onClick={handleBackup} className="px-4 py-2 rounded-full bg-blue-50 text-[#0a4bb5] text-xs font-bold">
+        <div className="flex flex-col sm:flex-row gap-2 shrink-0 w-full sm:w-auto">
+          <button type="button" onClick={handleBackup} className="w-full sm:w-auto px-4 py-2.5 rounded-full bg-blue-50 text-[#0a4bb5] text-xs font-bold text-center whitespace-nowrap">
             Create DB Backup
           </button>
-          <button type="button" onClick={handleCleanup} className="px-4 py-2 rounded-full bg-amber-50 text-amber-800 border border-amber-200 text-xs font-bold">
+          <button type="button" onClick={handleCleanup} className="w-full sm:w-auto px-4 py-2.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 text-xs font-bold text-center whitespace-nowrap">
             Backup &amp; Clean Dummy Data
           </button>
         </div>
