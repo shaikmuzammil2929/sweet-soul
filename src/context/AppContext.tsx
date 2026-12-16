@@ -167,7 +167,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (path.startsWith('/chats')) return getUserToken() ? 'chats' : 'auth';
     if (path.startsWith('/profile')) return getUserToken() ? 'my-profile' : 'auth';
     if (path.startsWith('/plans') || path.startsWith('/subscriptions')) return getUserToken() ? 'subscriptions' : 'auth';
-    return 'splash';
+    return getUserToken() ? 'home' : 'auth';
   };
   const initialResetToken =
     typeof window !== 'undefined'
