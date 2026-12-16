@@ -28,10 +28,11 @@ import { ReligionsCastesTab, StaffTab } from './admin/AdminStaffAndDataTabs';
 export const AdminPanelScreen: React.FC = () => {
   const { navigate, showToast } = useApp();
 
+  const isStaffPath = typeof window !== 'undefined' && window.location.pathname.startsWith('/staff');
   const [adminUser, setAdminUser] = useState<{ email: string; name: string; role: string; permissions?: string[] } | null>(null);
   const [authChecking, setAuthChecking] = useState(true);
-  const [loginMode, setLoginMode] = useState<'admin' | 'staff'>('admin');
-  const [loginEmail, setLoginEmail] = useState('admin@sweetsouls.in');
+  const [loginMode, setLoginMode] = useState<'admin' | 'staff'>(isStaffPath ? 'staff' : 'admin');
+  const [loginEmail, setLoginEmail] = useState(isStaffPath ? '' : 'admin@sweetsouls.in');
   const [loginPassword, setLoginPassword] = useState('');
   const [showAdminPass, setShowAdminPass] = useState(false);
   const [loginError, setLoginError] = useState('');
@@ -62,6 +63,11 @@ export const AdminPanelScreen: React.FC = () => {
       .adminMe()
       .then((res) => {
         setAdminUser(res.user);
+        if (res.user?.role === 'staff' && Array.isArray(res.user?.permissions) && res.user.permissions.length > 0) {
+          setActiveTab((prev) =>
+            res.user.permissions.includes(prev) ? prev : (res.user.permissions[0] as AdminNavId)
+          );
+        }
         loadAllAdminData();
       })
       .catch(() => {
@@ -245,7 +251,16 @@ export const AdminPanelScreen: React.FC = () => {
       globalSearch={globalSearch}
       setGlobalSearch={setGlobalSearch}
     >
-      {activeTab === 'dashboard' && (
+      {adminUser.role === 'staff' && !(adminUser.permissions || []).includes(activeTab) ? (
+        <div className="bg-white rounded-3xl p-8 text-center border border-pink-100 shadow-sm space-y-2">
+          <p className="text-base font-extrabold text-[#0c1f57]">Access Restricted</p>
+          <p className="text-xs text-slate-500">
+            Your staff role does not have permission to access this module.
+          </p>
+        </div>
+      ) : (
+        <>
+          {activeTab === 'dashboard' && (
         <DashboardTab onNavigateTab={setActiveTab} transactions={transactions} dbUsers={dbUsers} />
       )}
       {activeTab === 'members' && (
@@ -291,6 +306,8 @@ export const AdminPanelScreen: React.FC = () => {
           pemCerts={pemCerts}
           setPemCerts={setPemCerts}
         />
+      )}
+        </>
       )}
     </AdminLayout>
   );

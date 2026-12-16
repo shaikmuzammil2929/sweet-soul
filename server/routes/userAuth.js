@@ -5,10 +5,7 @@ import jwt from 'jsonwebtoken';
 import { db, logAudit } from '../db.js';
 import { sendOtpEmail, sendResetPasswordEmail, sendWelcomeEmail } from '../mailer.js';
 import { signUserToken, requireUser } from '../middleware/userAuth.js';
-
-function getJwtSecret() {
-  return process.env.JWT_SECRET || 'sweet-souls-dev-jwt-secret-9921a8f3';
-}
+import { getJwtSecret } from '../middleware/auth.js';
 
 function verifyOtpForTarget(cleanTarget, otp, otpToken) {
   const cleanOtp = String(otp || '').trim();
@@ -165,7 +162,9 @@ router.post('/send-otp', async (req, res) => {
 
 function normalizePhone(val) {
   const digits = String(val || '').replace(/\D/g, '');
-  return digits.length > 10 && digits.startsWith('91') ? digits.slice(-10) : digits;
+  if (digits.length > 10 && digits.startsWith('91')) return digits.slice(-10);
+  if (digits.length === 11 && digits.startsWith('0')) return digits.slice(1);
+  return digits;
 }
 
 // 2. Register with Email / Mobile + Password + OTP verification
@@ -286,7 +285,12 @@ router.post('/login', (req, res) => {
     if (!user) {
       return res.status(401).json({ error: 'Invalid email/mobile or password' });
     }
-    if (!password || !user.password_hash || !bcrypt.compareSync(password, user.password_hash)) {
+    if (!user.password_hash) {
+      return res.status(401).json({
+        error: 'This account was created via Email OTP or Google Sign-In and has no password set yet. Sign in with Email OTP / Google, or use Forgot Password to set a password.',
+      });
+    }
+    if (!password || !bcrypt.compareSync(password, user.password_hash)) {
       return res.status(401).json({ error: 'Invalid email/mobile or password' });
     }
   }

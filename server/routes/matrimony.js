@@ -281,7 +281,7 @@ router.post('/viewed/:profileId', requireUser, (req, res) => {
 });
 
 // 6. Admin Religion & Caste Management
-router.post('/admin/religions', requireAdmin(), (req, res) => {
+router.post('/admin/religions', requireAdmin(['super_admin', 'editor', 'staff'], 'religions'), (req, res) => {
   const { name } = req.body || {};
   if (!name?.trim()) return res.status(400).json({ error: 'Religion name is required' });
   const id = `rel-${name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
@@ -293,7 +293,7 @@ router.post('/admin/religions', requireAdmin(), (req, res) => {
   res.status(201).json({ id, name: name.trim() });
 });
 
-router.post('/admin/castes', requireAdmin(), (req, res) => {
+router.post('/admin/castes', requireAdmin(['super_admin', 'editor', 'staff'], 'religions'), (req, res) => {
   const { religionId, name } = req.body || {};
   if (!religionId || !name?.trim()) return res.status(400).json({ error: 'religionId and caste name are required' });
   const id = `${religionId}-${name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${Date.now()}`;
@@ -306,7 +306,7 @@ router.post('/admin/castes', requireAdmin(), (req, res) => {
   res.status(201).json({ id, religionId, name: name.trim() });
 });
 
-router.delete('/admin/castes/:id', requireAdmin(), (req, res) => {
+router.delete('/admin/castes/:id', requireAdmin(['super_admin', 'editor', 'staff'], 'religions'), (req, res) => {
   db.prepare('DELETE FROM castes WHERE id = ?').run(req.params.id);
   res.json({ ok: true });
 });

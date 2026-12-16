@@ -164,15 +164,26 @@ const DEFAULT_FILTERS: MatchFilters = {
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const initialIsAdmin =
-    typeof window !== 'undefined' && window.location.pathname.startsWith('/admin');
+  const getInitialScreen = (): ScreenName => {
+    if (typeof window === 'undefined') return 'splash';
+    const path = window.location.pathname.toLowerCase();
+    const hasReset = new URLSearchParams(window.location.search).get('resetToken');
+    if (hasReset) return 'auth';
+    if (path.startsWith('/admin') || path.startsWith('/staff')) return 'admin';
+    if (path.startsWith('/login') || path.startsWith('/register')) return 'auth';
+    if (path.startsWith('/home')) return getUserToken() ? 'home' : 'auth';
+    if (path.startsWith('/matches')) return getUserToken() ? 'matches' : 'auth';
+    if (path.startsWith('/interests')) return getUserToken() ? 'interests' : 'auth';
+    if (path.startsWith('/chats')) return getUserToken() ? 'chats' : 'auth';
+    if (path.startsWith('/profile')) return getUserToken() ? 'my-profile' : 'auth';
+    if (path.startsWith('/plans') || path.startsWith('/subscriptions')) return getUserToken() ? 'subscriptions' : 'auth';
+    return 'splash';
+  };
   const initialResetToken =
     typeof window !== 'undefined'
       ? new URLSearchParams(window.location.search).get('resetToken')
       : null;
-  const [screen, setScreen] = useState<ScreenName>(
-    initialIsAdmin ? 'admin' : initialResetToken ? 'auth' : 'splash'
-  );
+  const [screen, setScreen] = useState<ScreenName>(getInitialScreen);
   const [resetTokenFromUrl, setResetTokenFromUrl] = useState<string | null>(initialResetToken);
   const [currentUser, setCurrentUser] = useState<any | null>(null);
   const [history, setHistory] = useState<ScreenName[]>([]);
@@ -298,6 +309,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (res?.user) {
         syncUserToLocal(res.user);
         setIsAuthenticated(true);
+        setScreen((prev) => (prev === 'splash' || prev === 'auth' ? 'home' : prev));
       }
     } catch {
       setUserToken(null);
@@ -454,7 +466,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setHistory((prev) => [...prev.slice(-15), screen]);
     setScreen(nextScreen);
     if (typeof window !== 'undefined') {
-      const targetPath = nextScreen === 'admin' ? '/admin' : '/';
+      const routeMap: Partial<Record<ScreenName, string>> = {
+        admin: window.location.pathname.startsWith('/staff') ? '/staff' : '/admin',
+        auth: '/login',
+        home: '/home',
+        matches: '/matches',
+        interests: '/interests',
+        chats: '/chats',
+        'my-profile': '/profile',
+        subscriptions: '/plans',
+      };
+      const targetPath = routeMap[nextScreen] || '/';
       if (window.location.pathname !== targetPath) {
         window.history.pushState({}, '', targetPath);
       }
@@ -495,6 +517,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setDrawerOpen(false);
     setHistory([]);
     setScreen('auth');
+    if (typeof window !== 'undefined') {
+      window.history.pushState({}, '', '/login');
+    }
     showToast('Logged out successfully');
   };
 

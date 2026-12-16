@@ -33,13 +33,13 @@ router.get('/public', async (_req, res) => {
 });
 
 // Admin list all sections
-router.get('/', requireAdmin(), (_req, res) => {
+router.get('/', requireAdmin(['super_admin', 'editor', 'staff'], 'content'), (_req, res) => {
   const rows = db.prepare('SELECT * FROM frontend_sections ORDER BY rowid ASC').all();
   res.json({ sections: rows.map(formatSection) });
 });
 
 // Partial field editing for any section
-router.patch('/:key', requireAdmin(), async (req, res) => {
+router.patch('/:key', requireAdmin(['super_admin', 'editor', 'staff'], 'content'), async (req, res) => {
   const { key } = req.params;
   const existing = db.prepare('SELECT * FROM frontend_sections WHERE section_key = ?').get(key);
   if (!existing) {

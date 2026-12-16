@@ -19,6 +19,7 @@ import {
 } from './screens/NotificationsAndSupportScreen';
 import { AdminPanelScreen } from './screens/AdminPanelScreen';
 import { BottomNav } from './components/BottomNav';
+import { DesktopSidebar } from './components/DesktopSidebar';
 import { TodayMatchesSwipeModal } from './components/TodayMatchesSwipeModal';
 import { InterestAcceptedModal } from './components/InterestAcceptedModal';
 import { ScreenName } from './types/matrimony';
@@ -75,9 +76,14 @@ const AppRouter: React.FC = () => {
   return (
     <div className="min-h-[100dvh] w-full bg-gradient-to-br from-[#e7effd] via-[#f7e9f6] to-[#fce7f3] lg:py-4 lg:px-4 flex flex-col items-center">
       {/* Responsive Mobile + Desktop App Container */}
-      <div className="relative w-full max-w-6xl min-h-[100dvh] lg:min-h-[calc(100dvh-2rem)] bg-sweet-canvas lg:rounded-[28px] lg:shadow-[0_24px_60px_rgba(12,31,87,0.14)] lg:border lg:border-white overflow-x-hidden flex flex-col">
-        {renderScreen()}
-        {screen !== 'splash' && screen !== 'auth' && screen !== 'onboarding' && <BottomNav />}
+      <div className="relative w-full max-w-7xl min-h-[100dvh] lg:min-h-[calc(100dvh-2rem)] bg-sweet-canvas lg:rounded-[28px] lg:shadow-[0_24px_60px_rgba(12,31,87,0.14)] lg:border lg:border-white overflow-x-hidden flex flex-col lg:flex-row">
+        {screen !== 'splash' && screen !== 'auth' && screen !== 'onboarding' && (
+          <DesktopSidebar />
+        )}
+        <div className="flex-1 min-w-0 flex flex-col">
+          {renderScreen()}
+          {screen !== 'splash' && screen !== 'auth' && screen !== 'onboarding' && <BottomNav />}
+        </div>
         <TodayMatchesSwipeModal />
         <InterestAcceptedModal />
         <SideDrawer />

@@ -5,7 +5,7 @@ import { getRedisStatus, testRedisConnection } from '../redis.js';
 
 const router = express.Router();
 
-router.get('/', requireAdmin(), (_req, res) => {
+router.get('/', requireAdmin(['super_admin', 'editor', 'staff'], 'dashboard'), (_req, res) => {
   const redis = getRedisStatus();
   let dbOk = false;
   try {

@@ -115,7 +115,7 @@ router.get('/offers', (_req, res) => {
   res.json({ offers: db.prepare('SELECT * FROM offers_coupons ORDER BY created_at DESC').all() });
 });
 
-router.post('/offers', requireAdmin(), (req, res) => {
+router.post('/offers', requireAdmin(['super_admin', 'editor', 'staff'], 'subscriptions'), (req, res) => {
   const { name, type = 'Coupon', discount, applicable_on = 'All Plans', validity = 'Dec 2026', status = 'Active' } = req.body || {};
   if (!name || !discount) return res.status(400).json({ error: 'Name and discount required' });
   const id = `off-${Date.now()}`;
@@ -126,7 +126,7 @@ router.post('/offers', requireAdmin(), (req, res) => {
   res.status(201).json({ offer: db.prepare('SELECT * FROM offers_coupons WHERE id = ?').get(id) });
 });
 
-router.delete('/offers/:id', requireAdmin(), (req, res) => {
+router.delete('/offers/:id', requireAdmin(['super_admin', 'editor', 'staff'], 'subscriptions'), (req, res) => {
   db.prepare('DELETE FROM offers_coupons WHERE id = ?').run(req.params.id);
   res.json({ ok: true });
 });
@@ -136,7 +136,7 @@ router.get('/notifications', (_req, res) => {
   res.json({ notifications: db.prepare('SELECT * FROM broadcast_notifications ORDER BY created_at DESC').all() });
 });
 
-router.post('/notifications', requireAdmin(), (req, res) => {
+router.post('/notifications', requireAdmin(['super_admin', 'editor', 'staff'], 'notifications'), (req, res) => {
   const { title, message, type = 'Match', audience = 'All Members', status = 'Sent' } = req.body || {};
   if (!title || !message) return res.status(400).json({ error: 'Title and message required' });
   const id = `notif-${Date.now()}`;
@@ -147,7 +147,7 @@ router.post('/notifications', requireAdmin(), (req, res) => {
   res.status(201).json({ notification: db.prepare('SELECT * FROM broadcast_notifications WHERE id = ?').get(id) });
 });
 
-router.delete('/notifications/:id', requireAdmin(), (req, res) => {
+router.delete('/notifications/:id', requireAdmin(['super_admin', 'editor', 'staff'], 'notifications'), (req, res) => {
   db.prepare('DELETE FROM broadcast_notifications WHERE id = ?').run(req.params.id);
   res.json({ ok: true });
 });

@@ -3,10 +3,9 @@ import crypto from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { db, logAudit } from '../db.js';
-import { requireAdmin } from '../middleware/auth.js';
+import { requireAdmin, getJwtSecret } from '../middleware/auth.js';
 
 const router = express.Router();
-const JWT_SECRET = process.env.JWT_SECRET || 'sweet-souls-dev-jwt-secret-change-in-prod';
 
 function mapStaffRow(r) {
   return {
@@ -54,7 +53,7 @@ router.post('/login', (req, res) => {
       role: 'staff',
       permissions,
     },
-    JWT_SECRET,
+    getJwtSecret(),
     { expiresIn: '12h' }
   );
 

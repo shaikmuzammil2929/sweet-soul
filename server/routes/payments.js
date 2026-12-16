@@ -167,7 +167,7 @@ router.post('/webhook', (req, res) => {
 });
 
 // Admin payment history
-router.get('/admin/list', requireAdmin(), (_req, res) => {
+router.get('/admin/list', requireAdmin(['super_admin', 'editor', 'staff'], 'revenue'), (_req, res) => {
   const rows = db.prepare('SELECT * FROM payment_transactions ORDER BY created_at DESC').all();
   res.json({ transactions: rows });
 });

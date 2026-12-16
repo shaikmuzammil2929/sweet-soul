@@ -1,12 +1,11 @@
 import jwt from 'jsonwebtoken';
 import { db } from '../db.js';
-
-const JWT_SECRET = process.env.JWT_SECRET || 'sweet-souls-dev-jwt-secret-change-in-prod';
+import { getJwtSecret } from './auth.js';
 
 export function signUserToken(user, sessionId, rememberMe = false) {
   return jwt.sign(
     { id: user.id, memberId: user.member_id, email: user.email, role: user.role, sessionId },
-    JWT_SECRET,
+    getJwtSecret(),
     { expiresIn: rememberMe ? '30d' : '24h' }
   );
 }
@@ -17,7 +16,7 @@ export function requireUser(req, res, next) {
   if (!token) return res.status(401).json({ error: 'Authentication required' });
 
   try {
-    const payload = jwt.verify(token, JWT_SECRET);
+    const payload = jwt.verify(token, getJwtSecret());
     const session = db
       .prepare('SELECT id FROM user_sessions WHERE id = ? AND user_id = ? AND active = 1')
       .get(payload.sessionId, payload.id);

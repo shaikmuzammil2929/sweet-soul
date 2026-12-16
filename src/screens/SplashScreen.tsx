@@ -3,19 +3,19 @@ import { ArrowRight } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 
 export const SplashScreen: React.FC = () => {
-  const { navigate } = useApp();
+  const { navigate, isAuthenticated } = useApp();
   const videoRef = useRef<HTMLVideoElement | null>(null);
 
   useEffect(() => {
     const fallback = setTimeout(() => {
-      navigate('auth');
+      navigate(isAuthenticated ? 'home' : 'auth');
     }, 6500);
     return () => clearTimeout(fallback);
-  }, []);
+  }, [isAuthenticated]);
 
   return (
     <div
-      onClick={() => navigate('auth')}
+      onClick={() => navigate(isAuthenticated ? 'home' : 'auth')}
       className="relative w-full h-full min-h-[100dvh] lg:min-h-[calc(100dvh-2rem)] flex flex-col items-center justify-end overflow-hidden cursor-pointer select-none bg-gradient-to-br from-[#06184c] via-[#132f7a] to-[#5e0f4c]"
     >
       {/* Ambient Blurred Backdrop for Desktop */}
@@ -33,7 +33,7 @@ export const SplashScreen: React.FC = () => {
         autoPlay
         muted
         playsInline
-        onEnded={() => navigate('auth')}
+        onEnded={() => navigate(isAuthenticated ? 'home' : 'auth')}
         poster="/assets/splash.png"
         className="absolute inset-0 w-full h-full object-cover md:object-contain object-center"
       />
@@ -43,7 +43,7 @@ export const SplashScreen: React.FC = () => {
         <button
           onClick={(e) => {
             e.stopPropagation();
-            navigate('auth');
+            navigate(isAuthenticated ? 'home' : 'auth');
           }}
           className="inline-flex items-center gap-2 bg-white/85 backdrop-blur-md text-[#0c1f57] font-bold text-sm px-5 py-2.5 rounded-full shadow-lg border border-white/60 hover:bg-white active:scale-95 transition"
         >
