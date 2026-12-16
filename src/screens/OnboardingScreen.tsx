@@ -1,566 +1,923 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
-  ArrowRight,
-  Briefcase,
-  Calendar,
+  ArrowLeft,
+  Camera,
+  Check,
   CheckCircle2,
-  ChevronDown,
-  Globe,
   GraduationCap,
   Heart,
-  Home,
-  MapPin,
-  Ruler,
-  ShieldCheck,
+  Loader2,
   Sparkles,
   Upload,
-  User,
-  Users,
+  Utensils,
+  X,
 } from 'lucide-react';
-import { BrandHeader } from '../components/BrandHeader';
 import { useApp } from '../context/AppContext';
+import { PHOTOS } from '../data/mockData';
+import { api, getUserToken } from '../services/api';
+
+const INTEREST_CATEGORIES: Record<string, string[]> = {
+  'Hobbies & Interests': [
+    'Acting',
+    'Adventure Sports',
+    'Alternative Healing / Medicine',
+    'Art / Handicraft',
+    'Astrology',
+    'Baking',
+    'Bike / Car Enthusiast',
+    'Photography',
+    'Cooking',
+    'Gardening',
+    'Travelling',
+  ],
+  Music: [
+    'Bhangra',
+    'Bluegrass',
+    'Blues',
+    'Christian / Gospel',
+    'Classical',
+    'Classical - Carnatic',
+    'Country',
+    'Devotional',
+    'Sufi & Qawwali',
+    'Bollywood / Indie',
+  ],
+  Reading: [
+    'Autobiographies / Biographies',
+    'Business / Professional',
+    'Classics',
+    'Comics / Graphic Novels',
+    'Fantasy',
+    'Fiction',
+    'History',
+    'Poetry',
+    'Self-Help',
+  ],
+  'Movies And TV Shows': [
+    'Action',
+    'Anime',
+    'Classics',
+    'Comedy',
+    'Documentaries',
+    'Drama',
+    'Epics',
+    'Fantasy',
+    'Horror',
+    'Movie Fanatic',
+  ],
+  'Sports And Fitness': [
+    'Aerobics',
+    'Archery',
+    'Badminton',
+    'Baseball',
+    'Basketball',
+    'Billiards / Snooker / Pool',
+    'Bowling',
+    'Boxing',
+    'Cricket',
+    'Cycling',
+    'Yoga & Meditation',
+  ],
+  Food: [
+    'American',
+    'Arabic',
+    'Bengali',
+    'Chinese',
+    'Continental',
+    'Fast Food',
+    'French',
+    'Greek',
+    'Hyderabadi',
+    'Mughlai',
+    'South Indian',
+  ],
+  'Spoken Languages': [
+    'Arabic',
+    'Assamese',
+    'Bengali',
+    'Bhojpuri',
+    'English',
+    'French',
+    'German',
+    'Gujarati',
+    'Hindi',
+    'Kannada',
+    'Malayalam',
+    'Marathi',
+    'Tamil',
+    'Telugu',
+    'Urdu',
+  ],
+};
+
+const RELIGIONS = [
+  'Hindu',
+  'Muslim - Sunni',
+  'Muslim - Shia',
+  'Christian',
+  'Sikh',
+  'Jain',
+  'Buddhist',
+  'Parsi',
+  'Other',
+];
+
+const CASTES_BY_RELIGION: Record<string, string[]> = {
+  'Muslim - Sunni': ['Muslim - Sheikh', 'Muslim - Syed', 'Muslim - Pathan', 'Muslim - Ansari', 'Muslim - Qureshi', 'Caste No Bar'],
+  'Muslim - Shia': ['Muslim - Syed', 'Muslim - Sheikh', 'Muslim - Khoja', 'Caste No Bar'],
+  Hindu: ['Iyer', 'Iyengar', 'Reddy', 'Kamma', 'Kapu', 'Brahmin', 'Nair', 'Maratha', 'Rajput', 'Agarwal', 'Caste No Bar'],
+  Christian: ['Roman Catholic', 'Protestant', 'Syrian Christian', 'CSI', 'Caste No Bar'],
+};
+
+const STATES_INDIA = [
+  'Andhra Pradesh',
+  'Telangana',
+  'Tamil Nadu',
+  'Karnataka',
+  'Maharashtra',
+  'Kerala',
+  'Delhi NCR',
+  'Gujarat',
+  'Uttar Pradesh',
+  'West Bengal',
+];
+
+const CITIES_BY_STATE: Record<string, string[]> = {
+  'Andhra Pradesh': ['Guntur', 'Vijayawada', 'Visakhapatnam', 'Tirupati', 'Anantapur', 'Kurnool'],
+  Telangana: ['Hyderabad', 'Warangal', 'Nizamabad', 'Miryalaguda', 'Karimnagar'],
+  'Tamil Nadu': ['Chennai', 'Coimbatore', 'Madurai', 'Salem', 'Trichy'],
+  Karnataka: ['Bengaluru', 'Mysuru', 'Mangaluru', 'Hubballi'],
+  Maharashtra: ['Mumbai', 'Pune', 'Nagpur', 'Nashik'],
+};
 
 export const OnboardingScreen: React.FC = () => {
-  const { onboarding, updateOnboarding, loginUser, showToast } = useApp();
-  const [step, setStep] = useState(1);
-  const totalSteps = 5;
+  const { onboarding, updateOnboarding, profiles, navigate, refreshCurrentUser, showToast, platformSettings } =
+    useApp();
 
-  const nextStep = () => {
-    if (step < totalSteps) {
-      setStep(step + 1);
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    } else {
-      showToast('Profile created! Welcome to Sweet Souls Matrimony');
-      loginUser(onboarding.fullName);
+  // Steps 1-5 = Guided Registration, 6 = Congrats, 7 = Photo, 8 = Interests, 9 = Eating Habit & College/Org
+  const [step, setStep] = useState(1);
+  const [saving, setSaving] = useState(false);
+
+  // Step 1 DOB pieces
+  const [dobDay, setDobDay] = useState('29');
+  const [dobMonth, setDobMonth] = useState('May');
+  const [dobYear, setDobYear] = useState('1999');
+
+  // Step 2 Religion extras
+  const [anyCaste, setAnyCaste] = useState(false);
+
+  // Step 4 Employment + Currency
+  const [employmentType, setEmploymentType] = useState('Private Sector');
+  const [incomeCurrency, setIncomeCurrency] = useState('INR - India');
+
+  // Step 5 Family wealth
+  const [familyWealth, setFamilyWealth] = useState('');
+
+  // Step 7 Photo
+  const fileRef = useRef<HTMLInputElement | null>(null);
+  const [showDullModal, setShowDullModal] = useState(false);
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
+
+  // Step 8 Interests
+  const [activeInterestTab, setActiveInterestTab] = useState('Hobbies & Interests');
+  const [selectedInterests, setSelectedInterests] = useState<string[]>(onboarding.interests || []);
+  const [showAllChips, setShowAllChips] = useState(false);
+
+  const progressMap: Record<number, number> = { 1: 20, 2: 40, 3: 60, 4: 70, 5: 90 };
+  const stepTitleMap: Record<number, string> = {
+    1: 'Personal Details (1/5)',
+    2: 'Religious Details (2/5)',
+    3: 'Location Details (3/5)',
+    4: 'Professional Details (4/5)',
+    5: 'Additional Details (5/5)',
+  };
+
+  const persistProfileToBackend = async (extra: Record<string, any> = {}) => {
+    if (!getUserToken()) return;
+    try {
+      await api.updateUserProfile({
+        fullName: onboarding.fullName,
+        gender: onboarding.gender,
+        dob: `${dobDay} ${dobMonth} ${dobYear}`,
+        religion: onboarding.religion,
+        caste: anyCaste ? `${onboarding.caste} (Caste No Bar)` : onboarding.caste,
+        country: onboarding.country,
+        state: onboarding.state,
+        city: onboarding.city,
+        education: onboarding.qualification,
+        occupation: onboarding.occupation,
+        annualIncome: onboarding.annualIncome,
+        familyType: onboarding.familyType,
+        diet: onboarding.diet,
+        aboutMe: onboarding.aboutMe,
+        preferences: {
+          interests: selectedInterests,
+          employmentType,
+          familyWealth,
+          ...extra,
+        },
+      });
+      await refreshCurrentUser();
+    } catch {
+      // keep local state if offline
     }
   };
 
-  const prevStep = () => {
-    if (step > 1) setStep(step - 1);
+  const handleNext = async () => {
+    if (step === 1) {
+      updateOnboarding({ dob: `${dobDay} ${dobMonth} ${dobYear}` });
+    }
+    if (step === 5) {
+      setSaving(true);
+      await persistProfileToBackend();
+      setSaving(false);
+      setStep(6);
+      return;
+    }
+    if (step < 9) {
+      setStep(step + 1);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
   };
 
-  const stepTitles = [
-    { title: 'Basic Details', subtitle: 'Tell us about yourself' },
-    { title: 'Education & Career', subtitle: 'Your academic & work background' },
-    { title: 'Family Details', subtitle: 'Share about your family' },
-    { title: 'Lifestyle & Location', subtitle: 'Habits, interests & current city' },
-    { title: 'Partner Preferences & Photos', subtitle: 'Who you are looking for & verification' },
-  ];
+  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingPhoto(true);
+    try {
+      if (getUserToken()) {
+        await api.uploadUserAvatar(file);
+        await refreshCurrentUser();
+      }
+      showToast('Profile photo uploaded successfully!');
+      setShowDullModal(false);
+      setStep(8);
+    } catch (err: any) {
+      showToast(err.message || 'Photo upload failed');
+    } finally {
+      setUploadingPhoto(false);
+    }
+  };
+
+  const toggleInterest = (item: string) => {
+    setSelectedInterests((prev) =>
+      prev.includes(item) ? prev.filter((x) => x !== item) : [...prev, item]
+    );
+  };
+
+  const handleFinishAll = async () => {
+    setSaving(true);
+    updateOnboarding({ interests: selectedInterests });
+    await persistProfileToBackend({
+      interests: selectedInterests,
+      college: onboarding.college,
+      organization: onboarding.company,
+    });
+    setSaving(false);
+    showToast('Profile setup complete! Discovering your matches...');
+    navigate('home');
+  };
+
+  const generateBio = () => {
+    const bio = `I am a ${onboarding.occupation || 'professional'} with a ${
+      onboarding.qualification || "Bachelor's"
+    } degree currently living in ${onboarding.city || 'India'}. Looking for a caring, understanding, and family-oriented life partner.`;
+    updateOnboarding({ aboutMe: bio });
+  };
+
+  // STEP 6: Congratulations Screen (image copy 63.png)
+  if (step === 6) {
+    return (
+      <div className="flex flex-col min-h-[100dvh] sm:min-h-[780px] bg-sweet-canvas px-6 py-10 items-center justify-center text-center">
+        <div className="w-24 h-24 rounded-full bg-emerald-500/15 flex items-center justify-center mb-5 relative">
+          <div className="w-16 h-16 rounded-full bg-emerald-500 text-white flex items-center justify-center shadow-lg shadow-emerald-500/30">
+            <Check className="w-9 h-9 stroke-[3]" />
+          </div>
+          <Sparkles className="w-6 h-6 text-amber-400 absolute -top-1 -right-1" />
+        </div>
+        <h1 className="text-2xl font-extrabold text-[#0c1f57]">
+          Congratulations! Your profile has been created!
+        </h1>
+        <p className="text-sm font-medium text-[#0c1f57]/75 mt-3 max-w-xs leading-relaxed">
+          Just a few more details to complete! Add them to make your profile better and find your perfect match faster.
+        </p>
+        <button
+          type="button"
+          onClick={() => setStep(7)}
+          className="mt-8 w-full max-w-xs bg-sweet-btn text-white font-bold text-sm py-3.5 rounded-full shadow-lg shadow-pink-500/30"
+        >
+          Continue to Upload Photo
+        </button>
+      </div>
+    );
+  }
+
+  // STEP 7: Upload Profile Photo (image copy 64 & 65)
+  if (step === 7) {
+    return (
+      <div className="flex flex-col min-h-[100dvh] sm:min-h-[780px] bg-sweet-canvas">
+        <div className="bg-sweet-header px-4 py-4 flex items-center justify-between text-white shadow-md">
+          <button type="button" onClick={() => setStep(5)} className="w-8 h-8 rounded-full bg-white/15 flex items-center justify-center">
+            <ArrowLeft className="w-4 h-4" />
+          </button>
+          <h1 className="text-base font-extrabold">Upload your profile photo</h1>
+          <div className="w-8" />
+        </div>
+
+        <div className="flex-1 px-5 py-5 flex flex-col justify-between space-y-4">
+          <div className="space-y-4">
+            <p className="text-center text-xs font-semibold text-[#0c1f57]/75">
+              Profiles with photos get up to <span className="font-extrabold text-[#ec0075]">10 times</span> more responses
+            </p>
+
+            <div className="bg-white rounded-3xl p-4 shadow-sm border border-pink-100 text-center">
+              <p className="text-sm font-extrabold text-emerald-700 mb-3">Photos you can upload</p>
+              <div className="relative w-32 h-32 mx-auto rounded-2xl overflow-hidden border-2 border-emerald-400">
+                <img src={PHOTOS.rohit} alt="Clear front-facing solo" className="w-full h-full object-cover" />
+                <span className="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-emerald-500 text-white flex items-center justify-center">
+                  <Check className="w-3.5 h-3.5 stroke-[3]" />
+                </span>
+              </div>
+              <p className="text-xs font-bold text-[#0c1f57] mt-2.5">Clear front-facing solo photo</p>
+            </div>
+
+            <div className="bg-white rounded-3xl p-4 shadow-sm border border-pink-100 text-center">
+              <p className="text-sm font-extrabold text-rose-600 mb-3">Photos to avoid in profile photo</p>
+              <div className="grid grid-cols-3 gap-2.5">
+                {[
+                  { img: PHOTOS.sandeep, label: 'Unclear or blur photos', cls: 'blur-[1.5px]' },
+                  { img: PHOTOS.coupleHero, label: 'Group photos', cls: '' },
+                  { img: PHOTOS.karthik, label: 'Side-facing photos', cls: '' },
+                ].map((item) => (
+                  <div key={item.label} className="space-y-1.5">
+                    <div className="relative aspect-square rounded-xl overflow-hidden border border-rose-200">
+                      <img src={item.img} alt={item.label} className={`w-full h-full object-cover ${item.cls}`} />
+                      <span className="absolute bottom-1 left-1/2 -translate-x-1/2 w-5 h-5 rounded-full bg-rose-500 text-white flex items-center justify-center">
+                        <X className="w-3 h-3 stroke-[3]" />
+                      </span>
+                    </div>
+                    <p className="text-[10px] font-semibold text-[#0c1f57]/75 leading-tight">{item.label}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <div className="space-y-2.5">
+            <p className="text-center text-[11px] font-semibold text-[#0c1f57]/70">
+              100% Privacy and you control who can view your photo
+            </p>
+            <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={handlePhotoUpload} />
+            <button
+              type="button"
+              disabled={uploadingPhoto}
+              onClick={() => fileRef.current?.click()}
+              className="w-full bg-sweet-btn text-white font-bold text-sm py-3.5 rounded-full shadow-lg shadow-pink-500/30 flex items-center justify-center gap-2"
+            >
+              {uploadingPhoto ? <Loader2 className="w-4 h-4 animate-spin" /> : <Camera className="w-4 h-4" />}
+              <span>{uploadingPhoto ? 'Uploading...' : 'Upload profile photo'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowDullModal(true)}
+              className="w-full text-center text-xs font-extrabold text-[#ec0075] py-1.5"
+            >
+              I'll add later &gt;
+            </button>
+          </div>
+        </div>
+
+        {/* Comparison Bottom Sheet (image copy 65.png) */}
+        {showDullModal && (
+          <div className="fixed inset-0 z-50 bg-[#0c1f57]/50 backdrop-blur-xs flex items-end sm:items-center justify-center">
+            <div className="w-full max-w-[420px] bg-white rounded-t-[32px] sm:rounded-[32px] p-6 text-center space-y-4 shadow-2xl">
+              <div className="grid grid-cols-2 gap-3 items-center">
+                <div className="bg-slate-100 rounded-2xl p-3 border border-slate-200">
+                  <p className="text-[10px] font-bold text-slate-500 mb-1.5">Without photo</p>
+                  <div className="h-24 rounded-xl bg-slate-200 flex items-center justify-center text-slate-400">
+                    <Upload className="w-7 h-7" />
+                  </div>
+                </div>
+                <div className="bg-pink-50 rounded-2xl p-3 border border-pink-200">
+                  <p className="text-[10px] font-bold text-[#ec0075] mb-1.5">Gets more attention</p>
+                  <img src={PHOTOS.rohit} alt="With photo" className="h-24 w-full rounded-xl object-cover" />
+                </div>
+              </div>
+              <h3 className="text-lg font-extrabold text-[#0c1f57]">Your profile looks dull without a photo</h3>
+              <p className="text-xs text-[#0c1f57]/70">
+                Members are more likely to respond when they can see your photo.
+              </p>
+              <button
+                type="button"
+                onClick={() => fileRef.current?.click()}
+                className="w-full bg-sweet-btn text-white font-bold text-sm py-3 rounded-full shadow-lg"
+              >
+                Upload profile photo
+              </button>
+              <button
+                type="button"
+                onClick={() => { setShowDullModal(false); setStep(8); }}
+                className="w-full text-xs font-extrabold text-[#ec0075] py-1"
+              >
+                I'll add later &gt;
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  // STEP 8: Select Your Interests (image copy 68 - 73)
+  if (step === 8) {
+    const tabs = Object.keys(INTEREST_CATEGORIES);
+    const currentChips = INTEREST_CATEGORIES[activeInterestTab] || [];
+    const visibleChips = showAllChips ? currentChips : currentChips.slice(0, 8);
+
+    return (
+      <div className="flex flex-col min-h-[100dvh] sm:min-h-[780px] bg-sweet-canvas">
+        <div className="bg-sweet-header px-4 py-4 flex items-center justify-between text-white shadow-md">
+          <button type="button" onClick={() => setStep(7)} className="w-8 h-8 rounded-full bg-white/15 flex items-center justify-center">
+            <ArrowLeft className="w-4 h-4" />
+          </button>
+          <h1 className="text-base font-extrabold">Select your interests</h1>
+          <div className="w-8" />
+        </div>
+
+        <div className="flex gap-3 overflow-x-auto no-scrollbar px-4 pt-3 pb-2 bg-white border-b border-pink-100">
+          {tabs.map((tab) => (
+            <button
+              key={tab}
+              type="button"
+              onClick={() => { setActiveInterestTab(tab); setShowAllChips(false); }}
+              className={`text-xs font-extrabold whitespace-nowrap pb-2 border-b-2 transition ${
+                activeInterestTab === tab
+                  ? 'border-[#ec0075] text-[#ec0075]'
+                  : 'border-transparent text-[#0c1f57]/60'
+              }`}
+            >
+              {tab}
+            </button>
+          ))}
+        </div>
+
+        <div className="flex-1 px-5 py-5 overflow-y-auto space-y-4">
+          <h2 className="text-sm font-extrabold text-[#0c1f57]">Choose {activeInterestTab}</h2>
+          <div className="flex flex-wrap gap-2">
+            {visibleChips.map((chip) => {
+              const active = selectedInterests.includes(chip);
+              return (
+                <button
+                  key={chip}
+                  type="button"
+                  onClick={() => toggleInterest(chip)}
+                  className={`px-3.5 py-2 rounded-full text-xs font-bold border transition ${
+                    active
+                      ? 'bg-sweet-btn text-white border-transparent shadow-sm'
+                      : 'bg-white text-[#0c1f57] border-pink-200 hover:border-[#ec0075]'
+                  }`}
+                >
+                  {chip}
+                </button>
+              );
+            })}
+          </div>
+          {currentChips.length > 8 && (
+            <button
+              type="button"
+              onClick={() => setShowAllChips(!showAllChips)}
+              className="text-xs font-extrabold text-[#ec0075]"
+            >
+              {showAllChips ? 'Show less' : 'Show more'}
+            </button>
+          )}
+        </div>
+
+        <div className="p-5 bg-white border-t border-pink-100 space-y-2.5">
+          <button
+            type="button"
+            onClick={() => setStep(9)}
+            disabled={selectedInterests.length === 0}
+            className={`w-full font-bold text-sm py-3.5 rounded-full shadow-md transition ${
+              selectedInterests.length > 0
+                ? 'bg-sweet-btn text-white shadow-pink-500/30'
+                : 'bg-slate-200 text-slate-400'
+            }`}
+          >
+            Submit ({selectedInterests.length} selected)
+          </button>
+          <button
+            type="button"
+            onClick={() => setStep(9)}
+            className="w-full text-xs font-bold text-[#0c1f57]/70 py-1"
+          >
+            I will do this later
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  // STEP 9: Eating Habit & College / Organization (image copy 74 & 75)
+  if (step === 9) {
+    return (
+      <div className="flex flex-col min-h-[100dvh] sm:min-h-[780px] bg-sweet-canvas">
+        <div className="bg-sweet-header px-4 py-4 flex items-center justify-between text-white shadow-md">
+          <button type="button" onClick={() => setStep(8)} className="w-8 h-8 rounded-full bg-white/15 flex items-center justify-center">
+            <ArrowLeft className="w-4 h-4" />
+          </button>
+          <h1 className="text-base font-extrabold">Lifestyle &amp; Career</h1>
+          <div className="w-8" />
+        </div>
+
+        <div className="flex-1 px-5 py-6 flex flex-col justify-between space-y-6">
+          <div className="space-y-6">
+            <div className="bg-white rounded-3xl p-4 border border-pink-100 shadow-xs space-y-3">
+              <div className="flex items-center gap-2.5">
+                <div className="w-10 h-10 rounded-full bg-pink-50 text-[#ec0075] flex items-center justify-center">
+                  <Utensils className="w-5 h-5" />
+                </div>
+                <h2 className="text-base font-extrabold text-[#0c1f57]">Select eating habit</h2>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {(['Vegetarian', 'Non-Vegetarian', 'Eggetarian'] as const).map((habit) => (
+                  <button
+                    key={habit}
+                    type="button"
+                    onClick={() => updateOnboarding({ diet: habit })}
+                    className={`px-4 py-2 rounded-full text-xs font-extrabold border transition ${
+                      onboarding.diet === habit
+                        ? 'bg-sweet-btn text-white border-transparent shadow-sm'
+                        : 'bg-white text-[#0c1f57] border-pink-200'
+                    }`}
+                  >
+                    {habit}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="bg-white rounded-3xl p-4 border border-pink-100 shadow-xs space-y-3">
+              <div className="flex items-center gap-2.5">
+                <div className="w-10 h-10 rounded-2xl bg-pink-50 text-[#ec0075] flex items-center justify-center">
+                  <GraduationCap className="w-5 h-5" />
+                </div>
+                <h2 className="text-base font-extrabold text-[#0c1f57]">
+                  Add college &amp; organization
+                </h2>
+              </div>
+
+              <div>
+                <label className="text-xs font-bold text-[#0c1f57]/75">
+                  College where you studied <span className="text-[#ec0075]">{onboarding.qualification}</span>
+                </label>
+                <input
+                  value={onboarding.college}
+                  onChange={(e) => updateOnboarding({ college: e.target.value })}
+                  placeholder="Enter institution name"
+                  className="mt-1 w-full bg-slate-50 border border-pink-100 rounded-2xl px-4 py-2.5 text-sm font-semibold text-[#0c1f57] focus:outline-none focus:border-[#ec0075]"
+                />
+              </div>
+
+              <div>
+                <label className="text-xs font-bold text-[#0c1f57]/75">
+                  Organization where you work <span className="text-[#ec0075]">{onboarding.occupation}</span>
+                </label>
+                <input
+                  value={onboarding.company}
+                  onChange={(e) => updateOnboarding({ company: e.target.value })}
+                  placeholder="Enter organization name"
+                  className="mt-1 w-full bg-slate-50 border border-pink-100 rounded-2xl px-4 py-2.5 text-sm font-semibold text-[#0c1f57] focus:outline-none focus:border-[#ec0075]"
+                />
+              </div>
+            </div>
+          </div>
+
+          <div className="space-y-2.5">
+            <button
+              type="button"
+              disabled={saving}
+              onClick={handleFinishAll}
+              className="w-full bg-sweet-btn text-white font-bold text-sm py-3.5 rounded-full shadow-lg shadow-pink-500/30 flex items-center justify-center gap-2"
+            >
+              {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
+              <span>Submit &amp; Explore Matches</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate('home')}
+              className="w-full text-xs font-bold text-[#0c1f57]/70 py-1"
+            >
+              I will do this later
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // STEPS 1-5: Guided Registration (image copy 57 - 62)
+  const pct = progressMap[step] || 20;
+  const casteOptions = CASTES_BY_RELIGION[onboarding.religion] || ['General', 'Caste No Bar'];
+  const cityOptions = CITIES_BY_STATE[onboarding.state] || ['Hyderabad', 'Guntur', 'Bengaluru', 'Chennai', 'Mumbai'];
 
   return (
     <div className="flex flex-col min-h-[100dvh] sm:min-h-[780px] bg-sweet-canvas">
-      <BrandHeader leftAction="back" />
+      <div className="bg-sweet-header px-4 py-4 flex items-center justify-between text-white shadow-md">
+        <button
+          type="button"
+          onClick={() => (step > 1 ? setStep(step - 1) : navigate('auth'))}
+          className="w-8 h-8 rounded-full bg-white/15 flex items-center justify-center"
+        >
+          <ArrowLeft className="w-4 h-4" />
+        </button>
+        <h1 className="text-base font-extrabold">{stepTitleMap[step]}</h1>
+        <div className="w-8" />
+      </div>
 
-      <div className="flex-1 px-5 pb-8 pt-1 flex flex-col justify-between">
-        <div>
-          {/* Title & Step Progress */}
-          <h1 className="text-[22px] font-extrabold text-center text-[#0c1f57]">
-            Create Your Profile
-          </h1>
-          <div className="flex items-center justify-end mt-1 mb-1.5">
-            <span className="text-xs font-bold text-[#0c1f57]/70">
-              Step {step} of {totalSteps}
-            </span>
-          </div>
-          <div className="grid grid-cols-5 gap-2 mb-5">
-            {[1, 2, 3, 4, 5].map((idx) => (
-              <button
-                key={idx}
-                type="button"
-                onClick={() => setStep(idx)}
-                className={`h-2 rounded-full transition-all ${
-                  idx <= step ? 'bg-sweet-btn shadow-sm' : 'bg-[#dcd9ec]'
-                }`}
-              />
-            ))}
-          </div>
+      {/* Progress Bar */}
+      <div className="px-5 pt-3 pb-1 flex items-center gap-3">
+        <div className="flex-1 h-2 bg-pink-100 rounded-full overflow-hidden">
+          <div className="h-full bg-sweet-btn rounded-full transition-all duration-300" style={{ width: `${pct}%` }} />
+        </div>
+        <span className="text-xs font-extrabold text-[#ec0075]">{pct}%</span>
+      </div>
 
-          {/* Section Heading */}
-          <div className="mb-4">
-            <h2 className="text-[20px] font-extrabold text-[#0c1f57]">
-              {stepTitles[step - 1].title}
-            </h2>
-            <p className="text-sm text-[#0c1f57]/70 font-medium">
-              {stepTitles[step - 1].subtitle}
-            </p>
-          </div>
-
-          {/* STEP 1: Basic Details (exact layout of image copy 3.png) */}
+      <div className="flex-1 px-5 py-4 flex flex-col justify-between space-y-5">
+        <div className="space-y-4">
+          {/* STEP 1: Personal Details (1/5) */}
           {step === 1 && (
-            <div className="space-y-3">
-              {/* For Myself / For My Relative Toggle */}
-              <div className="grid grid-cols-2 gap-3 mb-2">
-                <button
-                  type="button"
-                  onClick={() => updateOnboarding({ profileFor: 'For Myself' })}
-                  className={`flex items-center justify-center gap-2 py-3 px-3 rounded-2xl font-bold text-sm transition ${
-                    onboarding.profileFor === 'For Myself'
-                      ? 'bg-sweet-btn text-white shadow-md shadow-pink-500/25'
-                      : 'bg-white text-[#0c1f57] border border-pink-100 shadow-sm'
-                  }`}
-                >
-                  <User className="w-4 h-4" />
-                  <span>For Myself</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => updateOnboarding({ profileFor: 'For My Relative' })}
-                  className={`flex items-center justify-center gap-2 py-3 px-3 rounded-2xl font-bold text-sm transition ${
-                    onboarding.profileFor === 'For My Relative'
-                      ? 'bg-sweet-btn text-white shadow-md shadow-pink-500/25'
-                      : 'bg-white text-[#0c1f57] border border-pink-100 shadow-sm'
-                  }`}
-                >
-                  <Users className="w-4 h-4" />
-                  <span>For My Relative</span>
-                </button>
+            <>
+              <div>
+                <h2 className="text-sm font-extrabold text-[#0c1f57] mb-2.5">Gender</h2>
+                <div className="flex gap-3">
+                  {(['Male', 'Female'] as const).map((g) => (
+                    <button
+                      key={g}
+                      type="button"
+                      onClick={() => updateOnboarding({ gender: g })}
+                      className={`px-5 py-2.5 rounded-full text-xs font-extrabold border flex items-center gap-2 transition ${
+                        onboarding.gender === g
+                          ? 'bg-sweet-btn text-white border-transparent shadow-md'
+                          : 'bg-white text-[#0c1f57] border-pink-200'
+                      }`}
+                    >
+                      <span className={`w-4 h-4 rounded-full border flex items-center justify-center ${onboarding.gender === g ? 'bg-white text-[#ec0075] border-white' : 'border-slate-300'}`}>
+                        {onboarding.gender === g && <Check className="w-2.5 h-2.5 stroke-[3]" />}
+                      </span>
+                      {g}
+                    </button>
+                  ))}
+                </div>
               </div>
 
-              {onboarding.profileFor === 'For My Relative' && (
-                <FieldCard icon={<Heart className="w-5 h-5 text-[#ec0075]" />} label="Creating Profile For" required>
-                  <select
-                    value={onboarding.relativeRelation || 'Son'}
-                    onChange={(e) => updateOnboarding({ relativeRelation: e.target.value })}
-                    className="w-full bg-transparent font-bold text-sm text-[#0c1f57] focus:outline-none"
-                  >
-                    <option>Son</option>
-                    <option>Daughter</option>
-                    <option>Brother</option>
-                    <option>Sister</option>
-                    <option>Relative / Friend</option>
+              <div>
+                <h2 className="text-sm font-extrabold text-[#0c1f57] mb-2.5">Date of birth</h2>
+                <div className="grid grid-cols-3 gap-2">
+                  <select value={dobDay} onChange={(e) => setDobDay(e.target.value)} className="bg-white border border-pink-200 rounded-2xl px-3 py-3 text-xs font-bold text-[#0c1f57]">
+                    {Array.from({ length: 31 }, (_, i) => String(i + 1)).map((d) => (
+                      <option key={d} value={d}>{d}</option>
+                    ))}
                   </select>
-                </FieldCard>
-              )}
+                  <select value={dobMonth} onChange={(e) => setDobMonth(e.target.value)} className="bg-white border border-pink-200 rounded-2xl px-3 py-3 text-xs font-bold text-[#0c1f57]">
+                    {['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'].map((m) => (
+                      <option key={m} value={m}>{m}</option>
+                    ))}
+                  </select>
+                  <select value={dobYear} onChange={(e) => setDobYear(e.target.value)} className="bg-white border border-pink-200 rounded-2xl px-3 py-3 text-xs font-bold text-[#0c1f57]">
+                    {Array.from({ length: 35 }, (_, i) => String(2006 - i)).map((y) => (
+                      <option key={y} value={y}>{y}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            </>
+          )}
 
-              <FieldCard icon={<User className="w-5 h-5 text-[#0c1f57]" />} label="Full Name" required>
-                <input
-                  type="text"
-                  value={onboarding.fullName}
-                  onChange={(e) => updateOnboarding({ fullName: e.target.value })}
-                  className="w-full bg-transparent font-bold text-[15px] text-[#0c1f57] focus:outline-none"
-                />
-              </FieldCard>
-
-              <FieldCard
-                icon={<Calendar className="w-5 h-5 text-[#0c1f57]" />}
-                label="Date of Birth"
-                required
-                rightIcon={<Calendar className="w-5 h-5 text-[#0c1f57]/70" />}
-              >
-                <input
-                  type="text"
-                  value={onboarding.dob}
-                  onChange={(e) => updateOnboarding({ dob: e.target.value })}
-                  className="w-full bg-transparent font-bold text-[15px] text-[#0c1f57] focus:outline-none"
-                />
-              </FieldCard>
-
-              <FieldCard
-                icon={<Ruler className="w-5 h-5 text-[#0c1f57]" />}
-                label="Height"
-                required
-                rightIcon={<ChevronDown className="w-5 h-5 text-[#0c1f57]/70" />}
-              >
-                <select
-                  value={onboarding.height}
-                  onChange={(e) => updateOnboarding({ height: e.target.value })}
-                  className="w-full bg-transparent font-bold text-[15px] text-[#0c1f57] appearance-none focus:outline-none"
-                >
-                  <option>5 ft 11 in (180 cm)</option>
-                  <option>5 ft 10 in (178 cm)</option>
-                  <option>5 ft 8 in (173 cm)</option>
-                  <option>5 ft 6 in (168 cm)</option>
-                  <option>5 ft 4 in (163 cm)</option>
-                  <option>5 ft 2 in (157 cm)</option>
-                </select>
-              </FieldCard>
-
-              <FieldCard
-                icon={<Globe className="w-5 h-5 text-[#0c1f57]" />}
-                label="Mother Tongue"
-                required
-                rightIcon={<ChevronDown className="w-5 h-5 text-[#0c1f57]/70" />}
-              >
-                <select
-                  value={onboarding.motherTongue}
-                  onChange={(e) => updateOnboarding({ motherTongue: e.target.value })}
-                  className="w-full bg-transparent font-bold text-[15px] text-[#0c1f57] appearance-none focus:outline-none"
-                >
-                  <option>Tamil</option>
-                  <option>Telugu</option>
-                  <option>Kannada</option>
-                  <option>Malayalam</option>
-                  <option>Hindi</option>
-                  <option>Marathi</option>
-                </select>
-              </FieldCard>
-
-              <FieldCard
-                icon={<span className="text-lg font-bold text-[#0c1f57]">ॐ</span>}
-                label="Religion"
-                required
-                rightIcon={<ChevronDown className="w-5 h-5 text-[#0c1f57]/70" />}
-              >
+          {/* STEP 2: Religious Details (2/5) */}
+          {step === 2 && (
+            <div className="space-y-3.5">
+              <div>
+                <label className="text-xs font-extrabold text-[#0c1f57]/75">Religion</label>
                 <select
                   value={onboarding.religion}
                   onChange={(e) => updateOnboarding({ religion: e.target.value })}
-                  className="w-full bg-transparent font-bold text-[15px] text-[#0c1f57] appearance-none focus:outline-none"
+                  className="mt-1 w-full bg-white border border-pink-200 rounded-2xl px-4 py-3 text-sm font-bold text-[#0c1f57]"
                 >
-                  <option>Hindu</option>
-                  <option>Christian</option>
-                  <option>Muslim</option>
-                  <option>Jain</option>
-                  <option>Sikh</option>
+                  {RELIGIONS.map((r) => (
+                    <option key={r} value={r}>{r}</option>
+                  ))}
                 </select>
-              </FieldCard>
-
-              <FieldCard
-                icon={<Users className="w-5 h-5 text-[#0c1f57]" />}
-                label="Community / Caste"
-                required
-                rightIcon={<ChevronDown className="w-5 h-5 text-[#0c1f57]/70" />}
-              >
+              </div>
+              <div>
+                <label className="text-xs font-extrabold text-[#0c1f57]/75">Caste</label>
                 <select
                   value={onboarding.caste}
                   onChange={(e) => updateOnboarding({ caste: e.target.value })}
-                  className="w-full bg-transparent font-bold text-[15px] text-[#0c1f57] appearance-none focus:outline-none"
+                  className="mt-1 w-full bg-white border border-pink-200 rounded-2xl px-4 py-3 text-sm font-bold text-[#0c1f57]"
                 >
-                  <option>Iyer</option>
-                  <option>Iyengar</option>
-                  <option>Mudaliar</option>
-                  <option>Reddy</option>
-                  <option>Naidu</option>
-                  <option>Pillai</option>
-                  <option>No Caste Bar</option>
+                  {casteOptions.map((c) => (
+                    <option key={c} value={c}>{c}</option>
+                  ))}
                 </select>
-              </FieldCard>
+              </div>
+              <input
+                value={onboarding.subCaste}
+                onChange={(e) => updateOnboarding({ subCaste: e.target.value })}
+                placeholder="Enter subcaste (Optional)"
+                className="w-full bg-white border border-pink-200 rounded-2xl px-4 py-3 text-sm font-semibold text-[#0c1f57] focus:outline-none focus:border-[#ec0075]"
+              />
+              <label className="flex items-center gap-2.5 text-xs font-bold text-[#0c1f57] cursor-pointer pt-1">
+                <input type="checkbox" checked={anyCaste} onChange={(e) => setAnyCaste(e.target.checked)} className="w-4 h-4 accent-[#ec0075]" />
+                Willing to marry from any caste
+              </label>
             </div>
           )}
 
-          {/* STEP 2: Education & Career */}
-          {step === 2 && (
+          {/* STEP 3: Location Details (3/5) */}
+          {step === 3 && (
+            <div className="space-y-3.5">
+              <div>
+                <label className="text-xs font-extrabold text-[#0c1f57]/75">Your residing country</label>
+                <select
+                  value={onboarding.country}
+                  onChange={(e) => updateOnboarding({ country: e.target.value })}
+                  className="mt-1 w-full bg-white border border-pink-200 rounded-2xl px-4 py-3 text-sm font-bold text-[#0c1f57]"
+                >
+                  {['India', 'United States', 'United Kingdom', 'UAE', 'Canada', 'Australia', 'Singapore'].map((c) => (
+                    <option key={c} value={c}>{c}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="text-xs font-extrabold text-[#0c1f57]/75">Your residing state</label>
+                <select
+                  value={onboarding.state}
+                  onChange={(e) => updateOnboarding({ state: e.target.value })}
+                  className="mt-1 w-full bg-white border border-pink-200 rounded-2xl px-4 py-3 text-sm font-bold text-[#0c1f57]"
+                >
+                  {STATES_INDIA.map((s) => (
+                    <option key={s} value={s}>{s}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="text-xs font-extrabold text-[#0c1f57]/75">Your residing city</label>
+                <select
+                  value={onboarding.city}
+                  onChange={(e) => updateOnboarding({ city: e.target.value })}
+                  className="mt-1 w-full bg-white border border-pink-200 rounded-2xl px-4 py-3 text-sm font-bold text-[#0c1f57]"
+                >
+                  {cityOptions.map((c) => (
+                    <option key={c} value={c}>{c}</option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          )}
+
+          {/* STEP 4: Professional Details (4/5) */}
+          {step === 4 && (
             <div className="space-y-3">
-              <FieldCard icon={<GraduationCap className="w-5 h-5 text-[#0a4bb5]" />} label="Highest Qualification" required>
-                <input
-                  type="text"
-                  value={onboarding.qualification}
-                  onChange={(e) => updateOnboarding({ qualification: e.target.value })}
-                  className="w-full bg-transparent font-bold text-sm text-[#0c1f57] focus:outline-none"
-                />
-              </FieldCard>
-              <FieldCard icon={<GraduationCap className="w-5 h-5 text-[#0c1f57]" />} label="College / University">
-                <input
-                  type="text"
-                  value={onboarding.college}
-                  onChange={(e) => updateOnboarding({ college: e.target.value })}
-                  className="w-full bg-transparent font-bold text-sm text-[#0c1f57] focus:outline-none"
-                />
-              </FieldCard>
-              <FieldCard icon={<Briefcase className="w-5 h-5 text-[#ec0075]" />} label="Occupation" required>
-                <input
-                  type="text"
-                  value={onboarding.occupation}
-                  onChange={(e) => updateOnboarding({ occupation: e.target.value })}
-                  className="w-full bg-transparent font-bold text-sm text-[#0c1f57] focus:outline-none"
-                />
-              </FieldCard>
-              <FieldCard icon={<Briefcase className="w-5 h-5 text-[#0c1f57]" />} label="Employer / Company">
-                <input
-                  type="text"
-                  value={onboarding.employer}
-                  onChange={(e) => updateOnboarding({ employer: e.target.value })}
-                  className="w-full bg-transparent font-bold text-sm text-[#0c1f57] focus:outline-none"
-                />
-              </FieldCard>
-              <FieldCard icon={<Sparkles className="w-5 h-5 text-[#0c1f57]" />} label="Annual Income Range" required>
+              <select
+                value={onboarding.qualification}
+                onChange={(e) => updateOnboarding({ qualification: e.target.value })}
+                className="w-full bg-white border border-pink-200 rounded-2xl px-4 py-3 text-sm font-bold text-[#0c1f57]"
+              >
+                {['B.Tech / B.E', 'M.Tech', 'MBA', 'MBBS / MD', 'B.Com', 'B.Sc', 'MCA', 'PhD'].map((q) => (
+                  <option key={q} value={q}>{q}</option>
+                ))}
+              </select>
+              <select
+                value={employmentType}
+                onChange={(e) => setEmploymentType(e.target.value)}
+                className="w-full bg-white border border-pink-200 rounded-2xl px-4 py-3 text-sm font-bold text-[#0c1f57]"
+              >
+                {['Private Sector', 'Government / PSU', 'Business / Self Employed', 'Doctor / Medical', 'Student / Not Working'].map((t) => (
+                  <option key={t} value={t}>{t}</option>
+                ))}
+              </select>
+              <input
+                value={onboarding.occupation}
+                onChange={(e) => updateOnboarding({ occupation: e.target.value })}
+                placeholder="Select / enter your occupation"
+                className="w-full bg-white border border-pink-200 rounded-2xl px-4 py-3 text-sm font-semibold text-[#0c1f57]"
+              />
+              <div className="grid grid-cols-2 gap-2">
+                <select
+                  value={incomeCurrency}
+                  onChange={(e) => setIncomeCurrency(e.target.value)}
+                  className="bg-white border border-pink-200 rounded-2xl px-3 py-3 text-xs font-bold text-[#0c1f57]"
+                >
+                  {['INR - India', 'USD - USA', 'AED - UAE', 'GBP - UK'].map((c) => (
+                    <option key={c} value={c}>{c}</option>
+                  ))}
+                </select>
                 <select
                   value={onboarding.annualIncome}
                   onChange={(e) => updateOnboarding({ annualIncome: e.target.value })}
-                  className="w-full bg-transparent font-bold text-sm text-[#0c1f57] focus:outline-none"
+                  className="bg-white border border-pink-200 rounded-2xl px-3 py-3 text-xs font-bold text-[#0c1f57]"
                 >
-                  <option>₹5 - 10 LPA</option>
-                  <option>₹10 - 15 LPA</option>
-                  <option>₹15 - 18 LPA</option>
-                  <option>₹18 - 22 LPA</option>
-                  <option>₹25+ LPA</option>
+                  {['₹3 - 5 LPA', '₹5 - 10 LPA', '₹10 - 20 LPA', '₹20 - 35 LPA', '₹35 - 50 LPA', '₹50+ LPA'].map((i) => (
+                    <option key={i} value={i}>{i}</option>
+                  ))}
                 </select>
-              </FieldCard>
-              <FieldCard icon={<MapPin className="w-5 h-5 text-[#0c1f57]" />} label="Work Location" required>
-                <input
-                  type="text"
-                  value={onboarding.workLocation}
-                  onChange={(e) => updateOnboarding({ workLocation: e.target.value })}
-                  className="w-full bg-transparent font-bold text-sm text-[#0c1f57] focus:outline-none"
-                />
-              </FieldCard>
-            </div>
-          )}
-
-          {/* STEP 3: Family Details */}
-          {step === 3 && (
-            <div className="space-y-3">
-              <FieldCard icon={<User className="w-5 h-5 text-[#0a4bb5]" />} label="Father's Occupation" required>
-                <input
-                  type="text"
-                  value={onboarding.fatherOccupation}
-                  onChange={(e) => updateOnboarding({ fatherOccupation: e.target.value })}
-                  className="w-full bg-transparent font-bold text-sm text-[#0c1f57] focus:outline-none"
-                />
-              </FieldCard>
-              <FieldCard icon={<User className="w-5 h-5 text-[#ec0075]" />} label="Mother's Occupation" required>
-                <input
-                  type="text"
-                  value={onboarding.motherOccupation}
-                  onChange={(e) => updateOnboarding({ motherOccupation: e.target.value })}
-                  className="w-full bg-transparent font-bold text-sm text-[#0c1f57] focus:outline-none"
-                />
-              </FieldCard>
-              <FieldCard icon={<Users className="w-5 h-5 text-[#0c1f57]" />} label="Siblings">
-                <input
-                  type="text"
-                  value={onboarding.siblings}
-                  onChange={(e) => updateOnboarding({ siblings: e.target.value })}
-                  className="w-full bg-transparent font-bold text-sm text-[#0c1f57] focus:outline-none"
-                />
-              </FieldCard>
-              <FieldCard icon={<Home className="w-5 h-5 text-[#0c1f57]" />} label="Family Type">
-                <select
-                  value={onboarding.familyType}
-                  onChange={(e) => updateOnboarding({ familyType: e.target.value })}
-                  className="w-full bg-transparent font-bold text-sm text-[#0c1f57] focus:outline-none"
-                >
-                  <option>Nuclear</option>
-                  <option>Joint</option>
-                </select>
-              </FieldCard>
-              <FieldCard icon={<Sparkles className="w-5 h-5 text-[#0c1f57]" />} label="Family Status">
-                <select
-                  value={onboarding.familyStatus}
-                  onChange={(e) => updateOnboarding({ familyStatus: e.target.value })}
-                  className="w-full bg-transparent font-bold text-sm text-[#0c1f57] focus:outline-none"
-                >
-                  <option>Middle Class</option>
-                  <option>Upper Middle Class</option>
-                  <option>Rich / Affluent</option>
-                </select>
-              </FieldCard>
-              <FieldCard icon={<MapPin className="w-5 h-5 text-[#0c1f57]" />} label="Native Place">
-                <input
-                  type="text"
-                  value={onboarding.nativePlace}
-                  onChange={(e) => updateOnboarding({ nativePlace: e.target.value })}
-                  className="w-full bg-transparent font-bold text-sm text-[#0c1f57] focus:outline-none"
-                />
-              </FieldCard>
-            </div>
-          )}
-
-          {/* STEP 4: Lifestyle & Location */}
-          {step === 4 && (
-            <div className="space-y-3">
-              <FieldCard icon={<Sparkles className="w-5 h-5 text-[#ec0075]" />} label="Diet Preference" required>
-                <select
-                  value={onboarding.diet}
-                  onChange={(e) => updateOnboarding({ diet: e.target.value })}
-                  className="w-full bg-transparent font-bold text-sm text-[#0c1f57] focus:outline-none"
-                >
-                  <option>Vegetarian</option>
-                  <option>Eggetarian</option>
-                  <option>Non-Vegetarian</option>
-                </select>
-              </FieldCard>
-              <div className="grid grid-cols-2 gap-3">
-                <FieldCard icon={<CheckCircle2 className="w-4 h-4 text-[#0c1f57]" />} label="Smoking">
-                  <select
-                    value={onboarding.smoking}
-                    onChange={(e) => updateOnboarding({ smoking: e.target.value })}
-                    className="w-full bg-transparent font-bold text-xs text-[#0c1f57] focus:outline-none"
-                  >
-                    <option>Non-Smoker</option>
-                    <option>Occasional</option>
-                    <option>Yes</option>
-                  </select>
-                </FieldCard>
-                <FieldCard icon={<CheckCircle2 className="w-4 h-4 text-[#0c1f57]" />} label="Drinking">
-                  <select
-                    value={onboarding.drinking}
-                    onChange={(e) => updateOnboarding({ drinking: e.target.value })}
-                    className="w-full bg-transparent font-bold text-xs text-[#0c1f57] focus:outline-none"
-                  >
-                    <option>Non-Drinker</option>
-                    <option>Occasional</option>
-                    <option>Yes</option>
-                  </select>
-                </FieldCard>
-              </div>
-              <FieldCard icon={<MapPin className="w-5 h-5 text-[#0a4bb5]" />} label="City & State" required>
-                <input
-                  type="text"
-                  value={`${onboarding.city}, ${onboarding.state}`}
-                  onChange={(e) => {
-                    const [c, s] = e.target.value.split(',');
-                    updateOnboarding({ city: (c || '').trim(), state: (s || onboarding.state).trim() });
-                  }}
-                  className="w-full bg-transparent font-bold text-sm text-[#0c1f57] focus:outline-none"
-                />
-              </FieldCard>
-              <FieldCard icon={<Heart className="w-5 h-5 text-[#ec0075]" />} label="Hobbies & Interests">
-                <input
-                  type="text"
-                  value={onboarding.hobbies}
-                  onChange={(e) => updateOnboarding({ hobbies: e.target.value })}
-                  className="w-full bg-transparent font-bold text-sm text-[#0c1f57] focus:outline-none"
-                />
-              </FieldCard>
-              <div className="bg-white rounded-2xl p-3.5 shadow-sm border border-pink-100/80">
-                <label className="block text-xs font-semibold text-[#0c1f57]/70 mb-1">
-                  About Me *
-                </label>
-                <textarea
-                  rows={3}
-                  value={onboarding.aboutMe}
-                  onChange={(e) => updateOnboarding({ aboutMe: e.target.value })}
-                  className="w-full bg-transparent text-sm font-medium text-[#0c1f57] focus:outline-none resize-none"
-                />
               </div>
             </div>
           )}
 
-          {/* STEP 5: Partner Preferences & Photos */}
+          {/* STEP 5: Additional Details (5/5) */}
           {step === 5 && (
-            <div className="space-y-3">
-              <div className="grid grid-cols-2 gap-3">
-                <FieldCard icon={<Calendar className="w-4 h-4 text-[#ec0075]" />} label="Min Age">
-                  <input
-                    type="number"
-                    value={onboarding.prefMinAge}
-                    onChange={(e) => updateOnboarding({ prefMinAge: Number(e.target.value) })}
-                    className="w-full bg-transparent font-bold text-sm text-[#0c1f57] focus:outline-none"
-                  />
-                </FieldCard>
-                <FieldCard icon={<Calendar className="w-4 h-4 text-[#ec0075]" />} label="Max Age">
-                  <input
-                    type="number"
-                    value={onboarding.prefMaxAge}
-                    onChange={(e) => updateOnboarding({ prefMaxAge: Number(e.target.value) })}
-                    className="w-full bg-transparent font-bold text-sm text-[#0c1f57] focus:outline-none"
-                  />
-                </FieldCard>
+            <div className="space-y-4">
+              <div>
+                <h2 className="text-sm font-extrabold text-[#0c1f57] mb-2">Select family status</h2>
+                <div className="flex flex-wrap gap-2">
+                  {['Middle class', 'Upper middle class', 'Rich / Affluent (Elite)'].map((fs) => (
+                    <button
+                      key={fs}
+                      type="button"
+                      onClick={() => updateOnboarding({ familyType: fs })}
+                      className={`px-3.5 py-2 rounded-full text-xs font-extrabold border transition ${
+                        onboarding.familyType === fs
+                          ? 'bg-sweet-btn text-white border-transparent shadow-sm'
+                          : 'bg-white text-[#0c1f57] border-pink-200'
+                      }`}
+                    >
+                      {fs}
+                    </button>
+                  ))}
+                </div>
               </div>
-              <FieldCard icon={<GraduationCap className="w-5 h-5 text-[#0a4bb5]" />} label="Preferred Education">
-                <input
-                  type="text"
-                  value={onboarding.prefEducation}
-                  onChange={(e) => updateOnboarding({ prefEducation: e.target.value })}
-                  className="w-full bg-transparent font-bold text-sm text-[#0c1f57] focus:outline-none"
-                />
-              </FieldCard>
-              <FieldCard icon={<MapPin className="w-5 h-5 text-[#0c1f57]" />} label="Preferred Location">
-                <input
-                  type="text"
-                  value={onboarding.prefLocation}
-                  onChange={(e) => updateOnboarding({ prefLocation: e.target.value })}
-                  className="w-full bg-transparent font-bold text-sm text-[#0c1f57] focus:outline-none"
-                />
-              </FieldCard>
 
-              <div className="bg-white rounded-2xl p-4 shadow-sm border border-pink-100 space-y-3">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2.5">
-                    <Upload className="w-5 h-5 text-[#ec0075]" />
-                    <div>
-                      <p className="text-sm font-bold text-[#0c1f57]">Profile Photos & Horoscope</p>
-                      <p className="text-xs text-[#0c1f57]/60">Upload up to 6 photos & optional Jathagam</p>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      updateOnboarding({ horoscopeUploaded: true });
-                      showToast('Photo & Horoscope attached!');
-                    }}
-                    className="px-3 py-1.5 rounded-full bg-pink-50 text-[#ec0075] text-xs font-bold border border-pink-200"
-                  >
-                    Upload
+              <div>
+                <label className="text-xs font-extrabold text-[#0c1f57]/75">Family wealth / Net worth</label>
+                <select
+                  value={familyWealth}
+                  onChange={(e) => setFamilyWealth(e.target.value)}
+                  className="mt-1 w-full bg-white border border-pink-200 rounded-2xl px-4 py-3 text-sm font-bold text-[#0c1f57]"
+                >
+                  <option value="">Select family wealth / net worth</option>
+                  <option value="₹25L - ₹1Cr">₹25L - ₹1Cr</option>
+                  <option value="₹1Cr - ₹5Cr">₹1Cr - ₹5Cr</option>
+                  <option value="₹5Cr+">₹5Cr+</option>
+                </select>
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="text-xs font-extrabold text-[#0c1f57]">A few words about myself</label>
+                  <button type="button" onClick={generateBio} className="text-[11px] font-extrabold text-[#ec0075] hover:underline">
+                    Help me write this
                   </button>
                 </div>
-
-                <div className="flex items-center justify-between pt-2 border-t border-slate-100">
-                  <div className="flex items-center gap-2.5">
-                    <ShieldCheck className="w-5 h-5 text-emerald-600" />
-                    <div>
-                      <p className="text-sm font-bold text-[#0c1f57]">ID / Photo Verification</p>
-                      <p className="text-xs text-emerald-600 font-semibold">
-                        {onboarding.idVerified ? 'Submitted for Blue-Tick Verification' : 'Pending'}
-                      </p>
-                    </div>
-                  </div>
-                  <input
-                    type="checkbox"
-                    checked={onboarding.idVerified}
-                    onChange={(e) => updateOnboarding({ idVerified: e.target.checked })}
-                    className="w-4 h-4 accent-[#ec0075]"
-                  />
-                </div>
+                <textarea
+                  rows={4}
+                  value={onboarding.aboutMe}
+                  onChange={(e) => updateOnboarding({ aboutMe: e.target.value })}
+                  placeholder="Write a brief introduction (minimum 50 characters)..."
+                  className="w-full bg-white border border-pink-200 rounded-2xl p-3.5 text-xs font-semibold text-[#0c1f57] focus:outline-none focus:border-[#ec0075]"
+                />
               </div>
             </div>
           )}
         </div>
 
-        {/* Bottom CTA Buttons */}
-        <div className="mt-6 space-y-2.5">
-          <div className="flex gap-3">
-            {step > 1 && (
-              <button
-                type="button"
-                onClick={prevStep}
-                className="px-5 py-3.5 rounded-full bg-white text-[#0c1f57] font-bold text-sm border border-pink-100 shadow-sm active:scale-95 transition"
-              >
-                Back
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={nextStep}
-              className="flex-1 bg-sweet-btn text-white font-bold text-base py-3.5 rounded-full shadow-lg shadow-pink-500/30 flex items-center justify-center gap-2 active:scale-[0.98] transition"
-            >
-              <span>{step === totalSteps ? 'Complete Profile' : 'Next'}</span>
-              <ArrowRight className="w-5 h-5" />
-            </button>
-          </div>
+        {/* Matches Waiting Strip + Next CTA */}
+        <div className="space-y-3">
+          {step >= 3 && (
+            <div className="bg-white/90 rounded-2xl p-3 border border-pink-100 shadow-xs">
+              <p className="text-xs font-extrabold text-[#0c1f57]">
+                <Heart className="w-3.5 h-3.5 text-[#ec0075] inline mr-1 fill-[#ec0075]" />
+                {profiles.length * 400}+ Matches Waiting for You
+              </p>
+              <div className="flex gap-2 overflow-x-auto no-scrollbar mt-2">
+                {profiles.slice(0, 5).map((p) => (
+                  <div key={p.id} className="flex items-center gap-2 bg-pink-50/70 rounded-xl px-2.5 py-1.5 shrink-0 border border-pink-100">
+                    <img src={p.photos[0]} alt={p.name} className="w-7 h-7 rounded-full object-cover" />
+                    <div className="text-[10px]">
+                      <div className="font-extrabold text-[#0c1f57]">{p.age} yrs • {p.height.split('(')[0]}</div>
+                      <div className="text-[#0c1f57]/70 truncate max-w-[95px]">{p.city}</div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
           <button
             type="button"
-            onClick={() => {
-              showToast('Progress saved! You can resume anytime.');
-              loginUser(onboarding.fullName);
-            }}
-            className="w-full text-center text-xs font-bold text-[#0c1f57]/60 hover:text-[#ec0075]"
+            disabled={saving}
+            onClick={handleNext}
+            className="w-full bg-sweet-btn text-white font-bold text-sm py-3.5 rounded-full shadow-lg shadow-pink-500/30 flex items-center justify-center gap-2"
           >
-            Save & Resume Later
+            {saving && <Loader2 className="w-4 h-4 animate-spin" />}
+            <span>Next</span>
           </button>
+          <p className="text-center text-[11px] font-semibold text-[#0c1f57]/70">
+            Need help? Call <span className="text-[#ec0075] font-bold">{platformSettings.contact_number}</span>
+          </p>
         </div>
       </div>
     </div>
   );
 };
-
-interface FieldCardProps {
-  icon: React.ReactNode;
-  label: string;
-  required?: boolean;
-  rightIcon?: React.ReactNode;
-  children: React.ReactNode;
-}
-
-const FieldCard: React.FC<FieldCardProps> = ({ icon, label, required, rightIcon, children }) => (
-  <div className="bg-white rounded-2xl px-4 py-2.5 shadow-[0_2px_10px_rgba(12,31,87,0.04)] border border-pink-100/80 flex items-center gap-3.5">
-    <div className="shrink-0 w-7 flex items-center justify-center">{icon}</div>
-    <div className="flex-1 min-w-0">
-      <div className="text-[11px] font-semibold text-[#0c1f57]/75 leading-tight">
-        {label} {required && <span className="text-[#ec0075]">*</span>}
-      </div>
-      <div className="mt-0.5">{children}</div>
-    </div>
-    {rightIcon && <div className="shrink-0">{rightIcon}</div>}
-  </div>
-);

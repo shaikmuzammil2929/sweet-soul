@@ -136,9 +136,14 @@ export const InterestsScreen: React.FC = () => {
                     )}
 
                     {tab === 'sent' && (
-                      <div className="flex items-center justify-between mt-2.5" onClick={(e) => e.stopPropagation()}>
-                        <span className="text-[11px] font-bold text-amber-600 bg-amber-50 px-2.5 py-1 rounded-full">Awaiting Response</span>
-                        <button onClick={() => withdrawInterest(req.id)} className="text-xs font-bold text-rose-600 hover:underline">Withdraw</button>
+                      <div className="flex items-center justify-between gap-2 mt-2.5" onClick={(e) => e.stopPropagation()}>
+                        <button
+                          onClick={() => openChatWithProfile(req.profileId)}
+                          className="flex-1 bg-sweet-btn text-white text-xs font-bold py-1.5 px-3 rounded-full shadow flex items-center justify-center gap-1.5"
+                        >
+                          <MessageCircle className="w-3.5 h-3.5" /> <span>Send Message</span>
+                        </button>
+                        <button onClick={() => withdrawInterest(req.id)} className="text-xs font-bold text-rose-600 hover:underline px-2">Withdraw</button>
                       </div>
                     )}
 

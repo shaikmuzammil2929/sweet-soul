@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import {
   ArrowLeft,
   BadgeCheck,
+  CheckCircle2,
   ChevronRight,
   Flag,
   Flower2,
@@ -10,12 +11,15 @@ import {
   Image as ImageIcon,
   Lock,
   MapPin,
+  MessageCircle,
   MoreVertical,
   Phone,
   Send,
   ShieldBan,
+  SkipForward,
   User,
   Users,
+  XCircle,
 } from 'lucide-react';
 import { BrandHeader } from '../components/BrandHeader';
 import { CircularProgress } from '../components/CircularProgress';
@@ -36,10 +40,14 @@ export const ProfileDetailScreen: React.FC = () => {
     goBack,
     blockProfile,
     reportProfile,
+    openChatWithProfile,
+    onboarding,
     showToast,
   } = useApp();
 
   const member = profiles.find((p) => p.id === selectedProfileId) || profiles[0];
+  const memberIdx = profiles.findIndex((p) => p.id === member.id);
+  const nextMember = profiles[(memberIdx + 1) % profiles.length];
   const [photoIdx, setPhotoIdx] = useState(0);
   const [expanded, setExpanded] = useState<'edu' | 'family' | 'lifestyle' | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -234,36 +242,124 @@ export const ProfileDetailScreen: React.FC = () => {
             <p><span className="font-bold">Star / Rashi:</span> {member.star || 'Available on request'}</p>
           </div>
         </DetailAccordionCard>
+
+        {/* Contact Information (masked if free, unlocked if paid) */}
+        <div className="bg-white rounded-2xl p-3.5 shadow-sm border border-pink-100/80 flex items-center justify-between">
+          <div>
+            <p className="text-xs font-extrabold text-[#ec0075]">Contact Information</p>
+            <p className="text-sm font-extrabold text-[#0c1f57] mt-0.5">
+              {contactUnlocked ? member.phone : '+91 90********'}
+            </p>
+          </div>
+          {!contactUnlocked && (
+            <button
+              type="button"
+              onClick={handleViewContact}
+              className="text-xs font-extrabold text-[#ec0075] flex items-center gap-1 bg-pink-50 px-3 py-1.5 rounded-full"
+            >
+              <Lock className="w-3.5 h-3.5" />
+              <span>Upgrade to view</span>
+            </button>
+          )}
+        </div>
+
+        {/* Partner Preferences Compatibility Card (image copy 80 & 82) */}
+        <div className="bg-white rounded-3xl p-4 shadow-sm border border-pink-100/80 space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="text-sm font-extrabold text-[#0c1f57]">
+              {member.gender === 'Female' ? 'Her' : 'His'} Partner Preferences
+            </h2>
+            <span className="px-2.5 py-0.5 rounded-full bg-pink-50 text-[#ec0075] text-[11px] font-extrabold">
+              You match 7/10
+            </span>
+          </div>
+          <div className="space-y-2 text-xs">
+            {[
+              { label: 'Preferred Age', val: `${Math.max(18, member.age - 3)} - ${member.age + 4} Yrs`, matched: true },
+              { label: 'Preferred Marital Status', val: member.maritalStatus, matched: true },
+              { label: 'Preferred Mother Tongue', val: member.motherTongue, matched: onboarding.motherTongue === member.motherTongue },
+              { label: 'Preferred Eating Habits', val: member.diet, matched: onboarding.diet === member.diet },
+              { label: 'Preferred Smoking Habits', val: "Doesn't Matter", matched: true },
+              { label: 'Preferred Drinking Habits', val: "Doesn't Matter", matched: true },
+              { label: 'Preferred Religion', val: member.religion, matched: onboarding.religion === member.religion },
+              { label: 'Preferred Caste', val: `${member.caste}, Caste no bar`, matched: true },
+            ].map((pref) => (
+              <div key={pref.label} className="flex items-center justify-between py-1 border-b border-pink-50 last:border-0">
+                <div>
+                  <p className="text-[11px] font-semibold text-[#0c1f57]/60">{pref.label}</p>
+                  <p className="font-bold text-[#0c1f57]">{pref.val}</p>
+                </div>
+                {pref.matched ? (
+                  <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
+                ) : (
+                  <XCircle className="w-4 h-4 text-slate-300 shrink-0" />
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
       </div>
 
       {/* Action Bar above BottomNav */}
-      <div className="sticky bottom-[74px] z-20 bg-white/95 backdrop-blur-md border-t border-pink-100 px-4 py-3 mb-20 grid grid-cols-2 gap-3">
-        <button
-          onClick={() => sendInterest(member.id)}
-          className="bg-sweet-btn text-white font-bold text-sm py-3.5 px-4 rounded-full shadow-lg shadow-pink-500/25 flex items-center justify-center gap-2 active:scale-95 transition"
-        >
-          <Send className="w-4 h-4" />
-          <span>{alreadySent ? 'Interest Sent' : 'Send Interest'}</span>
-        </button>
+      <div className="sticky bottom-[74px] z-20 bg-white/95 backdrop-blur-md border-t border-pink-100 px-4 py-2.5 mb-20 space-y-2">
+        <div className="grid grid-cols-3 gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              blockProfile(member.id);
+              goBack();
+            }}
+            className="bg-slate-50 text-[#0c1f57]/80 border border-slate-200 font-bold text-xs py-2 rounded-full flex items-center justify-center gap-1"
+          >
+            <ShieldBan className="w-3.5 h-3.5" />
+            <span>Don&apos;t Show</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => nextMember && navigate('profile-detail', { profileId: nextMember.id })}
+            className="bg-slate-50 text-[#0c1f57] border border-slate-200 font-bold text-xs py-2 rounded-full flex items-center justify-center gap-1"
+          >
+            <SkipForward className="w-3.5 h-3.5 text-[#ec0075]" />
+            <span>Skip</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => openChatWithProfile(member.id)}
+            className="bg-pink-50 text-[#ec0075] border border-pink-200 font-bold text-xs py-2 rounded-full flex items-center justify-center gap-1"
+          >
+            <MessageCircle className="w-3.5 h-3.5" />
+            <span>Message</span>
+          </button>
+        </div>
 
-        <button
-          onClick={handleViewContact}
-          className="bg-white text-[#0c1f57] border border-slate-200 font-bold text-xs py-2.5 px-3 rounded-full shadow-sm flex items-center justify-center gap-2 active:scale-95 transition text-left"
-        >
-          {contactUnlocked ? (
-            <Phone className="w-4 h-4 text-emerald-600 shrink-0" />
-          ) : (
-            <Lock className="w-4 h-4 text-[#0c1f57] shrink-0" />
-          )}
-          <div className="leading-tight">
-            <div className="font-extrabold text-[13px]">
-              {contactUnlocked ? 'Call Now' : 'View Contact'}
+        <div className="grid grid-cols-2 gap-3">
+          <button
+            onClick={() => sendInterest(member.id)}
+            className="bg-sweet-btn text-white font-bold text-sm py-3 px-4 rounded-full shadow-lg shadow-pink-500/25 flex items-center justify-center gap-2 active:scale-95 transition"
+          >
+            <Send className="w-4 h-4" />
+            <span>{alreadySent ? 'Interest Sent' : 'Send Interest'}</span>
+          </button>
+
+          <button
+            onClick={handleViewContact}
+            className="bg-white text-[#0c1f57] border border-slate-200 font-bold text-xs py-2 px-3 rounded-full shadow-sm flex items-center justify-center gap-2 active:scale-95 transition text-left"
+          >
+            {contactUnlocked ? (
+              <Phone className="w-4 h-4 text-emerald-600 shrink-0" />
+            ) : (
+              <Lock className="w-4 h-4 text-[#0c1f57] shrink-0" />
+            )}
+            <div className="leading-tight">
+              <div className="font-extrabold text-[13px]">
+                {contactUnlocked ? 'Call Now' : 'View Contact'}
+              </div>
+              <div className="text-[10px] font-semibold text-[#0c1f57]/70">
+                {contactUnlocked ? member.phone : '(Gold & above)'}
+              </div>
             </div>
-            <div className="text-[10px] font-semibold text-[#0c1f57]/70">
-              {contactUnlocked ? member.phone : '(Gold & above)'}
-            </div>
-          </div>
-        </button>
+          </button>
+        </div>
       </div>
     </div>
   );

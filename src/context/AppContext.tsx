@@ -38,7 +38,7 @@ interface AppContextType {
   // User & Auth (Real SQLite + JWT Session)
   isAuthenticated: boolean;
   currentUser: any | null;
-  setAuthSession: (token: string, user: any) => void;
+  setAuthSession: (token: string, user: any, nextScreen?: ScreenName) => void;
   refreshCurrentUser: () => Promise<void>;
   resetTokenFromUrl: string | null;
   clearResetToken: () => void;
@@ -164,7 +164,28 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [filters, setFilters] = useState<MatchFilters>(DEFAULT_FILTERS);
   const [savedSearches, setSavedSearches] = useState<SavedSearch[]>(INITIAL_SAVED_SEARCHES);
   const [interests, setInterests] = useState<InterestRequest[]>(INITIAL_INTERESTS);
-  const [chats, setChats] = useState<ChatThread[]>(INITIAL_CHATS);
+  const [chats, setChats] = useState<ChatThread[]>(() => {
+    try {
+      const saved = typeof window !== 'undefined' ? localStorage.getItem('sweetsoul_chats_v1') : null;
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch {
+      // ignore
+    }
+    return INITIAL_CHATS;
+  });
+
+  useEffect(() => {
+    try {
+      if (typeof window !== 'undefined') {
+        localStorage.setItem('sweetsoul_chats_v1', JSON.stringify(chats));
+      }
+    } catch {
+      // ignore
+    }
+  }, [chats]);
   const [plans, setPlans] = useState<SubscriptionPlan[]>(INITIAL_PLANS);
   const [payments, setPayments] = useState<PaymentRecord[]>(INITIAL_PAYMENTS);
   const [notifications, setNotifications] = useState<NotificationItem[]>(INITIAL_NOTIFICATIONS);
@@ -250,12 +271,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   };
 
-  const setAuthSession = (token: string, user: any) => {
+  const setAuthSession = (token: string, user: any, nextScreen: ScreenName = 'home') => {
     setUserToken(token);
     syncUserToLocal(user);
     setIsAuthenticated(true);
-    setShowSwipeModal(true);
-    navigate('home');
+    if (nextScreen === 'home') {
+      setShowSwipeModal(true);
+    }
+    navigate(nextScreen);
   };
 
   const clearResetToken = () => {

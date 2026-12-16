@@ -10,6 +10,7 @@ import {
   LayoutGrid,
   List,
   MapPin,
+  MessageCircle,
   Search,
   SlidersHorizontal,
   Sparkles,
@@ -34,6 +35,7 @@ export const MatchesScreen: React.FC = () => {
     interests,
     savedSearches,
     saveCurrentSearch,
+    openChatWithProfile,
   } = useApp();
 
   const [tab, setTab] = useState<'search' | 'saved' | 'shortlist'>('search');
@@ -308,10 +310,10 @@ export const MatchesScreen: React.FC = () => {
 
                   <div className="grid grid-cols-2 gap-1.5 mt-2.5" onClick={(e) => e.stopPropagation()}>
                     <button
-                      onClick={() => navigate('profile-detail', { profileId: member.id })}
-                      className="py-1.5 rounded-full bg-slate-100 text-[#0c1f57] text-[10px] font-bold hover:bg-slate-200"
+                      onClick={() => openChatWithProfile(member.id)}
+                      className="py-1.5 rounded-full bg-pink-50 border border-pink-200 text-[#ec0075] text-[10px] font-bold flex items-center justify-center gap-1 hover:bg-pink-100"
                     >
-                      View Profile
+                      <MessageCircle className="w-3 h-3" /> Message
                     </button>
                     <button
                       onClick={() => sendInterest(member.id)}

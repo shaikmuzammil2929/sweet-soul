@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  ArrowLeft,
   ArrowRight,
   Check,
   KeyRound,
@@ -32,10 +33,13 @@ export const AuthScreen: React.FC = () => {
     showToast,
     sections,
     platformSettings,
+    onboarding,
+    updateOnboarding,
+    profiles,
   } = useApp();
   const authSec = sections.auth_hero?.fields || {};
 
-  const [view, setView] = useState<'login' | 'register' | 'forgot' | 'reset'>(
+  const [view, setView] = useState<'login' | 'reg-for' | 'register' | 'forgot' | 'reset'>(
     resetTokenFromUrl ? 'reset' : 'login'
   );
   const [loginMethod, setLoginMethod] = useState<'password' | 'otp'>('password');
@@ -181,8 +185,13 @@ export const AuthScreen: React.FC = () => {
         otpToken: regOtpToken,
         otpChannel: 'email',
       });
-      showToast('Account created! Welcome to Sweet Souls Matrimony');
-      setAuthSession(res.token, res.user);
+      updateOnboarding({
+        fullName: regForm.fullName,
+        email: regForm.email,
+        phone: regForm.phone,
+      });
+      showToast('Basic details verified! Complete your profile to see matches.');
+      setAuthSession(res.token, res.user, 'onboarding');
     } catch (err: any) {
       setErrorMsg(err.message || 'Registration failed');
     } finally {
@@ -229,6 +238,214 @@ export const AuthScreen: React.FC = () => {
     }
   };
 
+  if (view === 'reg-for') {
+    const profileForOptions = ['Myself', 'Son', 'Daughter', 'Brother', 'Sister', 'Friend', 'Relative'];
+    return (
+      <div className="relative flex flex-col min-h-[100dvh] sm:min-h-[780px] bg-sweet-canvas">
+        <div className="bg-sweet-header px-4 py-4 flex items-center justify-between text-white shadow-md">
+          <button type="button" onClick={() => setView('login')} className="w-8 h-8 rounded-full bg-white/15 flex items-center justify-center">
+            <ArrowLeft className="w-4 h-4" />
+          </button>
+          <h1 className="text-base font-extrabold">Create Profile</h1>
+          <div className="w-8" />
+        </div>
+
+        <div className="flex-1 px-5 pt-6 pb-6 flex flex-col justify-between">
+          <div>
+            <h2 className="text-lg font-extrabold text-[#0c1f57] mb-4">I am creating this profile for</h2>
+            <div className="flex flex-wrap gap-2.5">
+              {profileForOptions.map((opt) => {
+                const selected = onboarding.profileFor === opt || (opt === 'Myself' && onboarding.profileFor === 'For Myself');
+                return (
+                  <button
+                    key={opt}
+                    type="button"
+                    onClick={() => updateOnboarding({ profileFor: opt === 'Myself' ? 'For Myself' : opt })}
+                    className={`px-4 py-2.5 rounded-full text-xs font-extrabold border flex items-center gap-2 transition ${
+                      selected
+                        ? 'bg-sweet-btn text-white border-transparent shadow-md shadow-pink-500/25'
+                        : 'bg-white text-[#0c1f57] border-pink-200 hover:border-[#ec0075]'
+                    }`}
+                  >
+                    <span className={`w-4 h-4 rounded-full border flex items-center justify-center ${selected ? 'border-white bg-white text-[#ec0075]' : 'border-slate-300'}`}>
+                      {selected && <Check className="w-2.5 h-2.5 stroke-[3]" />}
+                    </span>
+                    <span>{opt}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="bg-white rounded-3xl p-4 shadow-md border border-pink-100 space-y-3">
+            <p className="text-xs font-extrabold text-[#0c1f57]">10,000+ profiles registered in last 24 hours</p>
+            <div className="flex items-center gap-3">
+              <div className="flex -space-x-2">
+                {profiles.slice(0, 3).map((p) => (
+                  <img key={p.id} src={p.photos[0]} alt={p.name} className="w-9 h-9 rounded-full object-cover border-2 border-white" />
+                ))}
+              </div>
+              <p className="text-[11px] font-medium text-[#0c1f57]/75 leading-snug">
+                Just a few more details before we show you the best matches
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => { setErrorMsg(''); setView('register'); }}
+              className="w-full bg-sweet-btn text-white font-bold text-sm py-3.5 rounded-full shadow-lg shadow-pink-500/30"
+            >
+              Start Registration
+            </button>
+            <p className="text-center text-[11px] font-semibold text-[#0c1f57]/70">
+              Need help? Call <span className="text-[#ec0075] font-bold">{platformSettings.contact_number}</span>
+            </p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (view === 'register') {
+    return (
+      <div className="relative flex flex-col min-h-[100dvh] sm:min-h-[780px] bg-sweet-canvas">
+        <div className="bg-sweet-header px-4 py-4 flex items-center justify-between text-white shadow-md">
+          <button type="button" onClick={() => setView('reg-for')} className="w-8 h-8 rounded-full bg-white/15 flex items-center justify-center">
+            <ArrowLeft className="w-4 h-4" />
+          </button>
+          <h1 className="text-base font-extrabold">Basic Details</h1>
+          <div className="w-8" />
+        </div>
+
+        <form onSubmit={handleRegisterSubmit} className="flex-1 px-5 pt-6 pb-6 flex flex-col justify-between">
+          <div className="space-y-3">
+            {errorMsg && (
+              <div className="bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold px-3.5 py-2.5 rounded-2xl">
+                {errorMsg}
+              </div>
+            )}
+
+            <div className="bg-white rounded-2xl px-4 py-3 border border-pink-100 shadow-xs flex items-center gap-2.5">
+              <User className="w-4 h-4 text-[#ec0075] shrink-0" />
+              <input
+                required
+                placeholder="Enter your name *"
+                value={regForm.fullName}
+                onChange={(e) => setRegForm({ ...regForm, fullName: e.target.value })}
+                className="w-full bg-transparent text-sm font-semibold text-[#0c1f57] focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <div className="bg-white rounded-2xl px-4 py-3 border border-pink-100 shadow-xs flex items-center gap-2.5">
+                <Mail className="w-4 h-4 text-[#ec0075] shrink-0" />
+                <input
+                  required
+                  type="email"
+                  placeholder="Email *"
+                  value={regForm.email}
+                  onChange={(e) => setRegForm({ ...regForm, email: e.target.value })}
+                  className="w-full bg-transparent text-sm font-semibold text-[#0c1f57] focus:outline-none"
+                />
+              </div>
+              <p className="text-[11px] font-semibold text-[#ec0075] mt-1 px-1">
+                OTP will be sent to this email address (Gmail inbox)
+              </p>
+            </div>
+
+            <div>
+              <div className="bg-white rounded-2xl px-4 py-3 border border-pink-100 shadow-xs flex items-center gap-2.5">
+                <Lock className="w-4 h-4 text-[#ec0075] shrink-0" />
+                <input
+                  required
+                  type="password"
+                  minLength={6}
+                  maxLength={20}
+                  placeholder="Create password *"
+                  value={regForm.password}
+                  onChange={(e) => setRegForm({ ...regForm, password: e.target.value })}
+                  className="w-full bg-transparent text-sm font-semibold text-[#0c1f57] focus:outline-none"
+                />
+              </div>
+              <p className="text-[11px] font-medium text-[#0c1f57]/60 mt-1 px-1">
+                Your password must be within 6-20 characters
+              </p>
+            </div>
+
+            <div className="bg-white rounded-2xl border border-pink-100 shadow-xs flex items-center overflow-hidden">
+              <div className="px-3.5 py-3 bg-pink-50/70 border-r border-pink-100 text-xs font-extrabold text-[#0c1f57] shrink-0">
+                🇮🇳 +91
+              </div>
+              <input
+                required
+                type="tel"
+                placeholder="Enter mobile number *"
+                value={regForm.phone}
+                onChange={(e) => setRegForm({ ...regForm, phone: e.target.value })}
+                className="w-full px-3.5 py-3 bg-transparent text-sm font-semibold text-[#0c1f57] focus:outline-none"
+              />
+            </div>
+
+            {regOtpSent && (
+              <div className="pt-1">
+                <input
+                  required
+                  maxLength={6}
+                  placeholder="Enter 6-digit Email OTP *"
+                  value={regForm.otp}
+                  onChange={(e) => setRegForm({ ...regForm, otp: e.target.value })}
+                  className="w-full text-center tracking-[0.4em] bg-white rounded-2xl px-4 py-3 border-2 border-[#ec0075]/40 text-base font-extrabold text-[#0c1f57]"
+                />
+                <button
+                  type="button"
+                  disabled={loading}
+                  onClick={handleSendRegOtp}
+                  className="mt-1.5 text-xs font-bold text-[#ec0075] hover:underline block mx-auto"
+                >
+                  Resend Email OTP
+                </button>
+              </div>
+            )}
+          </div>
+
+          <div className="space-y-3 pt-4">
+            {!regOtpSent ? (
+              <button
+                type="button"
+                disabled={loading}
+                onClick={handleSendRegOtp}
+                className="w-full bg-sweet-btn text-white font-bold text-sm py-3.5 rounded-full shadow-lg shadow-pink-500/30 flex items-center justify-center gap-2"
+              >
+                {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Get Email OTP'}
+              </button>
+            ) : (
+              <button
+                type="submit"
+                disabled={loading}
+                className="w-full bg-sweet-btn text-white font-bold text-sm py-3.5 rounded-full shadow-lg shadow-pink-500/30 flex items-center justify-center gap-2"
+              >
+                {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Verify Email OTP & Continue'}
+              </button>
+            )}
+
+            <p className="text-center text-[11px] text-[#0c1f57]/70">
+              By registering, I agree to the{' '}
+              <button type="button" onClick={() => navigate('static-page', { staticSlug: 'terms' })} className="text-[#0a4bb5] underline font-semibold">
+                T&amp;C
+              </button>{' '}
+              and{' '}
+              <button type="button" onClick={() => navigate('static-page', { staticSlug: 'privacy' })} className="text-[#0a4bb5] underline font-semibold">
+                Privacy policy
+              </button>
+            </p>
+            <p className="text-center text-[11px] font-semibold text-[#0c1f57]/70">
+              Need help? Call <span className="text-[#ec0075] font-bold">{platformSettings.contact_number}</span>
+            </p>
+          </div>
+        </form>
+      </div>
+    );
+  }
+
   return (
     <div className="relative flex flex-col min-h-[100dvh] sm:min-h-[780px] bg-sweet-canvas overflow-hidden">
       {/* Top Wave Header with Logo */}
@@ -256,9 +473,7 @@ export const AuthScreen: React.FC = () => {
       <div className="relative z-10 -mt-5 flex-1 rounded-t-[34px] bg-gradient-to-b from-white/95 via-[#fdf4fa] to-[#fae8f6] px-6 pt-5 pb-8 shadow-[0_-10px_30px_rgba(12,31,87,0.08)] flex flex-col justify-between">
         <div>
           <h1 className="text-[23px] font-extrabold text-center text-[#0c1f57] tracking-tight">
-            {view === 'register'
-              ? 'Create Your Account'
-              : view === 'forgot'
+            {view === 'forgot'
               ? 'Forgot Password'
               : view === 'reset'
               ? 'Set New Password'
@@ -393,103 +608,6 @@ export const AuthScreen: React.FC = () => {
             </div>
           )}
 
-          {/* REGISTER VIEW */}
-          {view === 'register' && (
-            <form onSubmit={handleRegisterSubmit} className="space-y-2.5">
-              <div className="flex items-center bg-white rounded-full px-4 py-2 border border-pink-100">
-                <User className="w-4 h-4 text-[#0c1f57] mr-2.5" />
-                <input
-                  required
-                  placeholder="Full Name *"
-                  value={regForm.fullName}
-                  onChange={(e) => setRegForm({ ...regForm, fullName: e.target.value })}
-                  className="w-full bg-transparent text-xs font-semibold focus:outline-none"
-                />
-              </div>
-
-              <div className="flex items-center bg-white rounded-full pl-4 pr-1.5 py-1.5 border border-pink-100 gap-2">
-                <Mail className="w-4 h-4 text-[#0c1f57] shrink-0" />
-                <input
-                  required
-                  type="email"
-                  placeholder="Email Address *"
-                  value={regForm.email}
-                  onChange={(e) => setRegForm({ ...regForm, email: e.target.value })}
-                  className="w-full bg-transparent text-xs font-semibold focus:outline-none"
-                />
-                <button
-                  type="button"
-                  disabled={loading}
-                  onClick={handleSendRegOtp}
-                  className="px-3 py-1.5 rounded-full bg-pink-50 text-[#ec0075] text-[11px] font-extrabold shrink-0"
-                >
-                  {regOtpSent ? 'Resend OTP' : 'Send OTP'}
-                </button>
-              </div>
-
-              {regOtpSent && (
-                <input
-                  required
-                  maxLength={6}
-                  placeholder="Enter 6-digit OTP from Gmail inbox *"
-                  value={regForm.otp}
-                  onChange={(e) => setRegForm({ ...regForm, otp: e.target.value })}
-                  className="w-full text-center tracking-[0.35em] bg-white rounded-full px-4 py-2 border border-pink-200 text-sm font-extrabold text-[#0c1f57]"
-                />
-              )}
-
-              <div className="flex items-center bg-white rounded-full px-4 py-2 border border-pink-100">
-                <Phone className="w-4 h-4 text-[#0c1f57] mr-2.5" />
-                <input
-                  required
-                  type="tel"
-                  placeholder="Mobile Number *"
-                  value={regForm.phone}
-                  onChange={(e) => setRegForm({ ...regForm, phone: e.target.value })}
-                  className="w-full bg-transparent text-xs font-semibold focus:outline-none"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-2">
-                <select
-                  value={regForm.gender}
-                  onChange={(e) => setRegForm({ ...regForm, gender: e.target.value })}
-                  className="bg-white rounded-full px-3.5 py-2 border border-pink-100 text-xs font-bold text-[#0c1f57]"
-                >
-                  <option value="Female">Female</option>
-                  <option value="Male">Male</option>
-                </select>
-                <input
-                  placeholder="City"
-                  value={regForm.city}
-                  onChange={(e) => setRegForm({ ...regForm, city: e.target.value })}
-                  className="bg-white rounded-full px-3.5 py-2 border border-pink-100 text-xs font-semibold"
-                />
-              </div>
-
-              <div className="flex items-center bg-white rounded-full px-4 py-2 border border-pink-100">
-                <Lock className="w-4 h-4 text-[#0c1f57] mr-2.5" />
-                <input
-                  required
-                  type="password"
-                  minLength={6}
-                  placeholder="Create Password (min 6 chars) *"
-                  value={regForm.password}
-                  onChange={(e) => setRegForm({ ...regForm, password: e.target.value })}
-                  className="w-full bg-transparent text-xs font-semibold focus:outline-none"
-                />
-              </div>
-
-              <button
-                type="submit"
-                disabled={loading}
-                className="w-full bg-sweet-btn text-white font-bold text-sm py-3 rounded-full shadow-lg flex items-center justify-center gap-2"
-              >
-                {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Verify & Create Account'}
-              </button>
-            </form>
-          )}
-
           {/* FORGOT PASSWORD VIEW */}
           {view === 'forgot' && (
             <form onSubmit={handleForgotSubmit} className="space-y-3">
@@ -562,7 +680,7 @@ export const AuthScreen: React.FC = () => {
           )}
 
           {/* Terms Acceptance */}
-          {(view === 'login' || view === 'register') && (
+          {view === 'login' && (
             <label className="flex items-center justify-center gap-2 mt-3 text-[11px] text-[#0c1f57]/75 cursor-pointer">
               <button
                 type="button"
@@ -589,18 +707,10 @@ export const AuthScreen: React.FC = () => {
 
         {/* Footer Switch */}
         <div className="text-center mt-4">
-          {view === 'register' ? (
-            <button type="button" onClick={() => { setView('login'); setErrorMsg(''); }} className="text-sm font-extrabold text-[#ec0075] hover:underline">
-              Already have an account? Sign In
-            </button>
-          ) : (
-            <>
-              <p className="text-xs font-semibold text-[#0c1f57]">New to Sweet Souls Matrimony?</p>
-              <button type="button" onClick={() => { setView('register'); setErrorMsg(''); }} className="text-sm font-extrabold text-[#ec0075] hover:underline mt-0.5">
-                Create Account
-              </button>
-            </>
-          )}
+          <p className="text-xs font-semibold text-[#0c1f57]">New to Sweet Souls Matrimony?</p>
+          <button type="button" onClick={() => { setView('reg-for'); setErrorMsg(''); }} className="text-sm font-extrabold text-[#ec0075] hover:underline mt-0.5">
+            Create Account
+          </button>
         </div>
       </div>
     </div>

@@ -174,9 +174,11 @@ export interface PaymentRecord {
 }
 
 export interface OnboardingData {
-  profileFor: 'For Myself' | 'For My Relative';
+  profileFor: string;
   relativeRelation?: string;
   fullName: string;
+  email?: string;
+  phone?: string;
   gender: 'Male' | 'Female';
   dob: string;
   height: string;
@@ -207,6 +209,8 @@ export interface OnboardingData {
   smoking: string;
   drinking: string;
   hobbies: string;
+  interests?: string[];
+  company?: string;
   aboutMe: string;
   country: string;
   state: string;
