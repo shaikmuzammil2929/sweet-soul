@@ -16,6 +16,7 @@ import userAuthRoutes from './routes/userAuth.js';
 import userProfileRoutes from './routes/userProfile.js';
 import matrimonyRoutes from './routes/matrimony.js';
 import staffRoutes from './routes/staff.js';
+import messagingRoutes from './routes/messaging.js';
 
 initDatabase();
 initRedis();
@@ -25,6 +26,13 @@ const PORT = Number(process.env.PORT) || 4000;
 
 app.use(cors());
 app.use(express.json({ limit: '5mb' }));
+app.use((_req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('X-XSS-Protection', '1; mode=block');
+  next();
+});
 
 // Health check
 app.get('/api/health', (_req, res) => {
@@ -43,6 +51,7 @@ app.use('/api/user/auth', userAuthRoutes);
 app.use('/api/user', userProfileRoutes);
 app.use('/api/matrimony', matrimonyRoutes);
 app.use('/api/staff', staffRoutes);
+app.use('/api/messaging', messagingRoutes);
 
 // Serve built frontend in production if dist/ exists (non-Vercel)
 const distDir = path.resolve(process.cwd(), 'dist');

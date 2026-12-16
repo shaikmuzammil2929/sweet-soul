@@ -361,6 +361,65 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     refreshMatchesFromDb();
   }, []);
 
+  // Near-real-time Heartbeat, Conversations & Notifications Sync
+  useEffect(() => {
+    if (!isAuthenticated || !getUserToken()) return;
+
+    const syncLive = async () => {
+      try {
+        await api.sendHeartbeat();
+        const [convRes, ntfRes] = await Promise.all([
+          api.getConversations().catch(() => null),
+          api.getUserNotifications().catch(() => null),
+        ]);
+        if (convRes?.conversations?.length) {
+          setChats((prev) => {
+            const byPeer = new Map(prev.map((c) => [c.profileId, c]));
+            for (const c of convRes.conversations) {
+              const existing = byPeer.get(c.profileId);
+              byPeer.set(c.profileId, {
+                id: existing?.id || c.id,
+                profileId: c.profileId,
+                name: c.name || existing?.name || 'Member',
+                avatar: c.avatar || existing?.avatar || '',
+                verified: c.verified ?? existing?.verified ?? false,
+                accepted: true,
+                archived: existing?.archived ?? false,
+                minPlan: 'free',
+                lastMessage: c.lastMessage,
+                lastMessageAt: c.lastMessageAt,
+                time: formatRelativeTime(c.lastMessageAt),
+                unread: c.unread,
+                messages: existing?.messages || [],
+              });
+            }
+            return Array.from(byPeer.values()).sort(
+              (a, b) => (b.lastMessageAt || 0) - (a.lastMessageAt || 0)
+            );
+          });
+        }
+        if (ntfRes?.notifications?.length) {
+          setNotifications(
+            ntfRes.notifications.map((n: any) => ({
+              id: n.id,
+              type: n.type,
+              title: n.title,
+              message: n.message,
+              read: n.read,
+              time: formatRelativeTime(n.createdAt),
+            }))
+          );
+        }
+      } catch {
+        // ignore network hiccup
+      }
+    };
+
+    syncLive();
+    const interval = setInterval(syncLive, 15000);
+    return () => clearInterval(interval);
+  }, [isAuthenticated]);
+
   const showToast = (msg: string) => {
     setToast(msg);
   };
@@ -646,11 +705,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const markAllNotificationsRead = () => {
     setNotifications([]);
+    if (getUserToken()) {
+      api.clearAllNotificationsApi().catch(() => {});
+    }
     showToast('All notifications cleared');
   };
 
   const deleteNotification = (id: string) => {
     setNotifications((prev) => prev.filter((n) => n.id !== id));
+    if (getUserToken()) {
+      api.deleteNotificationApi(id).catch(() => {});
+    }
   };
 
   const createTicket = (subject: string, category: string, message: string) => {
@@ -663,6 +728,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       message,
     };
     setTickets((prev) => [t, ...prev]);
+    api.createTicketApi(subject, category, message).catch(() => {});
     showToast('Support ticket submitted!');
   };
 

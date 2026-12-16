@@ -311,9 +311,25 @@ export function initDatabase() {
       id TEXT PRIMARY KEY,
       from_user_id TEXT NOT NULL,
       to_profile_id TEXT NOT NULL,
+      sender_name TEXT DEFAULT '',
+      sender_avatar TEXT DEFAULT '',
       text TEXT NOT NULL,
+      read_at INTEGER DEFAULT NULL,
       created_at INTEGER NOT NULL
     );
+
+    CREATE TABLE IF NOT EXISTS user_notifications (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      type TEXT NOT NULL DEFAULT 'general',
+      title TEXT NOT NULL,
+      message TEXT NOT NULL,
+      read INTEGER NOT NULL DEFAULT 0,
+      created_at INTEGER NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_messages_pair ON user_messages(from_user_id, to_profile_id, created_at);
+    CREATE INDEX IF NOT EXISTS idx_notifications_user ON user_notifications(user_id, created_at);
 
     CREATE TABLE IF NOT EXISTS support_tickets (
       id TEXT PRIMARY KEY,
@@ -339,6 +355,11 @@ export function initDatabase() {
   ensureColumn('user_profiles', 'subcaste', "TEXT DEFAULT ''");
   ensureColumn('user_profiles', 'show_in_recent', 'INTEGER NOT NULL DEFAULT 1');
   ensureColumn('user_profiles', 'profile_visible', 'INTEGER NOT NULL DEFAULT 1');
+  ensureColumn('users', 'last_active_at', 'INTEGER DEFAULT 0');
+  ensureColumn('users', 'presence_visible', 'INTEGER NOT NULL DEFAULT 1');
+  ensureColumn('user_messages', 'sender_name', "TEXT DEFAULT ''");
+  ensureColumn('user_messages', 'sender_avatar', "TEXT DEFAULT ''");
+  ensureColumn('user_messages', 'read_at', 'INTEGER DEFAULT NULL');
 
   seedInitialData();
 }

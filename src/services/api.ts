@@ -229,8 +229,21 @@ export const api = {
   // Persisted Interests, Messages & Support Tickets
   sendInterestApi: (toProfileId: string) =>
     request('/api/matrimony/interests', { method: 'POST', body: JSON.stringify({ toProfileId }) }, 'user'),
-  sendMessageApi: (toProfileId: string, text: string) =>
-    request('/api/matrimony/messages', { method: 'POST', body: JSON.stringify({ toProfileId, text }) }, 'user'),
+  sendMessageApi: (toProfileId: string, text: string, clientMsgId?: string) =>
+    request<{ message: any }>('/api/messaging/messages', { method: 'POST', body: JSON.stringify({ toProfileId, text, clientMsgId }) }, 'user'),
   createTicketApi: (subject: string, category: string, message: string) =>
     request('/api/matrimony/tickets', { method: 'POST', body: JSON.stringify({ subject, category, message }) }, getUserToken() ? 'user' : false),
+
+  // Real-time/Near-Real-Time Messaging, Online Presence & Notifications
+  sendHeartbeat: () => request<{ ok: boolean; lastActiveAt: number }>('/api/messaging/heartbeat', { method: 'POST' }, 'user'),
+  getConversations: () => request<{ conversations: any[] }>('/api/messaging/conversations', {}, 'user'),
+  getChatMessages: (peerId: string, before?: number) =>
+    request<{ peer: any; messages: any[]; hasMore: boolean }>(
+      `/api/messaging/messages/${peerId}${before ? `?before=${before}` : ''}`,
+      {},
+      'user'
+    ),
+  getUserNotifications: () => request<{ notifications: any[] }>('/api/messaging/notifications', {}, 'user'),
+  clearAllNotificationsApi: () => request('/api/messaging/notifications/read-all', { method: 'POST' }, 'user'),
+  deleteNotificationApi: (id: string) => request(`/api/messaging/notifications/${id}`, { method: 'DELETE' }, 'user'),
 };

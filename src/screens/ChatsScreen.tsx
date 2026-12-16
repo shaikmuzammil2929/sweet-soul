@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { BrandHeader } from '../components/BrandHeader';
 import { formatRelativeTime, useApp } from '../context/AppContext';
+import { api, getUserToken } from '../services/api';
 
 export const ChatsScreen: React.FC = () => {
   const { chats, currentPlan, navigate, setAcceptedPopupMemberId } = useApp();
@@ -188,43 +189,164 @@ export const ChatThreadScreen: React.FC = () => {
   const { chats, selectedChatId, sendMessage } = useApp();
   const [draft, setDraft] = useState('');
   const [, setTick] = useState(0);
+  const [liveMessages, setLiveMessages] = useState<any[] | null>(null);
+  const [peerInfo, setPeerInfo] = useState<{ online: boolean; lastSeenAt: number | null; name?: string } | null>(null);
+  const [hasMore, setHasMore] = useState(false);
+
+  const chat = chats.find((c) => c.id === selectedChatId) || chats[0];
+
   useEffect(() => {
     const id = setInterval(() => setTick((t) => t + 1), 30000);
     return () => clearInterval(id);
   }, []);
-  const chat = chats.find((c) => c.id === selectedChatId) || chats[0];
+
+  useEffect(() => {
+    if (!chat?.profileId || !getUserToken()) {
+      setLiveMessages(null);
+      return;
+    }
+
+    let cancelled = false;
+    const fetchThread = async () => {
+      try {
+        const res = await api.getChatMessages(chat.profileId);
+        if (cancelled) return;
+        if (res?.peer) setPeerInfo(res.peer);
+        if (Array.isArray(res?.messages) && res.messages.length > 0) {
+          setLiveMessages(
+            res.messages.map((m: any) => ({
+              id: m.id,
+              senderId: m.senderId,
+              senderName: m.senderName,
+              text: m.text,
+              timestampMs: m.createdAt,
+              readAt: m.readAt,
+              time: new Date(m.createdAt).toLocaleTimeString('en-IN', {
+                hour: '2-digit',
+                minute: '2-digit',
+              }),
+            }))
+          );
+          setHasMore(Boolean(res.hasMore));
+        }
+      } catch {
+        // fallback to local thread
+      }
+    };
+
+    fetchThread();
+    const pollId = setInterval(fetchThread, 4000);
+    return () => {
+      cancelled = true;
+      clearInterval(pollId);
+    };
+  }, [chat?.profileId]);
+
+  const handleLoadOlder = async () => {
+    if (!liveMessages?.length || !chat?.profileId || !getUserToken()) return;
+    const oldest = liveMessages[0]?.timestampMs;
+    if (!oldest) return;
+    const res = await api.getChatMessages(chat.profileId, oldest);
+    if (Array.isArray(res?.messages) && res.messages.length > 0) {
+      const older = res.messages.map((m: any) => ({
+        id: m.id,
+        senderId: m.senderId,
+        senderName: m.senderName,
+        text: m.text,
+        timestampMs: m.createdAt,
+        readAt: m.readAt,
+        time: new Date(m.createdAt).toLocaleTimeString('en-IN', {
+          hour: '2-digit',
+          minute: '2-digit',
+        }),
+      }));
+      setLiveMessages((prev) => [...older, ...(prev || [])]);
+      setHasMore(Boolean(res.hasMore));
+    } else {
+      setHasMore(false);
+    }
+  };
+
+  const displayedMessages = liveMessages !== null ? liveMessages : chat.messages;
 
   const handleSend = (e: React.FormEvent) => {
     e.preventDefault();
     if (!draft.trim()) return;
-    sendMessage(chat.id, draft);
+    const txt = draft.trim();
+    const now = Date.now();
+    if (liveMessages !== null) {
+      setLiveMessages((prev) => [
+        ...(prev || []),
+        {
+          id: `local-${now}`,
+          senderId: 'me',
+          senderName: 'You',
+          text: txt,
+          timestampMs: now,
+          time: new Date(now).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }),
+        },
+      ]);
+    }
+    sendMessage(chat.id, txt);
     setDraft('');
   };
+
+  const presenceText = peerInfo
+    ? peerInfo.online
+      ? 'Online • Active now'
+      : peerInfo.lastSeenAt
+      ? `Last seen ${formatRelativeTime(peerInfo.lastSeenAt)}`
+      : 'Offline'
+    : 'Online • Mutual Match';
 
   return (
     <div className="flex flex-col min-h-[100dvh] sm:min-h-[780px] bg-sweet-canvas">
       <BrandHeader leftAction="back" />
 
       <div className="px-4 py-2 bg-white/80 backdrop-blur-sm border-b border-pink-100 flex items-center gap-3">
-        <img src={chat.avatar} alt={chat.name} className="w-10 h-10 rounded-full object-cover border border-pink-200" />
+        <div className="relative">
+          <img src={chat.avatar} alt={chat.name} className="w-10 h-10 rounded-full object-cover border border-pink-200" />
+          <span
+            className={`absolute bottom-0 right-0 w-3 h-3 rounded-full ring-2 ring-white ${
+              peerInfo ? (peerInfo.online ? 'bg-emerald-500' : 'bg-slate-400') : 'bg-emerald-500'
+            }`}
+          />
+        </div>
         <div>
           <div className="flex items-center gap-1">
-            <h2 className="text-sm font-extrabold text-[#0c1f57]">{chat.name}</h2>
+            <h2 className="text-sm font-extrabold text-[#0c1f57]">{peerInfo?.name || chat.name}</h2>
             {chat.verified && <BadgeCheck className="w-4 h-4 text-white fill-emerald-500" />}
           </div>
-          <p className="text-[11px] font-semibold text-emerald-600">Online • Mutual Match</p>
+          <p className={`text-[11px] font-semibold ${peerInfo && !peerInfo.online ? 'text-slate-500' : 'text-emerald-600'}`}>
+            {presenceText}
+          </p>
         </div>
       </div>
 
       <div className="flex-1 p-4 space-y-3 overflow-y-auto">
-        {chat.messages.map((m) => {
+        {hasMore && (
+          <button
+            type="button"
+            onClick={handleLoadOlder}
+            className="mx-auto block text-[11px] font-bold text-[#ec0075] bg-pink-50 px-3 py-1 rounded-full border border-pink-200"
+          >
+            Load older messages
+          </button>
+        )}
+        {displayedMessages.map((m) => {
           const isMe = m.senderId === 'me';
           return (
             <div key={m.id} className={`flex ${isMe ? 'justify-end' : 'justify-start'}`}>
               <div className={`max-w-[78%] rounded-2xl px-3.5 py-2.5 text-xs font-medium shadow-xs ${isMe ? 'bg-sweet-btn text-white rounded-br-sm' : 'bg-white text-[#0c1f57] border border-pink-100 rounded-bl-sm'}`}>
+                {!isMe && (
+                  <p className="text-[10px] font-extrabold text-[#ec0075] mb-0.5">
+                    {m.senderName || chat.name}
+                  </p>
+                )}
                 <p className="leading-relaxed">{m.text}</p>
                 <span className={`block text-[10px] mt-1 ${isMe ? 'text-white/75 text-right' : 'text-[#0c1f57]/50'}`}>
                   {m.timestampMs ? `${formatRelativeTime(m.timestampMs, m.time)} • ${m.time}` : m.time}
+                  {isMe && (m.readAt ? ' ✓✓' : ' ✓')}
                 </span>
               </div>
             </div>
