@@ -4,22 +4,45 @@ import {
   Calendar,
   GraduationCap,
   Heart,
-  Info,
   MapPin,
   Star,
+  User,
   X,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 
 export const TodayMatchesSwipeModal: React.FC = () => {
-  const { showSwipeModal, setShowSwipeModal, profiles, sendInterest, navigate, showToast } = useApp();
+  const {
+    showSwipeModal,
+    setShowSwipeModal,
+    profiles,
+    blockedIds,
+    currentUser,
+    onboarding,
+    sendInterest,
+    navigate,
+    showToast,
+  } = useApp();
   const [idx, setIdx] = useState(0);
   const [dragX, setDragX] = useState(0);
   const startXRef = useRef<number | null>(null);
 
   if (!showSwipeModal) return null;
 
-  const deck = profiles.slice(0, 6);
+  const userCaste = currentUser?.profile?.caste || onboarding.caste;
+  const willingAnyCaste = currentUser?.profile?.willingAnyCaste ?? onboarding.willingAnyCaste ?? false;
+  const eligible = profiles.filter((p) => {
+    if (blockedIds.includes(p.id) || p.status === 'Blocked') return false;
+    if (currentUser && p.id === currentUser.id) return false;
+    if (!willingAnyCaste && userCaste && !userCaste.toLowerCase().includes('caste no bar')) {
+      if (p.caste && p.caste.toLowerCase() !== userCaste.toLowerCase() && !p.caste.toLowerCase().includes('caste no bar')) {
+        return false;
+      }
+    }
+    return true;
+  });
+
+  const deck = (eligible.length > 0 ? eligible : profiles).slice(0, 6);
   const current = deck[idx % deck.length];
 
   const handleNext = (liked: boolean) => {
@@ -151,12 +174,12 @@ export const TodayMatchesSwipeModal: React.FC = () => {
           </div>
         </div>
 
-        {/* Action Buttons: Skip | Info | Like */}
-        <div className="relative z-10 flex items-center justify-center gap-5">
+        {/* Action Buttons: Skip | View Profile | Like */}
+        <div className="relative z-10 flex items-center justify-center gap-3.5">
           <button
             onClick={() => handleNext(false)}
             aria-label="Skip"
-            className="w-13 h-13 rounded-full bg-white shadow-lg border border-pink-100 text-[#ec0075] flex items-center justify-center hover:scale-105 active:scale-95 transition"
+            className="w-12 h-12 rounded-full bg-white shadow-lg border border-pink-100 text-[#ec0075] flex items-center justify-center hover:scale-105 active:scale-95 transition shrink-0"
           >
             <X className="w-6 h-6 stroke-[2.5]" />
           </button>
@@ -167,15 +190,16 @@ export const TodayMatchesSwipeModal: React.FC = () => {
               navigate('profile-detail', { profileId: current.id });
             }}
             aria-label="View Profile"
-            className="w-9 h-9 rounded-full bg-white/90 shadow border border-slate-200 text-[#0c1f57] flex items-center justify-center hover:scale-105 transition"
+            className="px-5 py-2.5 rounded-full bg-sweet-btn text-white text-xs font-extrabold shadow-lg shadow-pink-500/25 flex items-center justify-center gap-1.5 hover:scale-105 active:scale-95 transition"
           >
-            <Info className="w-4 h-4" />
+            <User className="w-3.5 h-3.5" />
+            <span>View Profile</span>
           </button>
 
           <button
             onClick={() => handleNext(true)}
             aria-label="Send Interest"
-            className="w-13 h-13 rounded-full bg-white shadow-lg border border-pink-100 text-[#ec0075] flex items-center justify-center hover:scale-105 active:scale-95 transition"
+            className="w-12 h-12 rounded-full bg-white shadow-lg border border-pink-100 text-[#ec0075] flex items-center justify-center hover:scale-105 active:scale-95 transition shrink-0"
           >
             <Heart className="w-6 h-6 fill-[#ec0075]" />
           </button>
