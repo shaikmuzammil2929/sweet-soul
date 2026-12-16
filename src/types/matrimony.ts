@@ -11,6 +11,7 @@ export type ScreenName =
   | 'chats'
   | 'chat-thread'
   | 'subscriptions'
+  | 'checkout'
   | 'my-profile'
   | 'notifications'
   | 'support'
@@ -58,6 +59,10 @@ export interface MemberProfile {
   aboutMe: string;
   photos: string[];
   verified: boolean;
+  profileFor?: string;
+  creatorName?: string;
+  createdByLabel?: string;
+  willingAnyCaste?: boolean;
   matchPercent: number;
   phone: string;
   email: string;
@@ -212,6 +217,8 @@ export interface OnboardingData {
   interests?: string[];
   company?: string;
   aboutMe: string;
+  willingAnyCaste?: boolean;
+  creatorName?: string;
   country: string;
   state: string;
   city: string;

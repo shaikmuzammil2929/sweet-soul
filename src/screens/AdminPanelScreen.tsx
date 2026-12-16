@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowLeft, Lock } from 'lucide-react';
+import { ArrowLeft, Eye, EyeOff, Lock } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { api, getAdminToken, setAdminToken } from '../services/api';
 import { AdminLayout, AdminNavId } from './admin/AdminLayout';
@@ -23,14 +23,17 @@ import {
   ProfileApprovalTab,
   RolesPermissionsTab,
 } from './admin/AdminSecurityTabs';
+import { ReligionsCastesTab, StaffTab } from './admin/AdminStaffAndDataTabs';
 
 export const AdminPanelScreen: React.FC = () => {
   const { navigate, showToast } = useApp();
 
-  const [adminUser, setAdminUser] = useState<{ email: string; name: string; role: string } | null>(null);
+  const [adminUser, setAdminUser] = useState<{ email: string; name: string; role: string; permissions?: string[] } | null>(null);
   const [authChecking, setAuthChecking] = useState(true);
+  const [loginMode, setLoginMode] = useState<'admin' | 'staff'>('admin');
   const [loginEmail, setLoginEmail] = useState('admin@sweetsouls.in');
   const [loginPassword, setLoginPassword] = useState('');
+  const [showAdminPass, setShowAdminPass] = useState(false);
   const [loginError, setLoginError] = useState('');
 
   const [activeTab, setActiveTab] = useState<AdminNavId>('dashboard');
@@ -103,10 +106,16 @@ export const AdminPanelScreen: React.FC = () => {
     e.preventDefault();
     setLoginError('');
     try {
-      const res = await api.adminLogin(loginEmail, loginPassword);
+      const res =
+        loginMode === 'staff'
+          ? await api.staffLogin(loginEmail, loginPassword)
+          : await api.adminLogin(loginEmail, loginPassword);
       setAdminToken(res.token);
       setAdminUser(res.user);
-      showToast('Welcome back, Admin!');
+      if (res.user?.role === 'staff' && Array.isArray(res.user?.permissions) && res.user.permissions.length > 0) {
+        setActiveTab(res.user.permissions[0] as AdminNavId);
+      }
+      showToast(`Welcome back, ${res.user?.name || 'Admin'}!`);
       loadAllAdminData();
     } catch (err: any) {
       setLoginError(err.message || 'Invalid credentials');
@@ -159,33 +168,62 @@ export const AdminPanelScreen: React.FC = () => {
             </div>
           )}
 
+          <div className="grid grid-cols-2 gap-1.5 bg-slate-100 p-1 rounded-full mb-3 text-xs font-bold">
+            <button
+              type="button"
+              onClick={() => { setLoginMode('admin'); setLoginEmail('admin@sweetsouls.in'); setLoginError(''); }}
+              className={`py-1.5 rounded-full transition ${loginMode === 'admin' ? 'bg-sweet-btn text-white shadow-xs' : 'text-[#0c1f57]/70'}`}
+            >
+              Super Admin
+            </button>
+            <button
+              type="button"
+              onClick={() => { setLoginMode('staff'); setLoginEmail(''); setLoginError(''); }}
+              className={`py-1.5 rounded-full transition ${loginMode === 'staff' ? 'bg-sweet-btn text-white shadow-xs' : 'text-[#0c1f57]/70'}`}
+            >
+              Staff Login
+            </button>
+          </div>
+
           <form onSubmit={handleLogin} className="space-y-3">
             <div>
-              <label className="text-xs font-bold text-[#0c1f57]/75">Admin Email</label>
+              <label className="text-xs font-bold text-[#0c1f57]/75">
+                {loginMode === 'staff' ? 'Staff Username or Email' : 'Admin Email'}
+              </label>
               <input
-                type="email"
+                type={loginMode === 'staff' ? 'text' : 'email'}
                 value={loginEmail}
                 onChange={(e) => setLoginEmail(e.target.value)}
+                placeholder={loginMode === 'staff' ? 'Enter staff username or email' : 'admin@sweetsouls.in'}
                 required
                 className="w-full mt-1 px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-semibold focus:outline-none focus:border-[#ec0075]"
               />
             </div>
             <div>
               <label className="text-xs font-bold text-[#0c1f57]/75">Password</label>
-              <input
-                type="password"
-                value={loginPassword}
-                onChange={(e) => setLoginPassword(e.target.value)}
-                placeholder="Enter admin password"
-                required
-                className="w-full mt-1 px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-semibold focus:outline-none focus:border-[#ec0075]"
-              />
+              <div className="relative mt-1">
+                <input
+                  type={showAdminPass ? 'text' : 'password'}
+                  value={loginPassword}
+                  onChange={(e) => setLoginPassword(e.target.value)}
+                  placeholder="Enter password"
+                  required
+                  className="w-full px-3.5 py-2.5 pr-10 rounded-xl border border-slate-200 text-sm font-semibold focus:outline-none focus:border-[#ec0075]"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowAdminPass((s) => !s)}
+                  className="absolute right-3 top-3 text-slate-400 hover:text-[#ec0075]"
+                >
+                  {showAdminPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
             </div>
             <button
               type="submit"
               className="w-full bg-sweet-btn text-white font-bold py-3 rounded-full shadow-lg shadow-pink-500/25"
             >
-              Sign In to Admin Panel
+              {loginMode === 'staff' ? 'Sign In as Staff' : 'Sign In to Admin Panel'}
             </button>
           </form>
         </div>
@@ -199,6 +237,7 @@ export const AdminPanelScreen: React.FC = () => {
       onSelectTab={setActiveTab}
       adminName={adminUser.name}
       adminRole={adminUser.role}
+      allowedPermissions={adminUser.permissions}
       onLogout={handleLogout}
       globalSearch={globalSearch}
       setGlobalSearch={setGlobalSearch}
@@ -222,6 +261,8 @@ export const AdminPanelScreen: React.FC = () => {
       {activeTab === 'matches-interests' && <MatchesInterestsTab />}
       {activeTab === 'profile-approval' && <ProfileApprovalTab dbUsers={dbUsers} setDbUsers={setDbUsers} />}
       {activeTab === 'fraud-detection' && <FraudDetectionTab />}
+      {activeTab === 'religions' && <ReligionsCastesTab />}
+      {activeTab === 'staff' && <StaffTab />}
       {activeTab === 'content' && (
         <ContentManagementTab
           sectionsList={sectionsList}

@@ -176,4 +176,53 @@ export const api = {
   patchAdminUser: (id: string, body: any) => request<{ user: any }>(`/api/user/admin/users/${id}`, { method: 'PATCH', body: JSON.stringify(body) }, 'admin'),
   deleteAdminUser: (id: string) => request(`/api/user/admin/users/${id}`, { method: 'DELETE' }, 'admin'),
   getAdminEmailLogs: () => request<{ emailLogs: any[]; resetLogs: any[] }>('/api/user/admin/logs', {}, 'admin'),
+
+  // Matrimony Religions, Castes, Matching, Shortlist, Saved Searches, Viewed
+  getReligions: () => request<{ religions: any[] }>('/api/matrimony/religions'),
+  getMatchedProfiles: (params: Record<string, string | number | boolean> = {}) => {
+    const qs = new URLSearchParams();
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== undefined && v !== '' && v !== null) qs.set(k, String(v));
+    });
+    const q = qs.toString();
+    return request<{ profiles: any[]; willingAnyCaste: boolean }>(
+      `/api/matrimony/matches${q ? `?${q}` : ''}`,
+      {},
+      getUserToken() ? 'user' : false
+    );
+  },
+  getShortlist: () => request<{ shortlistIds: string[] }>('/api/matrimony/shortlist', {}, 'user'),
+  toggleShortlistApi: (profileId: string) =>
+    request<{ shortlisted: boolean; profileId: string }>(`/api/matrimony/shortlist/${profileId}`, { method: 'POST' }, 'user'),
+  getSavedSearches: () => request<{ savedSearches: any[] }>('/api/matrimony/saved-searches', {}, 'user'),
+  createSavedSearch: (body: { name: string; summary: string; filters: any }) =>
+    request<{ savedSearch: any }>('/api/matrimony/saved-searches', { method: 'POST', body: JSON.stringify(body) }, 'user'),
+  deleteSavedSearch: (id: string) =>
+    request(`/api/matrimony/saved-searches/${id}`, { method: 'DELETE' }, 'user'),
+  getViewedProfiles: () => request<{ viewedIds: string[] }>('/api/matrimony/viewed', {}, 'user'),
+  recordViewedProfile: (profileId: string) =>
+    request(`/api/matrimony/viewed/${profileId}`, { method: 'POST' }, 'user'),
+
+  // Admin Religion/Caste & DB Backup/Cleanup
+  addAdminReligion: (name: string) =>
+    request('/api/matrimony/admin/religions', { method: 'POST', body: JSON.stringify({ name }) }, 'admin'),
+  addAdminCaste: (religionId: string, name: string) =>
+    request('/api/matrimony/admin/castes', { method: 'POST', body: JSON.stringify({ religionId, name }) }, 'admin'),
+  deleteAdminCaste: (id: string) =>
+    request(`/api/matrimony/admin/castes/${id}`, { method: 'DELETE' }, 'admin'),
+  createDbBackup: (label?: string) =>
+    request<{ ok: boolean; backupId: string; counts: any }>('/api/matrimony/admin/backup', { method: 'POST', body: JSON.stringify({ label }) }, 'admin'),
+  cleanupDummyData: () =>
+    request<{ ok: boolean; backupId: string; removed: any }>('/api/matrimony/admin/cleanup-dummy', { method: 'POST' }, 'admin'),
+
+  // Staff Module & RBAC
+  staffLogin: (identifier: string, password: string) =>
+    request<{ token: string; user: any }>('/api/staff/login', { method: 'POST', body: JSON.stringify({ identifier, password }) }),
+  getAdminStaff: () => request<{ staff: any[] }>('/api/staff/admin/list', {}, 'admin'),
+  createAdminStaff: (body: any) =>
+    request<{ staff: any }>('/api/staff/admin/create', { method: 'POST', body: JSON.stringify(body) }, 'admin'),
+  updateAdminStaff: (id: string, body: any) =>
+    request<{ staff: any }>(`/api/staff/admin/${id}`, { method: 'PUT', body: JSON.stringify(body) }, 'admin'),
+  deleteAdminStaff: (id: string) =>
+    request(`/api/staff/admin/${id}`, { method: 'DELETE' }, 'admin'),
 };

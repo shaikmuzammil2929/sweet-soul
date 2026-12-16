@@ -151,8 +151,17 @@ const CITIES_BY_STATE: Record<string, string[]> = {
 };
 
 export const OnboardingScreen: React.FC = () => {
-  const { onboarding, updateOnboarding, profiles, navigate, refreshCurrentUser, showToast, platformSettings } =
-    useApp();
+  const {
+    onboarding,
+    updateOnboarding,
+    profiles,
+    religions,
+    navigate,
+    refreshCurrentUser,
+    refreshMatchesFromDb,
+    showToast,
+    platformSettings,
+  } = useApp();
 
   // Steps 1-5 = Guided Registration, 6 = Congrats, 7 = Photo, 8 = Interests, 9 = Eating Habit & College/Org
   const [step, setStep] = useState(1);
@@ -197,10 +206,14 @@ export const OnboardingScreen: React.FC = () => {
     try {
       await api.updateUserProfile({
         fullName: onboarding.fullName,
+        profileFor: onboarding.profileFor === 'For Myself' ? 'Myself' : onboarding.profileFor,
+        creatorName: onboarding.creatorName || onboarding.fullName,
         gender: onboarding.gender,
         dob: `${dobDay} ${dobMonth} ${dobYear}`,
         religion: onboarding.religion,
-        caste: anyCaste ? `${onboarding.caste} (Caste No Bar)` : onboarding.caste,
+        caste: onboarding.caste,
+        subcaste: onboarding.subCaste,
+        willingAnyCaste: anyCaste,
         country: onboarding.country,
         state: onboarding.state,
         city: onboarding.city,
@@ -217,7 +230,7 @@ export const OnboardingScreen: React.FC = () => {
           ...extra,
         },
       });
-      await refreshCurrentUser();
+      await Promise.all([refreshCurrentUser(), refreshMatchesFromDb()]);
     } catch {
       // keep local state if offline
     }
@@ -618,7 +631,12 @@ export const OnboardingScreen: React.FC = () => {
 
   // STEPS 1-5: Guided Registration (image copy 57 - 62)
   const pct = progressMap[step] || 20;
-  const casteOptions = CASTES_BY_RELIGION[onboarding.religion] || ['General', 'Caste No Bar'];
+  const activeReligionObj = religions.find((r) => r.name === onboarding.religion);
+  const religionNames = religions.length > 0 ? religions.map((r) => r.name) : RELIGIONS;
+  const casteOptions =
+    activeReligionObj?.castes?.map((c) => c.name) ||
+    CASTES_BY_RELIGION[onboarding.religion] ||
+    ['General', 'Caste No Bar'];
   const cityOptions = CITIES_BY_STATE[onboarding.state] || ['Hyderabad', 'Guntur', 'Bengaluru', 'Chennai', 'Mumbai'];
 
   return (
@@ -701,10 +719,15 @@ export const OnboardingScreen: React.FC = () => {
                 <label className="text-xs font-extrabold text-[#0c1f57]/75">Religion</label>
                 <select
                   value={onboarding.religion}
-                  onChange={(e) => updateOnboarding({ religion: e.target.value })}
+                  onChange={(e) => {
+                    const nextRel = e.target.value;
+                    const nextRelObj = religions.find((r) => r.name === nextRel);
+                    const nextCastes = nextRelObj?.castes?.map((c) => c.name) || CASTES_BY_RELIGION[nextRel] || ['Caste No Bar'];
+                    updateOnboarding({ religion: nextRel, caste: nextCastes[0] || '' });
+                  }}
                   className="mt-1 w-full bg-white border border-pink-200 rounded-2xl px-4 py-3 text-sm font-bold text-[#0c1f57]"
                 >
-                  {RELIGIONS.map((r) => (
+                  {religionNames.map((r) => (
                     <option key={r} value={r}>{r}</option>
                   ))}
                 </select>
@@ -728,7 +751,15 @@ export const OnboardingScreen: React.FC = () => {
                 className="w-full bg-white border border-pink-200 rounded-2xl px-4 py-3 text-sm font-semibold text-[#0c1f57] focus:outline-none focus:border-[#ec0075]"
               />
               <label className="flex items-center gap-2.5 text-xs font-bold text-[#0c1f57] cursor-pointer pt-1">
-                <input type="checkbox" checked={anyCaste} onChange={(e) => setAnyCaste(e.target.checked)} className="w-4 h-4 accent-[#ec0075]" />
+                <input
+                  type="checkbox"
+                  checked={anyCaste}
+                  onChange={(e) => {
+                    setAnyCaste(e.target.checked);
+                    updateOnboarding({ willingAnyCaste: e.target.checked });
+                  }}
+                  className="w-4 h-4 accent-[#ec0075]"
+                />
                 Willing to marry from any caste
               </label>
             </div>

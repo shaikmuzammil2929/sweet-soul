@@ -9,6 +9,7 @@ import { ProfileDetailScreen } from './screens/ProfileDetailScreen';
 import { InterestsScreen } from './screens/InterestsScreen';
 import { ChatsScreen, ChatThreadScreen } from './screens/ChatsScreen';
 import { SubscriptionsScreen } from './screens/SubscriptionsScreen';
+import { CheckoutScreen } from './screens/CheckoutScreen';
 import { MyProfileScreen } from './screens/MyProfileScreen';
 import {
   NotificationsScreen,
@@ -56,6 +57,8 @@ const AppRouter: React.FC = () => {
         return <ChatThreadScreen />;
       case 'subscriptions':
         return <SubscriptionsScreen />;
+      case 'checkout':
+        return <CheckoutScreen />;
       case 'my-profile':
         return <MyProfileScreen />;
       case 'notifications':

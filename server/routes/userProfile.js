@@ -52,14 +52,17 @@ router.put('/profile', requireUser, (req, res) => {
   const cur = db.prepare('SELECT * FROM user_profiles WHERE user_id = ?').get(userId) || {};
   db.prepare(`
     UPDATE user_profiles SET
-      gender = ?, dob = ?, height = ?, marital_status = ?, mother_tongue = ?,
-      religion = ?, caste = ?, city = ?, state = ?, country = ?,
+      profile_for = ?, creator_name = ?, gender = ?, dob = ?, height = ?, marital_status = ?, mother_tongue = ?,
+      religion = ?, caste = ?, subcaste = ?, willing_any_caste = ?, show_in_recent = ?, profile_visible = ?,
+      city = ?, state = ?, country = ?,
       education = ?, occupation = ?, annual_income = ?,
       father_occupation = ?, mother_occupation = ?, siblings = ?, family_type = ?,
       diet = ?, about_me = ?, preferences_json = ?, privacy_json = ?, notification_prefs_json = ?,
       updated_at = datetime('now')
     WHERE user_id = ?
   `).run(
+    p.profileFor ?? cur.profile_for ?? 'Myself',
+    p.creatorName ?? cur.creator_name ?? b.fullName?.trim() ?? req.user.full_name ?? '',
     p.gender ?? cur.gender ?? 'Female',
     p.dob ?? cur.dob ?? '',
     p.height ?? cur.height ?? '5 ft 6 in',
@@ -67,6 +70,10 @@ router.put('/profile', requireUser, (req, res) => {
     p.motherTongue ?? cur.mother_tongue ?? 'Tamil',
     p.religion ?? cur.religion ?? 'Hindu',
     p.caste ?? cur.caste ?? '',
+    p.subcaste ?? cur.subcaste ?? '',
+    p.willingAnyCaste !== undefined ? (p.willingAnyCaste ? 1 : 0) : (cur.willing_any_caste ?? 0),
+    p.showInRecent !== undefined ? (p.showInRecent ? 1 : 0) : (cur.show_in_recent ?? 1),
+    p.profileVisible !== undefined ? (p.profileVisible ? 1 : 0) : (cur.profile_visible ?? 1),
     p.city ?? cur.city ?? '',
     p.state ?? cur.state ?? '',
     p.country ?? cur.country ?? 'India',

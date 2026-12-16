@@ -27,11 +27,11 @@ router.post('/login', async (req, res) => {
   });
 });
 
-router.get('/me', requireAdmin(), (req, res) => {
+router.get('/me', requireAdmin(['super_admin', 'editor', 'staff']), (req, res) => {
   res.json({ user: req.admin });
 });
 
-router.post('/logout', requireAdmin(), async (req, res) => {
+router.post('/logout', requireAdmin(['super_admin', 'editor', 'staff']), async (req, res) => {
   await invalidateCache(`admin:session:${req.admin.id}`);
   logAudit(req.admin.email, 'LOGOUT', 'admin_panel', 'Admin signed out');
   res.json({ ok: true });

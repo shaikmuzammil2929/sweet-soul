@@ -3,6 +3,8 @@ import {
   ArrowLeft,
   ArrowRight,
   Check,
+  Eye,
+  EyeOff,
   KeyRound,
   Loader2,
   Lock,
@@ -58,12 +60,18 @@ export const AuthScreen: React.FC = () => {
     email: '',
     phone: '',
     password: '',
+    confirmPassword: '',
     gender: 'Female',
     city: '',
     otp: '',
   });
   const [regOtpSent, setRegOtpSent] = useState(false);
   const [regOtpToken, setRegOtpToken] = useState('');
+  const [showLoginPass, setShowLoginPass] = useState(false);
+  const [showRegPass, setShowRegPass] = useState(false);
+  const [showRegConfirmPass, setShowRegConfirmPass] = useState(false);
+  const [showResetPass, setShowResetPass] = useState(false);
+  const [showResetConfirmPass, setShowResetConfirmPass] = useState(false);
 
   // Forgot / Reset fields
   const [forgotEmail, setForgotEmail] = useState('');
@@ -178,12 +186,22 @@ export const AuthScreen: React.FC = () => {
       setErrorMsg('Please accept Terms & Conditions');
       return;
     }
+    if (regForm.password.length < 6) {
+      setErrorMsg('Password must be at least 6 characters');
+      return;
+    }
+    if (regForm.password !== regForm.confirmPassword) {
+      setErrorMsg('Confirm Password does not match Create Password');
+      return;
+    }
     setLoading(true);
     try {
       const res = await api.registerUser({
         ...regForm,
         otpToken: regOtpToken,
         otpChannel: 'email',
+        profileFor: onboarding.profileFor === 'For Myself' ? 'Myself' : onboarding.profileFor,
+        creatorName: regForm.fullName,
       });
       updateOnboarding({
         fullName: regForm.fullName,
@@ -357,7 +375,7 @@ export const AuthScreen: React.FC = () => {
                 <Lock className="w-4 h-4 text-[#ec0075] shrink-0" />
                 <input
                   required
-                  type="password"
+                  type={showRegPass ? 'text' : 'password'}
                   minLength={6}
                   maxLength={20}
                   placeholder="Create password *"
@@ -365,10 +383,40 @@ export const AuthScreen: React.FC = () => {
                   onChange={(e) => setRegForm({ ...regForm, password: e.target.value })}
                   className="w-full bg-transparent text-sm font-semibold text-[#0c1f57] focus:outline-none"
                 />
+                <button
+                  type="button"
+                  onClick={() => setShowRegPass((s) => !s)}
+                  aria-label={showRegPass ? 'Hide password' : 'Show password'}
+                  className="text-[#0c1f57]/60 hover:text-[#ec0075]"
+                >
+                  {showRegPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
               </div>
               <p className="text-[11px] font-medium text-[#0c1f57]/60 mt-1 px-1">
-                Your password must be within 6-20 characters
+                Your password must be 6-20 characters
               </p>
+            </div>
+
+            <div className="bg-white rounded-2xl px-4 py-3 border border-pink-100 shadow-xs flex items-center gap-2.5">
+              <Lock className="w-4 h-4 text-[#ec0075] shrink-0" />
+              <input
+                required
+                type={showRegConfirmPass ? 'text' : 'password'}
+                minLength={6}
+                maxLength={20}
+                placeholder="Confirm password *"
+                value={regForm.confirmPassword}
+                onChange={(e) => setRegForm({ ...regForm, confirmPassword: e.target.value })}
+                className="w-full bg-transparent text-sm font-semibold text-[#0c1f57] focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={() => setShowRegConfirmPass((s) => !s)}
+                aria-label={showRegConfirmPass ? 'Hide confirm password' : 'Show confirm password'}
+                className="text-[#0c1f57]/60 hover:text-[#ec0075]"
+              >
+                {showRegConfirmPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
             </div>
 
             <div className="bg-white rounded-2xl border border-pink-100 shadow-xs flex items-center overflow-hidden">
@@ -533,13 +581,21 @@ export const AuthScreen: React.FC = () => {
                   <div className="flex items-center bg-white rounded-full px-4 py-2.5 shadow-sm border border-pink-100">
                     <Lock className="w-4 h-4 text-[#0c1f57] mr-2.5 shrink-0" />
                     <input
-                      type="password"
+                      type={showLoginPass ? 'text' : 'password'}
                       required
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       placeholder="Enter password"
                       className="w-full bg-transparent text-sm font-semibold text-[#0c1f57] focus:outline-none"
                     />
+                    <button
+                      type="button"
+                      onClick={() => setShowLoginPass((s) => !s)}
+                      aria-label={showLoginPass ? 'Hide password' : 'Show password'}
+                      className="text-[#0c1f57]/60 hover:text-[#ec0075] ml-2"
+                    >
+                      {showLoginPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
                   </div>
                 ) : (
                   loginOtpSent && (
@@ -649,25 +705,39 @@ export const AuthScreen: React.FC = () => {
                 <KeyRound className="w-4 h-4 text-[#0c1f57] mr-2.5" />
                 <input
                   required
-                  type="password"
+                  type={showResetPass ? 'text' : 'password'}
                   minLength={6}
                   placeholder="New Password (min 6 chars)"
                   value={resetNewPass}
                   onChange={(e) => setResetNewPass(e.target.value)}
                   className="w-full bg-transparent text-sm font-semibold focus:outline-none"
                 />
+                <button
+                  type="button"
+                  onClick={() => setShowResetPass((s) => !s)}
+                  className="text-[#0c1f57]/60 hover:text-[#ec0075] ml-2"
+                >
+                  {showResetPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
               </div>
               <div className="flex items-center bg-white rounded-full px-4 py-2.5 border border-pink-100">
                 <Lock className="w-4 h-4 text-[#0c1f57] mr-2.5" />
                 <input
                   required
-                  type="password"
+                  type={showResetConfirmPass ? 'text' : 'password'}
                   minLength={6}
                   placeholder="Confirm New Password"
                   value={resetConfirmPass}
                   onChange={(e) => setResetConfirmPass(e.target.value)}
                   className="w-full bg-transparent text-sm font-semibold focus:outline-none"
                 />
+                <button
+                  type="button"
+                  onClick={() => setShowResetConfirmPass((s) => !s)}
+                  className="text-[#0c1f57]/60 hover:text-[#ec0075] ml-2"
+                >
+                  {showResetConfirmPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
               </div>
               <button
                 type="submit"

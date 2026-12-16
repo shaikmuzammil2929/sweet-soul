@@ -35,10 +35,14 @@ export const MatchesScreen: React.FC = () => {
     interests,
     savedSearches,
     saveCurrentSearch,
+    deleteSavedSearch,
+    viewedProfileIds,
     openChatWithProfile,
+    currentUser,
+    onboarding,
   } = useApp();
 
-  const [tab, setTab] = useState<'search' | 'saved' | 'shortlist'>('search');
+  const [tab, setTab] = useState<'search' | 'saved' | 'shortlist' | 'viewed'>('search');
   const [genderFilter, setGenderFilter] = useState<'All' | 'Female' | 'Male'>('All');
   const [sortBy, setSortBy] = useState<'recent' | 'match' | 'age'>('recent');
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
@@ -56,10 +60,19 @@ export const MatchesScreen: React.FC = () => {
     return c || 3;
   }, [filters]);
 
+  const userCaste = currentUser?.profile?.caste || onboarding.caste;
+  const willingAnyCaste = currentUser?.profile?.willingAnyCaste ?? onboarding.willingAnyCaste ?? false;
+
   const filteredProfiles = useMemo(() => {
     let list = profiles.filter((p) => !blockedIds.includes(p.id) && p.status !== 'Blocked');
 
     if (tab === 'shortlist') list = list.filter((p) => shortlistedIds.includes(p.id));
+    if (tab === 'viewed') list = list.filter((p) => viewedProfileIds.includes(p.id));
+    if (tab === 'search' && !willingAnyCaste && userCaste && !userCaste.toLowerCase().includes('caste no bar')) {
+      list = list.filter(
+        (p) => !p.caste || p.caste.toLowerCase() === userCaste.toLowerCase() || p.caste.toLowerCase().includes('caste no bar')
+      );
+    }
     if (genderFilter !== 'All') list = list.filter((p) => p.gender === genderFilter);
 
     if (filters.query.trim()) {
@@ -85,7 +98,7 @@ export const MatchesScreen: React.FC = () => {
     if (sortBy === 'age') list = [...list].sort((a, b) => a.age - b.age);
 
     return list;
-  }, [profiles, blockedIds, tab, genderFilter, shortlistedIds, filters, sortBy]);
+  }, [profiles, blockedIds, tab, genderFilter, shortlistedIds, viewedProfileIds, userCaste, willingAnyCaste, filters, sortBy]);
 
   return (
     <div className="flex flex-col min-h-[100dvh] sm:min-h-[780px] bg-sweet-canvas">
@@ -196,32 +209,49 @@ export const MatchesScreen: React.FC = () => {
           </div>
         </div>
 
-        {/* Secondary Quick Tabs: Search | Saved Searches | My Shortlist */}
-        <div className="flex gap-2">
-          <button onClick={() => setTab('search')} className={`text-[11px] font-bold px-3 py-1 rounded-full ${tab === 'search' ? 'bg-pink-100 text-[#ec0075]' : 'text-[#0c1f57]/60'}`}>
+        {/* Secondary Quick Tabs: All Results | Saved Searches | My Shortlist | Recently Viewed */}
+        <div className="flex gap-1.5 overflow-x-auto no-scrollbar">
+          <button onClick={() => setTab('search')} className={`text-[11px] font-bold px-3 py-1 rounded-full shrink-0 ${tab === 'search' ? 'bg-pink-100 text-[#ec0075]' : 'text-[#0c1f57]/60'}`}>
             All Results
           </button>
-          <button onClick={() => setTab('saved')} className={`text-[11px] font-bold px-3 py-1 rounded-full ${tab === 'saved' ? 'bg-pink-100 text-[#ec0075]' : 'text-[#0c1f57]/60'}`}>
-            Saved Searches
-          </button>
-          <button onClick={() => setTab('shortlist')} className={`text-[11px] font-bold px-3 py-1 rounded-full ${tab === 'shortlist' ? 'bg-pink-100 text-[#ec0075]' : 'text-[#0c1f57]/60'}`}>
+          <button onClick={() => setTab('shortlist')} className={`text-[11px] font-bold px-3 py-1 rounded-full shrink-0 ${tab === 'shortlist' ? 'bg-pink-100 text-[#ec0075]' : 'text-[#0c1f57]/60'}`}>
             My Shortlist ({shortlistedIds.length})
+          </button>
+          <button onClick={() => setTab('saved')} className={`text-[11px] font-bold px-3 py-1 rounded-full shrink-0 ${tab === 'saved' ? 'bg-pink-100 text-[#ec0075]' : 'text-[#0c1f57]/60'}`}>
+            Saved Searches ({savedSearches.length})
+          </button>
+          <button onClick={() => setTab('viewed')} className={`text-[11px] font-bold px-3 py-1 rounded-full shrink-0 ${tab === 'viewed' ? 'bg-pink-100 text-[#ec0075]' : 'text-[#0c1f57]/60'}`}>
+            Recently Viewed ({viewedProfileIds.length})
           </button>
         </div>
 
         {tab === 'saved' ? (
           <div className="space-y-2.5">
-            {savedSearches.map((s) => (
+            {savedSearches.length === 0 ? (
+              <div className="bg-white rounded-2xl p-6 text-center border border-pink-100 text-xs font-bold text-[#0c1f57]/60">
+                No saved searches yet. Use Filters and save your search!
+              </div>
+            ) : savedSearches.map((s) => (
               <div
                 key={s.id}
                 onClick={() => { setFilters(s.filters); setTab('search'); }}
-                className="bg-white rounded-2xl p-3.5 shadow-sm border border-pink-100 flex items-center justify-between cursor-pointer"
+                className="bg-white rounded-2xl p-3.5 shadow-sm border border-pink-100 flex items-center justify-between cursor-pointer gap-2"
               >
-                <div>
-                  <h3 className="text-sm font-extrabold text-[#0c1f57]">{s.name}</h3>
-                  <p className="text-xs text-[#0c1f57]/65 mt-0.5">{s.summary}</p>
+                <div className="min-w-0">
+                  <h3 className="text-sm font-extrabold text-[#0c1f57] truncate">{s.name}</h3>
+                  <p className="text-xs text-[#0c1f57]/65 mt-0.5 truncate">{s.summary}</p>
                 </div>
-                <span className="px-3 py-1 rounded-full bg-pink-50 text-[#ec0075] text-xs font-bold">Apply</span>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <span className="px-3 py-1 rounded-full bg-pink-50 text-[#ec0075] text-xs font-bold">Apply</span>
+                  <button
+                    type="button"
+                    onClick={(e) => { e.stopPropagation(); deleteSavedSearch(s.id); }}
+                    className="p-1.5 rounded-full text-slate-400 hover:text-rose-600 hover:bg-rose-50"
+                    aria-label="Delete saved search"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
               </div>
             ))}
           </div>
@@ -310,16 +340,16 @@ export const MatchesScreen: React.FC = () => {
 
                   <div className="grid grid-cols-2 gap-1.5 mt-2.5" onClick={(e) => e.stopPropagation()}>
                     <button
+                      onClick={() => navigate('profile-detail', { profileId: member.id })}
+                      className="py-1.5 rounded-full bg-sweet-btn text-white text-[10px] font-bold shadow-xs"
+                    >
+                      View Profile
+                    </button>
+                    <button
                       onClick={() => openChatWithProfile(member.id)}
                       className="py-1.5 rounded-full bg-pink-50 border border-pink-200 text-[#ec0075] text-[10px] font-bold flex items-center justify-center gap-1 hover:bg-pink-100"
                     >
                       <MessageCircle className="w-3 h-3" /> Message
-                    </button>
-                    <button
-                      onClick={() => sendInterest(member.id)}
-                      className="py-1.5 rounded-full bg-sweet-btn text-white text-[10px] font-bold flex items-center justify-center gap-1 shadow-xs"
-                    >
-                      <Heart className="w-3 h-3" /> {sent ? 'Sent' : 'Interest'}
                     </button>
                   </div>
                 </div>

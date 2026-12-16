@@ -16,7 +16,9 @@ import {
   Settings,
   Shield,
   ShieldAlert,
+  Sparkles,
   UserCheck,
+  UserCog,
   Users,
   X,
 } from 'lucide-react';
@@ -30,6 +32,8 @@ export type AdminNavId =
   | 'matches-interests'
   | 'profile-approval'
   | 'fraud-detection'
+  | 'religions'
+  | 'staff'
   | 'content'
   | 'notifications'
   | 'support'
@@ -41,6 +45,7 @@ interface AdminLayoutProps {
   onSelectTab: (tab: AdminNavId) => void;
   adminName: string;
   adminRole: string;
+  allowedPermissions?: string[];
   onLogout: () => void;
   globalSearch: string;
   setGlobalSearch: (q: string) => void;
@@ -59,6 +64,8 @@ export const ADMIN_NAV_ITEMS: {
   { id: 'matches-interests', label: 'Matches & Interests', icon: Heart },
   { id: 'profile-approval', label: 'Profile Approval', icon: UserCheck },
   { id: 'fraud-detection', label: 'Fraud Detection', icon: ShieldAlert },
+  { id: 'religions', label: 'Religions & Castes', icon: Sparkles },
+  { id: 'staff', label: 'STAFF', icon: UserCog },
   { id: 'content', label: 'Content Management', icon: FileText },
   { id: 'notifications', label: 'Notifications', icon: Bell },
   { id: 'support', label: 'Support & Enquiries', icon: HelpCircle },
@@ -71,6 +78,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
   onSelectTab,
   adminName,
   adminRole,
+  allowedPermissions,
   onLogout,
   globalSearch,
   setGlobalSearch,
@@ -79,7 +87,12 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
   const { navigate, platformSettings } = useApp();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  const activeItem = ADMIN_NAV_ITEMS.find((i) => i.id === activeTab) || ADMIN_NAV_ITEMS[0];
+  const visibleNavItems =
+    adminRole === 'staff' && Array.isArray(allowedPermissions)
+      ? ADMIN_NAV_ITEMS.filter((i) => allowedPermissions.includes(i.id))
+      : ADMIN_NAV_ITEMS;
+
+  const activeItem = visibleNavItems.find((i) => i.id === activeTab) || visibleNavItems[0] || ADMIN_NAV_ITEMS[0];
 
   const SidebarContent = () => (
     <div className="flex flex-col h-full bg-gradient-to-b from-[#0b1b4f] via-[#1b1663] to-[#9b0e6a] text-white select-none">
@@ -96,7 +109,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
 
       {/* Nav Items */}
       <nav className="flex-1 px-3 pb-4 space-y-1 overflow-y-auto no-scrollbar">
-        {ADMIN_NAV_ITEMS.map((item) => {
+        {visibleNavItems.map((item) => {
           const Icon = item.icon;
           const active = activeTab === item.id;
           return (

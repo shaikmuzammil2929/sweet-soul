@@ -233,7 +233,85 @@ export function initDatabase() {
       ip TEXT DEFAULT '',
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
+
+    CREATE TABLE IF NOT EXISTS religions (
+      id TEXT PRIMARY KEY,
+      name TEXT UNIQUE NOT NULL,
+      active INTEGER NOT NULL DEFAULT 1,
+      sort_order INTEGER NOT NULL DEFAULT 0
+    );
+
+    CREATE TABLE IF NOT EXISTS castes (
+      id TEXT PRIMARY KEY,
+      religion_id TEXT NOT NULL,
+      name TEXT NOT NULL,
+      active INTEGER NOT NULL DEFAULT 1,
+      UNIQUE(religion_id, name),
+      FOREIGN KEY (religion_id) REFERENCES religions(id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS user_shortlists (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      target_profile_id TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      UNIQUE(user_id, target_profile_id)
+    );
+
+    CREATE TABLE IF NOT EXISTS user_saved_searches (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      name TEXT NOT NULL,
+      summary TEXT DEFAULT '',
+      filters_json TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS user_viewed_profiles (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      target_profile_id TEXT NOT NULL,
+      viewed_at TEXT NOT NULL DEFAULT (datetime('now')),
+      UNIQUE(user_id, target_profile_id)
+    );
+
+    CREATE TABLE IF NOT EXISTS staff_members (
+      id TEXT PRIMARY KEY,
+      full_name TEXT NOT NULL,
+      email TEXT UNIQUE NOT NULL,
+      phone TEXT DEFAULT '',
+      username TEXT UNIQUE NOT NULL,
+      password_hash TEXT NOT NULL,
+      designation TEXT DEFAULT 'Executive',
+      department TEXT DEFAULT 'Operations',
+      permissions_json TEXT NOT NULL DEFAULT '[]',
+      responsibilities TEXT DEFAULT '',
+      active INTEGER NOT NULL DEFAULT 1,
+      last_login TEXT DEFAULT '',
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS db_backups (
+      id TEXT PRIMARY KEY,
+      label TEXT NOT NULL,
+      snapshot_json TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
   `);
+
+  const ensureColumn = (table, col, def) => {
+    const cols = db.prepare(`PRAGMA table_info(${table})`).all().map((c) => c.name);
+    if (!cols.includes(col)) {
+      db.exec(`ALTER TABLE ${table} ADD COLUMN ${col} ${def}`);
+    }
+  };
+  ensureColumn('user_profiles', 'profile_for', "TEXT DEFAULT 'Myself'");
+  ensureColumn('user_profiles', 'creator_name', "TEXT DEFAULT ''");
+  ensureColumn('user_profiles', 'willing_any_caste', 'INTEGER NOT NULL DEFAULT 0');
+  ensureColumn('user_profiles', 'subcaste', "TEXT DEFAULT ''");
+  ensureColumn('user_profiles', 'show_in_recent', 'INTEGER NOT NULL DEFAULT 1');
+  ensureColumn('user_profiles', 'profile_visible', 'INTEGER NOT NULL DEFAULT 1');
 
   seedInitialData();
 }
@@ -517,6 +595,31 @@ function seedInitialData() {
         'production',
         'connected'
       );
+    }
+  }
+
+  // 5. Seed Religions & Castes dynamically if empty
+  const relCount = db.prepare('SELECT COUNT(*) as c FROM religions').get().c;
+  if (relCount === 0) {
+    const religionMap = [
+      { id: 'rel-hindu', name: 'Hindu', order: 1, castes: ['Iyer', 'Iyengar', 'Reddy', 'Kamma', 'Kapu', 'Brahmin', 'Nair', 'Maratha', 'Rajput', 'Agarwal', 'Yadava', 'Vishwakarma', 'Kshatriya', 'Mudaliar', 'Vellalar', 'Caste No Bar'] },
+      { id: 'rel-muslim-sunni', name: 'Muslim - Sunni', order: 2, castes: ['Muslim - Sheikh', 'Muslim - Syed', 'Muslim - Pathan', 'Muslim - Ansari', 'Muslim - Qureshi', 'Muslim - Mughal', 'Caste No Bar'] },
+      { id: 'rel-muslim-shia', name: 'Muslim - Shia', order: 3, castes: ['Muslim - Syed', 'Muslim - Sheikh', 'Muslim - Khoja', 'Muslim - Bohra', 'Caste No Bar'] },
+      { id: 'rel-christian', name: 'Christian', order: 4, castes: ['Roman Catholic', 'Protestant', 'Syrian Christian', 'CSI', 'Pentecostal', 'Caste No Bar'] },
+      { id: 'rel-sikh', name: 'Sikh', order: 5, castes: ['Jat Sikh', 'Khatri', 'Arora', 'Ramgarhia', 'Gursikh', 'Caste No Bar'] },
+      { id: 'rel-jain', name: 'Jain', order: 6, castes: ['Digambar', 'Shwetambar', 'Oswal', 'Agarwal', 'Caste No Bar'] },
+      { id: 'rel-buddhist', name: 'Buddhist', order: 7, castes: ['Mahar', 'Neo-Buddhist', 'Caste No Bar'] },
+      { id: 'rel-parsi', name: 'Parsi', order: 8, castes: ['Irani', 'Parsi', 'Caste No Bar'] },
+      { id: 'rel-other', name: 'Other', order: 9, castes: ['General', 'Caste No Bar'] },
+    ];
+    const insRel = db.prepare('INSERT INTO religions (id, name, active, sort_order) VALUES (?, ?, 1, ?)');
+    const insCaste = db.prepare('INSERT INTO castes (id, religion_id, name, active) VALUES (?, ?, ?, 1)');
+    for (const r of religionMap) {
+      insRel.run(r.id, r.name, r.order);
+      for (const c of r.castes) {
+        const cid = `${r.id}-${c.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
+        insCaste.run(cid, r.id, c);
+      }
     }
   }
 }

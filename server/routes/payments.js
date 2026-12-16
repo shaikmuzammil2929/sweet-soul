@@ -103,6 +103,11 @@ router.post('/verify', (req, res) => {
     return res.status(400).json({ verified: false, error: 'Invalid payment signature' });
   }
 
+  const existingTxn = db.prepare('SELECT * FROM payment_transactions WHERE razorpay_order_id = ?').get(razorpay_order_id);
+  if (existingTxn?.status === 'paid') {
+    return res.json({ verified: true, duplicate: true, transaction: existingTxn });
+  }
+
   db.prepare(`
     UPDATE payment_transactions
     SET razorpay_payment_id = ?, razorpay_signature = ?, method = ?, status = 'paid', updated_at = datetime('now')
@@ -110,6 +115,13 @@ router.post('/verify', (req, res) => {
   `).run(razorpay_payment_id, razorpay_signature, method, razorpay_order_id);
 
   const txn = db.prepare('SELECT * FROM payment_transactions WHERE razorpay_order_id = ?').get(razorpay_order_id);
+  if (txn?.plan_id && txn?.member_id) {
+    db.prepare("UPDATE users SET plan = ?, updated_at = datetime('now') WHERE member_id = ? OR id = ?").run(
+      txn.plan_id,
+      txn.member_id,
+      txn.member_id
+    );
+  }
   logAudit('payment_gateway', 'PAYMENT_VERIFIED', razorpay_payment_id, `Order=${razorpay_order_id}`);
   res.json({ verified: true, transaction: txn });
 });

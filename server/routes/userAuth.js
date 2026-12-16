@@ -76,6 +76,8 @@ export function buildFullUser(userId) {
     active: Boolean(user.active),
     createdAt: user.created_at,
     profile: {
+      profileFor: profile.profile_for || 'Myself',
+      creatorName: profile.creator_name || user.full_name || '',
       gender: profile.gender || 'Female',
       dob: profile.dob || '',
       height: profile.height || '5 ft 6 in',
@@ -83,6 +85,10 @@ export function buildFullUser(userId) {
       motherTongue: profile.mother_tongue || 'Tamil',
       religion: profile.religion || 'Hindu',
       caste: profile.caste || '',
+      subcaste: profile.subcaste || '',
+      willingAnyCaste: Boolean(profile.willing_any_caste),
+      showInRecent: profile.show_in_recent !== 0,
+      profileVisible: profile.profile_visible !== 0,
       city: profile.city || '',
       state: profile.state || '',
       country: profile.country || 'India',
@@ -157,6 +163,11 @@ router.post('/send-otp', async (req, res) => {
   });
 });
 
+function normalizePhone(val) {
+  const digits = String(val || '').replace(/\D/g, '');
+  return digits.length > 10 && digits.startsWith('91') ? digits.slice(-10) : digits;
+}
+
 // 2. Register with Email / Mobile + Password + OTP verification
 router.post('/register', async (req, res) => {
   const {
@@ -164,12 +175,15 @@ router.post('/register', async (req, res) => {
     email,
     phone,
     password,
+    confirmPassword,
     otp,
     otpToken,
     otpChannel = 'email',
     gender = 'Female',
     dob = '',
     city = '',
+    profileFor = 'Myself',
+    creatorName = '',
   } = req.body || {};
 
   if (!fullName || !password || (!email && !phone)) {
@@ -178,14 +192,20 @@ router.post('/register', async (req, res) => {
   if (password.length < 6) {
     return res.status(400).json({ error: 'Password must be at least 6 characters' });
   }
+  if (confirmPassword !== undefined && password !== confirmPassword) {
+    return res.status(400).json({ error: 'Confirm Password does not match Create Password' });
+  }
 
   const cleanEmail = email ? String(email).trim().toLowerCase() : null;
-  const cleanPhone = phone ? String(phone).trim() : null;
+  if (cleanEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+    return res.status(400).json({ error: 'Please enter a valid email address' });
+  }
+  const cleanPhone = phone ? normalizePhone(phone) : null;
 
-  if (cleanEmail && db.prepare('SELECT id FROM users WHERE email = ?').get(cleanEmail)) {
+  if (cleanEmail && db.prepare('SELECT id FROM users WHERE LOWER(email) = ?').get(cleanEmail)) {
     return res.status(409).json({ error: 'An account with this email already exists' });
   }
-  if (cleanPhone && db.prepare('SELECT id FROM users WHERE phone = ?').get(cleanPhone)) {
+  if (cleanPhone && db.prepare("SELECT id FROM users WHERE REPLACE(REPLACE(REPLACE(phone, ' ', ''), '-', ''), '+91', '') = ?").get(cleanPhone)) {
     return res.status(409).json({ error: 'An account with this mobile number already exists' });
   }
 
@@ -218,9 +238,9 @@ router.post('/register', async (req, res) => {
   );
 
   db.prepare(`
-    INSERT INTO user_profiles (user_id, gender, dob, city)
-    VALUES (?, ?, ?, ?)
-  `).run(userId, gender, dob, city);
+    INSERT INTO user_profiles (user_id, profile_for, creator_name, gender, dob, city)
+    VALUES (?, ?, ?, ?, ?, ?)
+  `).run(userId, profileFor, creatorName || fullName.trim(), gender, dob, city);
 
   const user = db.prepare('SELECT * FROM users WHERE id = ?').get(userId);
   const { token } = createSession(user, req, true);
@@ -241,7 +261,12 @@ router.post('/login', (req, res) => {
   }
 
   const clean = String(identifier).trim().toLowerCase();
-  let user = db.prepare('SELECT * FROM users WHERE LOWER(email) = ? OR phone = ?').get(clean, String(identifier).trim());
+  const normPhone = normalizePhone(identifier);
+  let user = db
+    .prepare(
+      "SELECT * FROM users WHERE LOWER(email) = ? OR phone = ? OR (? != '' AND REPLACE(REPLACE(REPLACE(phone, ' ', ''), '-', ''), '+91', '') = ?)"
+    )
+    .get(clean, String(identifier).trim(), normPhone, normPhone);
 
   if (otp) {
     if (!verifyOtpForTarget(clean, otp, otpToken)) {

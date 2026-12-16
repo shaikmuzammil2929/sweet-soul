@@ -23,7 +23,7 @@ import {
 } from 'lucide-react';
 import { BrandHeader } from '../components/BrandHeader';
 import { CircularProgress } from '../components/CircularProgress';
-import { useApp } from '../context/AppContext';
+import { formatProfileCreatedBy, useApp } from '../context/AppContext';
 
 export const ProfileDetailScreen: React.FC = () => {
   const {
@@ -163,6 +163,10 @@ export const ProfileDetailScreen: React.FC = () => {
               <span>
                 {member.city}, {member.state}
               </span>
+            </div>
+            <div className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#ec0075] bg-pink-50 px-2.5 py-0.5 rounded-full mt-1.5">
+              <span>{member.createdByLabel || formatProfileCreatedBy(member.profileFor, member.gender)}</span>
+              {member.creatorName && <span>• {member.creatorName}</span>}
             </div>
           </div>
 

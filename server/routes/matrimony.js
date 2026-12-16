@@ -1,0 +1,352 @@
+import express from 'express';
+import crypto from 'node:crypto';
+import jwt from 'jsonwebtoken';
+import { db, logAudit } from '../db.js';
+import { requireUser } from '../middleware/userAuth.js';
+import { requireAdmin } from '../middleware/auth.js';
+
+const router = express.Router();
+
+export function formatProfileCreatedBy(profileFor, gender, creatorName) {
+  const rel = String(profileFor || 'Myself').trim();
+  const isMale = String(gender || '').toLowerCase() === 'male';
+  let label = 'Profile created by Himself';
+  if (rel === 'Myself' || rel === 'For Myself') {
+    label = isMale ? 'Profile created by Himself' : 'Profile created by Herself';
+  } else if (rel === 'Son' || rel === 'Daughter') {
+    label = 'Profile created by Parents';
+  } else if (rel === 'Brother' || rel === 'Sister') {
+    label = 'Profile created by Sibling';
+  } else if (rel === 'Friend') {
+    label = 'Profile created by Friend';
+  } else if (rel === 'Relative') {
+    label = 'Profile created by Relative';
+  } else {
+    label = `Profile created by ${rel}`;
+  }
+  return {
+    label,
+    creatorName: creatorName || '',
+  };
+}
+
+function getOptionalUser(req) {
+  const header = req.headers.authorization || '';
+  if (!header.startsWith('Bearer ')) return null;
+  try {
+    const token = header.slice(7);
+    const payload = jwt.verify(token, process.env.JWT_SECRET || 'sweet-souls-dev-jwt-secret-9921a8f3');
+    const uid = payload?.id || payload?.userId;
+    if (!uid) return null;
+    const user = db.prepare('SELECT * FROM users WHERE id = ? AND active = 1').get(uid);
+    if (!user) return null;
+    const profile = db.prepare('SELECT * FROM user_profiles WHERE user_id = ?').get(user.id) || {};
+    return { user, profile };
+  } catch {
+    return null;
+  }
+}
+
+function calcAge(dob) {
+  if (!dob) return 26;
+  const match = String(dob).match(/(\d{4})/);
+  if (!match) return 26;
+  const year = Number(match[1]);
+  const age = new Date().getFullYear() - year;
+  return age >= 18 && age <= 75 ? age : 26;
+}
+
+function mapDbUserToMemberProfile(row) {
+  const relInfo = formatProfileCreatedBy(row.profile_for, row.gender, row.creator_name || row.full_name);
+  return {
+    id: row.id,
+    memberId: row.member_id,
+    name: row.full_name,
+    age: calcAge(row.dob),
+    gender: row.gender || 'Female',
+    height: row.height || '5 ft 6 in',
+    maritalStatus: row.marital_status || 'Never Married',
+    religion: row.religion || 'Hindu',
+    caste: row.caste || '',
+    subCaste: row.subcaste || '',
+    motherTongue: row.mother_tongue || 'Tamil',
+    city: row.city || 'Hyderabad',
+    state: row.state || 'Telangana',
+    country: row.country || 'India',
+    education: row.education || 'Graduate',
+    profession: row.occupation || 'Professional',
+    annualIncome: row.annual_income || '',
+    familyType: row.family_type || 'Nuclear',
+    familyStatus: row.family_type || 'Middle class',
+    fatherOccupation: row.father_occupation || '',
+    motherOccupation: row.mother_occupation || '',
+    siblings: row.siblings || '',
+    diet: row.diet || 'Vegetarian',
+    smoking: 'Non-Smoker',
+    drinking: 'Non-Drinker',
+    hobbies: JSON.parse(row.preferences_json || '{}')?.interests || ['Music', 'Travel'],
+    aboutMe: row.about_me || '',
+    photos: row.avatar_url ? [row.avatar_url] : [],
+    verified: Boolean(row.verified_badge),
+    plan: row.plan || 'free',
+    matchPercent: 88,
+    phone: row.phone || '',
+    profileFor: row.profile_for || 'Myself',
+    creatorName: relInfo.creatorName,
+    createdByLabel: relInfo.label,
+    willingAnyCaste: Boolean(row.willing_any_caste),
+    showInRecent: row.show_in_recent !== 0,
+    profileVisible: row.profile_visible !== 0,
+    createdAt: row.created_at,
+  };
+}
+
+// 1. Dynamic Religions & Castes from DB
+router.get('/religions', (_req, res) => {
+  const religions = db.prepare('SELECT * FROM religions WHERE active = 1 ORDER BY sort_order ASC, name ASC').all();
+  const castes = db.prepare('SELECT * FROM castes WHERE active = 1 ORDER BY name ASC').all();
+  const list = religions.map((r) => ({
+    ...r,
+    castes: castes.filter((c) => c.religion_id === r.id),
+  }));
+  res.json({ religions: list });
+});
+
+// 2. Server-side Matching Algorithm (Recent Profiles + Search + Recommended)
+router.get('/matches', (req, res) => {
+  const auth = getOptionalUser(req);
+  const {
+    recentOnly,
+    religion,
+    caste,
+    willingAnyCaste,
+    gender,
+    city,
+    minAge,
+    maxAge,
+    query,
+  } = req.query;
+
+  const rows = db
+    .prepare(`
+      SELECT u.*, p.profile_for, p.creator_name, p.gender, p.dob, p.height, p.marital_status,
+             p.mother_tongue, p.religion, p.caste, p.subcaste, p.willing_any_caste,
+             p.show_in_recent, p.profile_visible, p.city, p.state, p.country,
+             p.education, p.occupation, p.annual_income, p.father_occupation,
+             p.mother_occupation, p.siblings, p.family_type, p.diet, p.about_me, p.preferences_json
+      FROM users u
+      JOIN user_profiles p ON u.id = p.user_id
+      WHERE u.active = 1 AND COALESCE(p.profile_visible, 1) = 1
+      ORDER BY u.created_at DESC
+    `)
+    .all();
+
+  const userProfile = auth?.profile || {};
+  const userWillingAnyCaste =
+    willingAnyCaste !== undefined
+      ? willingAnyCaste === 'true' || willingAnyCaste === '1'
+      : Boolean(userProfile.willing_any_caste);
+
+  const targetReligion = religion
+    ? String(religion)
+    : auth
+    ? userProfile.religion || ''
+    : '';
+
+  const targetCaste = caste
+    ? String(caste)
+    : auth
+    ? userProfile.caste || ''
+    : '';
+
+  let results = rows
+    .filter((r) => !auth || r.id !== auth.user.id)
+    .map(mapDbUserToMemberProfile);
+
+  if (recentOnly === 'true' || recentOnly === '1') {
+    results = results.filter((p) => p.showInRecent);
+  }
+
+  // Enforce Religion & Caste Matching Algorithm on backend
+  if (targetReligion && targetReligion !== 'All') {
+    results = results.filter((p) => p.religion.toLowerCase() === targetReligion.toLowerCase());
+  }
+
+  if (!userWillingAnyCaste && targetCaste && !targetCaste.toLowerCase().includes('caste no bar')) {
+    results = results.filter(
+      (p) =>
+        p.caste.toLowerCase() === targetCaste.toLowerCase() ||
+        p.caste.toLowerCase().includes('caste no bar')
+    );
+  }
+
+  if (gender && gender !== 'All') {
+    results = results.filter((p) => p.gender.toLowerCase() === String(gender).toLowerCase());
+  }
+  if (city && city !== 'All') {
+    results = results.filter((p) => p.city.toLowerCase().includes(String(city).toLowerCase()));
+  }
+  if (minAge) results = results.filter((p) => p.age >= Number(minAge));
+  if (maxAge) results = results.filter((p) => p.age <= Number(maxAge));
+  if (query) {
+    const q = String(query).toLowerCase();
+    results = results.filter(
+      (p) =>
+        p.name.toLowerCase().includes(q) ||
+        p.city.toLowerCase().includes(q) ||
+        p.caste.toLowerCase().includes(q) ||
+        p.profession.toLowerCase().includes(q)
+    );
+  }
+
+  res.json({ profiles: results, willingAnyCaste: userWillingAnyCaste });
+});
+
+// 3. Shortlist (DB persisted)
+router.get('/shortlist', requireUser, (req, res) => {
+  const rows = db
+    .prepare('SELECT target_profile_id, created_at FROM user_shortlists WHERE user_id = ? ORDER BY created_at DESC')
+    .all(req.user.id);
+  res.json({ shortlistIds: rows.map((r) => r.target_profile_id), items: rows });
+});
+
+router.post('/shortlist/:profileId', requireUser, (req, res) => {
+  const { profileId } = req.params;
+  const existing = db
+    .prepare('SELECT id FROM user_shortlists WHERE user_id = ? AND target_profile_id = ?')
+    .get(req.user.id, profileId);
+
+  if (existing) {
+    db.prepare('DELETE FROM user_shortlists WHERE id = ?').run(existing.id);
+    return res.json({ shortlisted: false, profileId });
+  }
+  db.prepare('INSERT INTO user_shortlists (id, user_id, target_profile_id) VALUES (?, ?, ?)').run(
+    `sh-${crypto.randomBytes(6).toString('hex')}`,
+    req.user.id,
+    profileId
+  );
+  res.json({ shortlisted: true, profileId });
+});
+
+// 4. Saved Searches (DB persisted)
+router.get('/saved-searches', requireUser, (req, res) => {
+  const rows = db
+    .prepare('SELECT * FROM user_saved_searches WHERE user_id = ? ORDER BY created_at DESC')
+    .all(req.user.id);
+  res.json({
+    savedSearches: rows.map((r) => ({
+      id: r.id,
+      name: r.name,
+      summary: r.summary,
+      filters: JSON.parse(r.filters_json || '{}'),
+      createdAt: r.created_at,
+    })),
+  });
+});
+
+router.post('/saved-searches', requireUser, (req, res) => {
+  const { name, summary = '', filters = {} } = req.body || {};
+  if (!name) return res.status(400).json({ error: 'Search name is required' });
+  const id = `ss-${crypto.randomBytes(6).toString('hex')}`;
+  db.prepare(
+    'INSERT INTO user_saved_searches (id, user_id, name, summary, filters_json) VALUES (?, ?, ?, ?, ?)'
+  ).run(id, req.user.id, name, summary, JSON.stringify(filters));
+  res.status(201).json({
+    savedSearch: { id, name, summary, filters, createdAt: new Date().toISOString() },
+  });
+});
+
+router.delete('/saved-searches/:id', requireUser, (req, res) => {
+  db.prepare('DELETE FROM user_saved_searches WHERE id = ? AND user_id = ?').run(req.params.id, req.user.id);
+  res.json({ ok: true });
+});
+
+// 5. Recently Viewed Profiles (DB persisted)
+router.get('/viewed', requireUser, (req, res) => {
+  const rows = db
+    .prepare('SELECT target_profile_id, viewed_at FROM user_viewed_profiles WHERE user_id = ? ORDER BY viewed_at DESC LIMIT 30')
+    .all(req.user.id);
+  res.json({ viewedIds: rows.map((r) => r.target_profile_id), items: rows });
+});
+
+router.post('/viewed/:profileId', requireUser, (req, res) => {
+  const { profileId } = req.params;
+  db.prepare(`
+    INSERT INTO user_viewed_profiles (id, user_id, target_profile_id, viewed_at)
+    VALUES (?, ?, ?, datetime('now'))
+    ON CONFLICT(user_id, target_profile_id) DO UPDATE SET viewed_at = datetime('now')
+  `).run(`vw-${crypto.randomBytes(6).toString('hex')}`, req.user.id, profileId);
+  res.json({ ok: true });
+});
+
+// 6. Admin Religion & Caste Management
+router.post('/admin/religions', requireAdmin(), (req, res) => {
+  const { name } = req.body || {};
+  if (!name?.trim()) return res.status(400).json({ error: 'Religion name is required' });
+  const id = `rel-${name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
+  db.prepare('INSERT OR IGNORE INTO religions (id, name, active, sort_order) VALUES (?, ?, 1, 99)').run(
+    id,
+    name.trim()
+  );
+  logAudit(req.admin?.email || 'admin', 'ADD_RELIGION', name.trim(), '');
+  res.status(201).json({ id, name: name.trim() });
+});
+
+router.post('/admin/castes', requireAdmin(), (req, res) => {
+  const { religionId, name } = req.body || {};
+  if (!religionId || !name?.trim()) return res.status(400).json({ error: 'religionId and caste name are required' });
+  const id = `${religionId}-${name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${Date.now()}`;
+  db.prepare('INSERT OR IGNORE INTO castes (id, religion_id, name, active) VALUES (?, ?, ?, 1)').run(
+    id,
+    religionId,
+    name.trim()
+  );
+  logAudit(req.admin?.email || 'admin', 'ADD_CASTE', name.trim(), religionId);
+  res.status(201).json({ id, religionId, name: name.trim() });
+});
+
+router.delete('/admin/castes/:id', requireAdmin(), (req, res) => {
+  db.prepare('DELETE FROM castes WHERE id = ?').run(req.params.id);
+  res.json({ ok: true });
+});
+
+// 7. Safe Database Backup & Dummy Cleanup (never touches genuine users/payments)
+router.post('/admin/backup', requireAdmin(), (req, res) => {
+  const snapshot = {
+    users: db.prepare('SELECT * FROM users').all(),
+    user_profiles: db.prepare('SELECT * FROM user_profiles').all(),
+    payment_transactions: db.prepare('SELECT * FROM payment_transactions').all(),
+    staff_members: db.prepare('SELECT * FROM staff_members').all(),
+    createdAt: new Date().toISOString(),
+  };
+  const id = `bkp-${Date.now()}`;
+  db.prepare('INSERT INTO db_backups (id, label, snapshot_json) VALUES (?, ?, ?)').run(
+    id,
+    req.body?.label || 'Manual Admin Backup',
+    JSON.stringify(snapshot)
+  );
+  res.json({ ok: true, backupId: id, counts: { users: snapshot.users.length, payments: snapshot.payment_transactions.length } });
+});
+
+router.post('/admin/cleanup-dummy', requireAdmin(), (_req, res) => {
+  const snapshot = {
+    users: db.prepare('SELECT * FROM users').all(),
+    payment_transactions: db.prepare('SELECT * FROM payment_transactions').all(),
+  };
+  const backupId = `bkp-preclean-${Date.now()}`;
+  db.prepare('INSERT INTO db_backups (id, label, snapshot_json) VALUES (?, ?, ?)').run(
+    backupId,
+    'Pre-Cleanup Reversible Backup',
+    JSON.stringify(snapshot)
+  );
+  // Only delete obvious test/dummy rows (never genuine customer accounts or paid orders)
+  const delUsers = db.prepare("DELETE FROM users WHERE email LIKE '%@example.com' OR email LIKE 'e2e.%'").run();
+  const delTxns = db.prepare("DELETE FROM payment_transactions WHERE member_id LIKE 'TEST%' AND status != 'paid'").run();
+  res.json({
+    ok: true,
+    backupId,
+    removed: { dummyUsers: delUsers.changes, dummyTransactions: delTxns.changes },
+  });
+});
+
+export default router;

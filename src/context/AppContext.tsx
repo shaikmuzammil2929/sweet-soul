@@ -26,6 +26,19 @@ import {
 } from '../data/mockData';
 import { api, getUserToken, setUserToken } from '../services/api';
 
+export function formatProfileCreatedBy(profileFor?: string, gender?: string): string {
+  const rel = String(profileFor || 'Myself').trim();
+  const isMale = String(gender || '').toLowerCase() === 'male';
+  if (rel === 'Myself' || rel === 'For Myself') {
+    return isMale ? 'Profile created by Himself' : 'Profile created by Herself';
+  }
+  if (rel === 'Son' || rel === 'Daughter') return 'Profile created by Parents';
+  if (rel === 'Brother' || rel === 'Sister') return 'Profile created by Sibling';
+  if (rel === 'Friend') return 'Profile created by Friend';
+  if (rel === 'Relative') return 'Profile created by Relative';
+  return `Profile created by ${rel}`;
+}
+
 interface AppContextType {
   screen: ScreenName;
   navigate: (screen: ScreenName, options?: { profileId?: string; chatId?: string; staticSlug?: string }) => void;
@@ -66,6 +79,13 @@ interface AppContextType {
   setFilters: React.Dispatch<React.SetStateAction<MatchFilters>>;
   savedSearches: SavedSearch[];
   saveCurrentSearch: (name: string) => void;
+  deleteSavedSearch: (id: string) => void;
+  viewedProfileIds: string[];
+  religions: Array<{ id: string; name: string; castes: Array<{ id: string; name: string }> }>;
+  recentDbProfiles: MemberProfile[];
+  refreshMatchesFromDb: () => Promise<void>;
+  checkoutPlanId: PlanTier;
+  openCheckout: (planId: PlanTier) => void;
   // Interests
   interests: InterestRequest[];
   sendInterest: (profileId: string) => void;
@@ -158,6 +178,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [shortlistedIds, setShortlistedIds] = useState<string[]>(['p-priya', 'p-ananya']);
   const [blockedIds, setBlockedIds] = useState<string[]>([]);
   const [viewedContacts, setViewedContacts] = useState<string[]>([]);
+  const [viewedProfileIds, setViewedProfileIds] = useState<string[]>([]);
+  const [religions, setReligions] = useState<Array<{ id: string; name: string; castes: Array<{ id: string; name: string }> }>>([]);
+  const [recentDbProfiles, setRecentDbProfiles] = useState<MemberProfile[]>([]);
+  const [checkoutPlanId, setCheckoutPlanId] = useState<PlanTier>('gold');
   const [matchesViewed, setMatchesViewed] = useState<number>(24);
   const [contactViewsUsed, setContactViewsUsed] = useState<number>(5);
 
@@ -288,9 +312,42 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   };
 
+  const refreshMatchesFromDb = async () => {
+    try {
+      const [relRes, matchRes, recentRes] = await Promise.all([
+        api.getReligions(),
+        api.getMatchedProfiles(),
+        api.getMatchedProfiles({ recentOnly: true }),
+      ]);
+      if (relRes?.religions) setReligions(relRes.religions);
+      if (Array.isArray(recentRes?.profiles)) {
+        setRecentDbProfiles(recentRes.profiles);
+      }
+      if (Array.isArray(matchRes?.profiles) && matchRes.profiles.length > 0) {
+        setProfiles((prev) => {
+          const dbIds = new Set(matchRes.profiles.map((p: any) => p.id));
+          return [...matchRes.profiles, ...prev.filter((p) => !dbIds.has(p.id))];
+        });
+      }
+      if (getUserToken()) {
+        const [shRes, ssRes, vwRes] = await Promise.all([
+          api.getShortlist().catch(() => null),
+          api.getSavedSearches().catch(() => null),
+          api.getViewedProfiles().catch(() => null),
+        ]);
+        if (shRes?.shortlistIds) setShortlistedIds(shRes.shortlistIds);
+        if (ssRes?.savedSearches) setSavedSearches(ssRes.savedSearches);
+        if (vwRes?.viewedIds) setViewedProfileIds(vwRes.viewedIds);
+      }
+    } catch {
+      // ignore if offline
+    }
+  };
+
   useEffect(() => {
     refreshPublicConfig();
     refreshCurrentUser();
+    refreshMatchesFromDb();
   }, []);
 
   const showToast = (msg: string) => {
@@ -310,6 +367,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (options?.profileId) {
       setSelectedProfileId(options.profileId);
       setMatchesViewed((prev) => prev + 1);
+      setViewedProfileIds((prev) => [options.profileId!, ...prev.filter((id) => id !== options.profileId)]);
+      if (getUserToken()) {
+        api.recordViewedProfile(options.profileId).catch(() => {});
+      }
     }
     if (options?.chatId) {
       setSelectedChatId(options.chatId);
@@ -387,6 +448,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       showToast(exists ? 'Removed from Shortlist' : 'Added to My Shortlist');
       return exists ? prev.filter((id) => id !== profileId) : [...prev, profileId];
     });
+    if (getUserToken()) {
+      api.toggleShortlistApi(profileId).catch(() => {});
+    }
   };
 
   const blockProfile = (profileId: string) => {
@@ -400,15 +464,36 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const saveCurrentSearch = (name: string) => {
+    const summary = `Age ${filters.minAge}–${filters.maxAge} • ${filters.religion} • ${filters.city}`;
     const newSearch: SavedSearch = {
       id: `ss-${Date.now()}`,
       name,
-      summary: `Age ${filters.minAge}–${filters.maxAge} • ${filters.religion} • ${filters.city}`,
+      summary,
       filters: { ...filters },
       createdAt: 'Just now',
     };
     setSavedSearches((prev) => [newSearch, ...prev]);
+    if (getUserToken()) {
+      api.createSavedSearch({ name, summary, filters }).then((res) => {
+        if (res?.savedSearch) {
+          setSavedSearches((prev) => [res.savedSearch, ...prev.filter((s) => s.id !== newSearch.id)]);
+        }
+      }).catch(() => {});
+    }
     showToast('Search filter saved!');
+  };
+
+  const deleteSavedSearch = (id: string) => {
+    setSavedSearches((prev) => prev.filter((s) => s.id !== id));
+    if (getUserToken()) {
+      api.deleteSavedSearch(id).catch(() => {});
+    }
+    showToast('Saved search deleted');
+  };
+
+  const openCheckout = (planId: PlanTier) => {
+    setCheckoutPlanId(planId);
+    navigate('checkout');
   };
 
   const sendInterest = (profileId: string) => {
@@ -648,6 +733,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setFilters,
         savedSearches,
         saveCurrentSearch,
+        deleteSavedSearch,
+        viewedProfileIds,
+        religions,
+        recentDbProfiles,
+        refreshMatchesFromDb,
+        checkoutPlanId,
+        openCheckout,
         interests,
         sendInterest,
         respondInterest,

@@ -22,10 +22,10 @@ declare global {
 }
 
 export const SubscriptionsScreen: React.FC = () => {
-  const { plans, currentPlan, upgradePlan, navigate, showToast, sections, onboarding } = useApp();
+  const { plans, currentPlan, upgradePlan, navigate, openCheckout, showToast, sections } = useApp();
   const [selectedPlan, setSelectedPlan] = useState<PlanTier>('gold');
   const [agreed, setAgreed] = useState(true);
-  const [processing, setProcessing] = useState(false);
+  const [processing] = useState(false);
   const [receipt, setReceipt] = useState<{
     plan: PlanTier;
     orderId: string;
@@ -75,77 +75,7 @@ export const SubscriptionsScreen: React.FC = () => {
       navigate('home');
       return;
     }
-
-    setProcessing(true);
-    try {
-      const order = await api.createRazorpayOrder({
-        planId: selectedPlan,
-        memberId: 'SS1245689',
-        memberName: onboarding.fullName || 'Anjali',
-      });
-
-      if (!window.Razorpay) {
-        throw new Error('Razorpay Checkout script not loaded');
-      }
-
-      const rzp = new window.Razorpay({
-        key: order.keyId,
-        amount: order.amount,
-        currency: order.currency,
-        name: 'Sweet Souls Matrimony',
-        description: `${order.planName} Plan (${chosen.validityLabel})`,
-        order_id: order.orderId,
-        prefill: {
-          name: onboarding.fullName || 'Anjali',
-          email: 'anjali@sweetsouls.in',
-          contact: '9840123456',
-        },
-        theme: { color: '#ec0075' },
-        handler: async (response: {
-          razorpay_order_id: string;
-          razorpay_payment_id: string;
-          razorpay_signature: string;
-        }) => {
-          try {
-            const verifyRes = await api.verifyRazorpayPayment({
-              ...response,
-              method: 'UPI',
-            });
-            if (verifyRes.verified) {
-              upgradePlan(selectedPlan, 'UPI');
-              setReceipt({
-                plan: selectedPlan,
-                orderId: response.razorpay_order_id,
-                paymentId: response.razorpay_payment_id,
-                amount: chosen.price,
-              });
-            } else {
-              showToast('Payment signature verification failed');
-            }
-          } catch (err: any) {
-            showToast(err.message || 'Payment verification failed');
-          } finally {
-            setProcessing(false);
-          }
-        },
-        modal: {
-          ondismiss: () => {
-            setProcessing(false);
-            showToast('Payment cancelled');
-          },
-        },
-      });
-
-      rzp.on('payment.failed', (resp: any) => {
-        setProcessing(false);
-        showToast(resp?.error?.description || 'Payment failed');
-      });
-
-      rzp.open();
-    } catch (err: any) {
-      setProcessing(false);
-      showToast(err.message || 'Unable to start Razorpay checkout');
-    }
+    openCheckout(selectedPlan);
   };
 
   return (

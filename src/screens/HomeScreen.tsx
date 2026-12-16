@@ -44,6 +44,8 @@ export const HomeScreen: React.FC = () => {
     platformSettings,
     setShowSwipeModal,
     currentUser,
+    recentDbProfiles,
+    onboarding,
   } = useApp();
 
   const homeSec = sections.home_dashboard?.fields || {};
@@ -52,9 +54,32 @@ export const HomeScreen: React.FC = () => {
   const showBanner = bannerSec ? bannerSec.enabled : true;
 
   const activePlanObj = plans.find((p) => p.id === currentPlan) || plans[0];
-  const recommended = profiles
-    .filter((p) => !blockedIds.includes(p.id) && p.status !== 'Blocked')
-    .slice(0, 6);
+
+  // Religion & Caste Matching Algorithm
+  const userReligion = currentUser?.profile?.religion || onboarding.religion;
+  const userCaste = currentUser?.profile?.caste || onboarding.caste;
+  const willingAnyCaste = currentUser?.profile?.willingAnyCaste ?? onboarding.willingAnyCaste ?? false;
+
+  const filterByReligionAndCaste = (list: typeof profiles, strictReligion = false) =>
+    list.filter((p) => {
+      if (blockedIds.includes(p.id) || p.status === 'Blocked') return false;
+      if (currentUser && p.id === currentUser.id) return false;
+      if (strictReligion && userReligion && p.religion && p.religion.toLowerCase() !== userReligion.toLowerCase()) {
+        return false;
+      }
+      if (!willingAnyCaste && userCaste && !userCaste.toLowerCase().includes('caste no bar')) {
+        if (p.caste && p.caste.toLowerCase() !== userCaste.toLowerCase() && !p.caste.toLowerCase().includes('caste no bar')) {
+          return false;
+        }
+      }
+      return true;
+    });
+
+  const recommended = filterByReligionAndCaste(profiles).slice(0, 6);
+  const recentProfiles = (recentDbProfiles.length > 0
+    ? filterByReligionAndCaste(recentDbProfiles, true)
+    : filterByReligionAndCaste(profiles)
+  ).slice(0, 8);
 
   const contactQuotaTotal = currentPlan === 'free' ? 10 : activePlanObj.limits.contactViews;
   const contactViewsLeft = Math.max(0, contactQuotaTotal - contactViewsUsed);
@@ -279,7 +304,7 @@ export const HomeScreen: React.FC = () => {
                 >
                   <div>
                     <div className="relative h-28 rounded-xl overflow-hidden">
-                      <img src={member.photos[0]} alt={member.name} className="w-full h-full object-cover" />
+                      <img src={member.photos[0] || PHOTOS.anjali} alt={member.name} className="w-full h-full object-cover" />
                       {idx === 0 && (
                         <span className="absolute top-1.5 left-1.5 bg-sweet-btn text-white text-[9px] font-bold px-2 py-0.5 rounded-full flex items-center gap-0.5">
                           <Sparkles className="w-2.5 h-2.5" /> Today&apos;s Match
@@ -291,6 +316,7 @@ export const HomeScreen: React.FC = () => {
                           e.stopPropagation();
                           toggleShortlist(member.id);
                         }}
+                        aria-label="Favorite profile"
                         className="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-white/95 shadow flex items-center justify-center"
                       >
                         <Heart className={`w-3.5 h-3.5 ${isFav ? 'text-[#ec0075] fill-[#ec0075]' : 'text-[#ec0075]'}`} />
@@ -315,14 +341,111 @@ export const HomeScreen: React.FC = () => {
                     </div>
                   </div>
 
-                  <div className="mt-2 py-1.5 rounded-full bg-pink-50 text-[#ec0075] text-[10px] font-extrabold text-center flex items-center justify-center gap-1">
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      navigate('profile-detail', { profileId: member.id });
+                    }}
+                    className="mt-2 py-1.5 rounded-full bg-sweet-btn text-white text-[10px] font-extrabold text-center flex items-center justify-center gap-1 shadow-xs"
+                  >
                     <span>View Profile</span>
                     <ArrowRight className="w-3 h-3" />
-                  </div>
+                  </button>
                 </div>
               );
             })}
           </div>
+        </div>
+
+        {/* Recent Profiles Section */}
+        <div className="pt-2">
+          <div className="flex items-center justify-between mb-2.5">
+            <h2 className="text-[15px] font-extrabold text-[#0c1f57] flex items-center gap-1.5">
+              <Sparkles className="w-4 h-4 text-[#ec0075]" />
+              <span>Recent Profiles</span>
+              {!willingAnyCaste && userCaste && (
+                <span className="text-[10px] font-bold bg-pink-50 text-[#ec0075] px-2 py-0.5 rounded-full">
+                  {userCaste}
+                </span>
+              )}
+            </h2>
+            <button
+              onClick={() => navigate('matches')}
+              className="text-xs font-bold text-[#ec0075] inline-flex items-center gap-0.5 hover:underline"
+            >
+              <span>See All</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+
+          {recentProfiles.length === 0 ? (
+            <div className="bg-white/90 rounded-2xl p-5 text-center border border-pink-100">
+              <p className="text-xs font-bold text-[#0c1f57]">
+                No matching recent profiles for {userReligion || 'your preference'}{!willingAnyCaste && userCaste ? ` (${userCaste})` : ''}.
+              </p>
+              <p className="text-[11px] text-[#0c1f57]/60 mt-1">
+                Enable &quot;Willing to marry from any caste&quot; in Preferences to see more profiles.
+              </p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 gap-2.5">
+              {recentProfiles.map((member) => {
+                const isFav = shortlistedIds.includes(member.id);
+                return (
+                  <div
+                    key={`recent-${member.id}`}
+                    onClick={() => navigate('profile-detail', { profileId: member.id })}
+                    className="bg-white/95 rounded-2xl p-2.5 shadow-sm border border-pink-100/80 flex flex-col justify-between cursor-pointer"
+                  >
+                    <div>
+                      <div className="relative h-28 rounded-xl overflow-hidden">
+                        <img src={member.photos[0] || PHOTOS.anjali} alt={member.name} className="w-full h-full object-cover" />
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            toggleShortlist(member.id);
+                          }}
+                          aria-label="Save to My Shortlist"
+                          className="absolute top-1.5 right-1.5 w-7 h-7 rounded-full bg-white/95 shadow flex items-center justify-center"
+                        >
+                          <Heart className={`w-3.5 h-3.5 ${isFav ? 'text-[#ec0075] fill-[#ec0075]' : 'text-[#ec0075]'}`} />
+                        </button>
+                      </div>
+                      <div className="pt-2 space-y-0.5">
+                        <div className="flex items-center gap-1">
+                          <span className="text-xs font-extrabold text-[#0c1f57] truncate">{member.name}</span>
+                          {member.verified && <BadgeCheck className="w-3.5 h-3.5 text-white fill-emerald-500 shrink-0" />}
+                        </div>
+                        <p className="text-[10px] font-semibold text-[#0c1f57]/75 truncate">
+                          {member.age} Yrs • {member.city}
+                        </p>
+                        <p className="text-[10px] font-semibold text-[#ec0075] truncate">
+                          {member.religion} • {member.caste || 'General'}
+                        </p>
+                        <p className="text-[10px] font-medium text-[#0c1f57]/70 truncate">
+                          {member.education} • {member.profession}
+                        </p>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        navigate('profile-detail', { profileId: member.id });
+                      }}
+                      className="mt-2 w-full py-1.5 rounded-full bg-sweet-btn text-white text-[10px] font-extrabold flex items-center justify-center gap-1 shadow-xs"
+                    >
+                      <span>View Profile</span>
+                      <ArrowRight className="w-3 h-3" />
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
       </main>
     </div>
