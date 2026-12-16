@@ -26,7 +26,7 @@ export const BottomNav: React.FC = () => {
 
   return (
     <nav className="fixed sm:sticky bottom-0 left-0 right-0 z-40 px-3 pb-2.5 pt-1.5 bg-gradient-to-t from-[#fdf4fa] via-[#fdf4fa]/95 to-transparent shrink-0 pointer-events-none">
-      <div className="max-w-[420px] mx-auto bg-white rounded-[22px] shadow-[0_6px_28px_rgba(12,31,87,0.14)] border border-pink-100/90 px-2 py-1.5 flex items-center justify-between pointer-events-auto">
+      <div className="max-w-[420px] lg:max-w-xl mx-auto bg-white rounded-[22px] shadow-[0_6px_28px_rgba(12,31,87,0.14)] border border-pink-100/90 px-2 lg:px-4 py-1.5 flex items-center justify-between pointer-events-auto">
         {items.map((item) => {
           const Icon = item.icon;
           const active =

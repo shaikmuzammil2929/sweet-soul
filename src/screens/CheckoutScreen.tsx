@@ -199,7 +199,7 @@ export const CheckoutScreen: React.FC = () => {
     <div className="flex flex-col min-h-[100dvh] sm:min-h-[780px] bg-white">
       <BrandHeader leftAction="back" />
 
-      <main className="flex-1 px-4 pb-24 space-y-4 overflow-y-auto">
+      <main className="flex-1 px-4 lg:px-8 pb-24 space-y-4 overflow-y-auto max-w-3xl w-full mx-auto">
         <div className="flex items-center justify-between pt-1">
           <div>
             <h1 className="text-xl font-extrabold text-[#0c1f57]">Secure Checkout</h1>

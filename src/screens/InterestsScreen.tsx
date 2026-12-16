@@ -75,7 +75,7 @@ export const InterestsScreen: React.FC = () => {
         </div>
 
         {/* Cards */}
-        <div className="space-y-3">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
           {activeList.map((req) => {
             const member = profiles.find((p) => p.id === req.profileId) || profiles[0];
             return (

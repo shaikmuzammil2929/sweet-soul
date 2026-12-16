@@ -166,115 +166,121 @@ export const HomeScreen: React.FC = () => {
         </svg>
       </div>
 
-      <main className="flex-1 px-4 -mt-5 pb-24 space-y-3.5 relative z-10 overflow-y-auto">
-        {/* Glassy Profile Completeness Card */}
-        <button
-          onClick={() => navigate('my-profile')}
-          className="w-full bg-white/85 backdrop-blur-md rounded-[22px] p-3.5 shadow-[0_8px_24px_rgba(12,31,87,0.08)] border border-white flex items-center gap-3 text-left active:scale-[0.99] transition"
-        >
-          <CircularProgress percent={profileCompleteness} size={64} strokeWidth={6} />
-          <div className="flex-1 min-w-0">
-            <div className="flex items-center gap-1.5">
-              <h2 className="text-[15px] font-extrabold text-[#0c1f57]">
-                {homeSec.completenessTitle || 'Profile Completeness'}
-              </h2>
-              <CheckCircle2 className="w-4 h-4 text-emerald-500 fill-emerald-500/15 shrink-0" />
-            </div>
-            <p className="text-[11px] text-[#0c1f57]/70 font-medium mt-0.5 leading-snug">
-              {homeSec.completenessSubtitle || 'Your profile is complete! Get better matches and more responses.'}
-            </p>
-          </div>
-          <div className="w-11 h-11 rounded-2xl bg-purple-50 text-purple-600 flex items-center justify-center shrink-0">
-            <ClipboardCheck className="w-6 h-6" />
-          </div>
-        </button>
-
-        {/* 3 Glassy Stat Pills */}
-        <div className="grid grid-cols-3 gap-2.5">
-          <div className="bg-white/80 backdrop-blur-md rounded-2xl p-2.5 shadow-sm border border-white flex items-center gap-2">
-            <div className="w-8 h-8 rounded-full bg-pink-100 text-[#ec0075] flex items-center justify-center shrink-0">
-              <Users className="w-4 h-4" />
-            </div>
-            <div className="min-w-0">
-              <div className="text-xs font-extrabold text-[#0c1f57] leading-tight">{matchesViewed} / 50</div>
-              <div className="text-[10px] font-semibold text-[#0c1f57]/65 truncate">Matches Viewed</div>
-            </div>
-          </div>
-
-          <div className="bg-white/80 backdrop-blur-md rounded-2xl p-2.5 shadow-sm border border-white flex items-center gap-2">
-            <div className="w-8 h-8 rounded-full bg-blue-100 text-[#0a4bb5] flex items-center justify-center shrink-0">
-              <Eye className="w-4 h-4" />
-            </div>
-            <div className="min-w-0">
-              <div className="text-xs font-extrabold text-[#0c1f57] leading-tight">{contactViewsLeft} / {contactQuotaTotal}</div>
-              <div className="text-[10px] font-semibold text-[#0c1f57]/65 truncate">Contact Views</div>
-            </div>
-          </div>
-
-          <div className="bg-white/80 backdrop-blur-md rounded-2xl p-2.5 shadow-sm border border-white flex items-center gap-2">
-            <div className="w-8 h-8 rounded-full bg-purple-100 text-purple-600 flex items-center justify-center shrink-0">
-              <Heart className="w-4 h-4" />
-            </div>
-            <div className="min-w-0">
-              <div className="text-xs font-extrabold text-[#0c1f57] leading-tight">{sentInterestsCount}</div>
-              <div className="text-[10px] font-semibold text-[#0c1f57]/65 truncate">Interests Sent</div>
-            </div>
-          </div>
-        </div>
-
-        {/* Upgrade to Gold Banner */}
-        {showBanner && (
-          <div className="relative bg-sweet-upgrade rounded-[22px] p-4 text-white shadow-lg shadow-indigo-900/20 overflow-hidden">
-            <div className="relative z-10 max-w-[68%]">
-              <div className="flex items-center gap-1.5">
-                <Crown className="w-5 h-5 text-amber-300 fill-amber-300" />
-                <h3 className="text-[17px] font-extrabold tracking-tight">
-                  {currentPlan === 'gold' || currentPlan === 'platinum'
-                    ? `${activePlanObj.name} Member Active`
-                    : bannerFields.heading || 'Upgrade to Gold'}
-                </h3>
+      <main className="flex-1 px-4 lg:px-8 -mt-5 pb-24 space-y-4 relative z-10 overflow-y-auto">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+          <div className="lg:col-span-7 flex flex-col gap-3.5 justify-between">
+            {/* Glassy Profile Completeness Card */}
+            <button
+              onClick={() => navigate('my-profile')}
+              className="w-full bg-white/85 backdrop-blur-md rounded-[22px] p-3.5 shadow-[0_8px_24px_rgba(12,31,87,0.08)] border border-white flex items-center gap-3 text-left active:scale-[0.99] transition"
+            >
+              <CircularProgress percent={profileCompleteness} size={64} strokeWidth={6} />
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center gap-1.5">
+                  <h2 className="text-[15px] font-extrabold text-[#0c1f57]">
+                    {homeSec.completenessTitle || 'Profile Completeness'}
+                  </h2>
+                  <CheckCircle2 className="w-4 h-4 text-emerald-500 fill-emerald-500/15 shrink-0" />
+                </div>
+                <p className="text-[11px] text-[#0c1f57]/70 font-medium mt-0.5 leading-snug">
+                  {homeSec.completenessSubtitle || 'Your profile is complete! Get better matches and more responses.'}
+                </p>
               </div>
-              <p className="text-xs text-white/85 mt-1 leading-relaxed">
-                {bannerFields.description || 'Unlock full access to more matches, chat, and exclusive benefits.'}
-              </p>
-              <button
-                onClick={() => navigate('subscriptions')}
-                className="mt-3 bg-gradient-to-r from-amber-300 to-amber-400 text-[#0c1f57] text-xs font-extrabold px-4 py-2 rounded-full shadow-md inline-flex items-center gap-1.5 active:scale-95 transition"
-              >
-                <span>{currentPlan === 'free' ? bannerFields.ctaText || 'Upgrade Now' : 'Manage Plan'}</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </button>
-            </div>
-            <div className="absolute right-3 bottom-2 w-24 h-24 flex items-center justify-center pointer-events-none">
-              <div className="absolute inset-0 bg-amber-400/20 blur-xl rounded-full" />
-              <Crown className="w-20 h-20 text-amber-300 fill-amber-400 drop-shadow-[0_6px_12px_rgba(0,0,0,0.35)]" />
+              <div className="w-11 h-11 rounded-2xl bg-purple-50 text-purple-600 flex items-center justify-center shrink-0">
+                <ClipboardCheck className="w-6 h-6" />
+              </div>
+            </button>
+
+            {/* 3 Glassy Stat Pills */}
+            <div className="grid grid-cols-3 gap-2.5">
+              <div className="bg-white/80 backdrop-blur-md rounded-2xl p-2.5 shadow-sm border border-white flex items-center gap-2">
+                <div className="w-8 h-8 rounded-full bg-pink-100 text-[#ec0075] flex items-center justify-center shrink-0">
+                  <Users className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-xs font-extrabold text-[#0c1f57] leading-tight">{matchesViewed} / 50</div>
+                  <div className="text-[10px] font-semibold text-[#0c1f57]/65 truncate">Matches Viewed</div>
+                </div>
+              </div>
+
+              <div className="bg-white/80 backdrop-blur-md rounded-2xl p-2.5 shadow-sm border border-white flex items-center gap-2">
+                <div className="w-8 h-8 rounded-full bg-blue-100 text-[#0a4bb5] flex items-center justify-center shrink-0">
+                  <Eye className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-xs font-extrabold text-[#0c1f57] leading-tight">{contactViewsLeft} / {contactQuotaTotal}</div>
+                  <div className="text-[10px] font-semibold text-[#0c1f57]/65 truncate">Contact Views</div>
+                </div>
+              </div>
+
+              <div className="bg-white/80 backdrop-blur-md rounded-2xl p-2.5 shadow-sm border border-white flex items-center gap-2">
+                <div className="w-8 h-8 rounded-full bg-purple-100 text-purple-600 flex items-center justify-center shrink-0">
+                  <Heart className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-xs font-extrabold text-[#0c1f57] leading-tight">{sentInterestsCount}</div>
+                  <div className="text-[10px] font-semibold text-[#0c1f57]/65 truncate">Interests Sent</div>
+                </div>
+              </div>
             </div>
           </div>
-        )}
 
-        {/* 5 Glassy Quick Action Tiles */}
-        <div className="grid grid-cols-5 gap-2">
-          {[
-            { label: 'Advanced Search', icon: Search, color: 'text-[#ec0075]', action: () => navigate('matches') },
-            { label: 'Today Swipe', icon: UserPlus, color: 'text-purple-600', action: () => setShowSwipeModal(true) },
-            { label: 'My Shortlist', icon: Star, color: 'text-amber-500', action: () => navigate('matches') },
-            { label: 'Saved Searches', icon: Bookmark, color: 'text-[#0a4bb5]', action: () => navigate('matches') },
-            { label: 'Filters', icon: Filter, color: 'text-[#ec0075]', action: () => navigate('matches') },
-          ].map((tile) => {
-            const Icon = tile.icon;
-            return (
-              <button
-                key={tile.label}
-                onClick={tile.action}
-                className="bg-white/85 backdrop-blur-md rounded-2xl py-2.5 px-1 shadow-xs border border-white flex flex-col items-center justify-center gap-1 active:scale-95 transition"
-              >
-                <Icon className={`w-5 h-5 ${tile.color}`} />
-                <span className="text-[10px] font-bold text-[#0c1f57] leading-tight text-center">
-                  {tile.label}
-                </span>
-              </button>
-            );
-          })}
+          <div className="lg:col-span-5 flex flex-col gap-3.5 justify-between">
+            {/* Upgrade to Gold Banner */}
+            {showBanner && (
+              <div className="relative bg-sweet-upgrade rounded-[22px] p-4 text-white shadow-lg shadow-indigo-900/20 overflow-hidden flex-1 flex flex-col justify-center">
+                <div className="relative z-10 max-w-[68%]">
+                  <div className="flex items-center gap-1.5">
+                    <Crown className="w-5 h-5 text-amber-300 fill-amber-300" />
+                    <h3 className="text-[17px] font-extrabold tracking-tight">
+                      {currentPlan === 'gold' || currentPlan === 'platinum'
+                        ? `${activePlanObj.name} Member Active`
+                        : bannerFields.heading || 'Upgrade to Gold'}
+                    </h3>
+                  </div>
+                  <p className="text-xs text-white/85 mt-1 leading-relaxed">
+                    {bannerFields.description || 'Unlock full access to more matches, chat, and exclusive benefits.'}
+                  </p>
+                  <button
+                    onClick={() => navigate('subscriptions')}
+                    className="mt-3 bg-gradient-to-r from-amber-300 to-amber-400 text-[#0c1f57] text-xs font-extrabold px-4 py-2 rounded-full shadow-md inline-flex items-center gap-1.5 active:scale-95 transition"
+                  >
+                    <span>{currentPlan === 'free' ? bannerFields.ctaText || 'Upgrade Now' : 'Manage Plan'}</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+                <div className="absolute right-3 bottom-2 w-24 h-24 flex items-center justify-center pointer-events-none">
+                  <div className="absolute inset-0 bg-amber-400/20 blur-xl rounded-full" />
+                  <Crown className="w-20 h-20 text-amber-300 fill-amber-400 drop-shadow-[0_6px_12px_rgba(0,0,0,0.35)]" />
+                </div>
+              </div>
+            )}
+
+            {/* 5 Glassy Quick Action Tiles */}
+            <div className="grid grid-cols-5 gap-2">
+              {[
+                { label: 'Advanced Search', icon: Search, color: 'text-[#ec0075]', action: () => navigate('matches') },
+                { label: 'Today Swipe', icon: UserPlus, color: 'text-purple-600', action: () => setShowSwipeModal(true) },
+                { label: 'My Shortlist', icon: Star, color: 'text-amber-500', action: () => navigate('matches') },
+                { label: 'Saved Searches', icon: Bookmark, color: 'text-[#0a4bb5]', action: () => navigate('matches') },
+                { label: 'Filters', icon: Filter, color: 'text-[#ec0075]', action: () => navigate('matches') },
+              ].map((tile) => {
+                const Icon = tile.icon;
+                return (
+                  <button
+                    key={tile.label}
+                    onClick={tile.action}
+                    className="bg-white/85 backdrop-blur-md rounded-2xl py-2.5 px-1 shadow-xs border border-white flex flex-col items-center justify-center gap-1 active:scale-95 transition hover:border-pink-200"
+                  >
+                    <Icon className={`w-5 h-5 ${tile.color}`} />
+                    <span className="text-[10px] font-bold text-[#0c1f57] leading-tight text-center">
+                      {tile.label}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
         </div>
 
         {/* Recommended Matches for You */}

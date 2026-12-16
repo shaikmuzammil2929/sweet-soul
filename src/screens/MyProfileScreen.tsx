@@ -150,7 +150,7 @@ export const MyProfileScreen: React.FC = () => {
     <div className="flex flex-col min-h-[100dvh] sm:min-h-[780px] bg-sweet-canvas">
       <BrandHeader leftAction="back" />
 
-      <main className="flex-1 px-4 pb-24 space-y-3.5 overflow-y-auto">
+      <main className="flex-1 px-4 lg:px-8 pb-24 space-y-3.5 overflow-y-auto max-w-4xl w-full mx-auto">
         {/* Glassy Profile Header Card */}
         <div className="bg-white/90 backdrop-blur-md rounded-[24px] p-4 shadow-[0_6px_22px_rgba(12,31,87,0.06)] border border-white flex items-center gap-3">
           <label className="relative w-16 h-16 shrink-0 cursor-pointer group">

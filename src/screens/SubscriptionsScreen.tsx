@@ -82,24 +82,24 @@ export const SubscriptionsScreen: React.FC = () => {
     <div className="flex flex-col min-h-[100dvh] sm:min-h-[780px] bg-sweet-canvas">
       <BrandHeader leftAction="back" />
 
-      <div className="flex-1 px-4 pb-24 space-y-2.5 overflow-y-auto">
-        <div className="text-center">
+      <div className="flex-1 px-4 lg:px-8 pb-24 space-y-4 overflow-y-auto">
+        <div className="text-center pt-1">
           <div className="inline-flex items-center justify-center gap-2">
             <Crown className="w-5 h-5 text-amber-400 fill-amber-400" />
-            <h1 className="text-[20px] font-extrabold text-[#0c1f57]">
+            <h1 className="text-[20px] lg:text-2xl font-extrabold text-[#0c1f57]">
               {sec.pageTitle || 'Subscription Plans'}
             </h1>
           </div>
           <h2 className="text-[15px] font-extrabold text-[#0c1f57] mt-0.5">
             {sec.heading || 'Choose a Plan that Suits You'}
           </h2>
-          <p className="text-[11px] font-medium text-[#0c1f57]/75">
+          <p className="text-[11px] lg:text-xs font-medium text-[#0c1f57]/75">
             {sec.subtitle || 'Unlock more features and find your perfect match faster.'}
           </p>
         </div>
 
         {/* Plan Cards */}
-        <div className="space-y-2.5">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
           {plans
             .filter((p) => p.active)
             .map((plan) => {

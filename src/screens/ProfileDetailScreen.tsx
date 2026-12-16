@@ -87,7 +87,7 @@ export const ProfileDetailScreen: React.FC = () => {
     <div className="flex flex-col min-h-[100dvh] sm:min-h-[780px] bg-sweet-canvas">
       <BrandHeader leftAction="back" />
 
-      <div className="flex-1 px-4 pb-24 space-y-3 overflow-y-auto">
+      <div className="flex-1 px-4 lg:px-8 pb-24 space-y-3 overflow-y-auto max-w-4xl w-full mx-auto">
         {/* Sub-toolbar matching image copy 6.png */}
         <div className="relative flex items-center justify-between py-0.5">
           <button
@@ -143,7 +143,7 @@ export const ProfileDetailScreen: React.FC = () => {
         {/* Hero Photo Gallery */}
         <div
           onClick={() => setPhotoIdx((i) => (i + 1) % member.photos.length)}
-          className="relative h-56 rounded-[24px] overflow-hidden shadow-md cursor-pointer group"
+          className="relative h-56 md:h-80 rounded-[24px] overflow-hidden shadow-md cursor-pointer group"
         >
           <img
             src={member.photos[photoIdx]}
