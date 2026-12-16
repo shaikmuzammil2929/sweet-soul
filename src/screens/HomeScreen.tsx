@@ -389,7 +389,7 @@ export const HomeScreen: React.FC = () => {
               </p>
             </div>
           ) : (
-            <div className="grid grid-cols-2 gap-2.5">
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
               {recentProfiles.map((member) => {
                 const isFav = shortlistedIds.includes(member.id);
                 return (

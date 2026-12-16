@@ -86,14 +86,14 @@ const AppRouter: React.FC = () => {
   ];
 
   return (
-    <div className="min-h-[100dvh] w-full bg-gradient-to-br from-[#e7effd] via-[#f7e9f6] to-[#fce7f3] sm:py-6 sm:px-4 flex flex-col items-center justify-center">
-      {/* Desktop Screen Switcher Pill Bar (hidden on mobile phones for native look) */}
-      <div className="hidden lg:flex items-center gap-1.5 mb-4 bg-white/85 backdrop-blur-md px-3 py-1.5 rounded-full shadow-sm border border-pink-100">
+    <div className="min-h-[100dvh] w-full bg-gradient-to-br from-[#e7effd] via-[#f7e9f6] to-[#fce7f3] lg:py-4 lg:px-4 flex flex-col items-center">
+      {/* Desktop Quick Navigation Bar */}
+      <div className="hidden lg:flex items-center gap-1.5 mb-3 bg-white/90 backdrop-blur-md px-3 py-1.5 rounded-full shadow-sm border border-pink-100 sticky top-3 z-40">
         {quickNav.map((item) => (
           <button
             key={item.id}
             onClick={() => navigate(item.id)}
-            className={`px-3 py-1 rounded-full text-xs font-bold transition ${
+            className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition ${
               screen === item.id
                 ? 'bg-sweet-btn text-white shadow-xs'
                 : 'text-[#0c1f57]/75 hover:bg-pink-50 hover:text-[#ec0075]'
@@ -104,8 +104,8 @@ const AppRouter: React.FC = () => {
         ))}
       </div>
 
-      {/* Responsive Mobile-First App Frame */}
-      <div className="relative w-full sm:max-w-[420px] min-h-[100dvh] sm:min-h-[780px] sm:max-h-[860px] bg-sweet-canvas sm:rounded-[38px] sm:shadow-[0_24px_60px_rgba(12,31,87,0.18)] sm:border-[6px] sm:border-white overflow-x-hidden overflow-y-auto no-scrollbar flex flex-col">
+      {/* Responsive Mobile + Desktop App Container */}
+      <div className="relative w-full max-w-6xl min-h-[100dvh] lg:min-h-[calc(100dvh-5.5rem)] bg-sweet-canvas lg:rounded-[28px] lg:shadow-[0_24px_60px_rgba(12,31,87,0.14)] lg:border lg:border-white overflow-x-hidden flex flex-col">
         {renderScreen()}
         {screen !== 'splash' && screen !== 'auth' && screen !== 'onboarding' && <BottomNav />}
         <TodayMatchesSwipeModal />

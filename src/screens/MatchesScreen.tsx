@@ -268,7 +268,7 @@ export const MatchesScreen: React.FC = () => {
             ))}
           </div>
         ) : (
-          <div className={viewMode === 'grid' ? 'grid grid-cols-2 gap-3' : 'space-y-3'}>
+          <div className={viewMode === 'grid' ? 'grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3' : 'space-y-3'}>
             {filteredProfiles.map((member, idx) => {
               const isFav = shortlistedIds.includes(member.id);
               const sent = interests.some((i) => i.profileId === member.id);

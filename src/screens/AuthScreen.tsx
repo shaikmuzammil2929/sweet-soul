@@ -495,7 +495,7 @@ export const AuthScreen: React.FC = () => {
   }
 
   return (
-    <div className="relative flex flex-col min-h-[100dvh] sm:min-h-[780px] bg-sweet-canvas overflow-hidden">
+    <div className="relative flex flex-col min-h-[100dvh] lg:min-h-[760px] md:max-w-lg md:mx-auto md:my-6 md:rounded-[32px] md:shadow-2xl md:border md:border-pink-100 bg-sweet-canvas overflow-hidden">
       {/* Top Wave Header with Logo */}
       <div className="relative bg-sweet-header pt-4 pb-8 px-4 flex justify-center items-center z-20">
         <div className="bg-white/95 backdrop-blur-sm px-4 py-1.5 rounded-full shadow-md border border-white/60">
