@@ -57,7 +57,7 @@ db.exec(`
     logo_url TEXT NOT NULL,
     favicon_url TEXT NOT NULL,
     seo_description TEXT NOT NULL,
-    launch_mode_enabled INTEGER NOT NULL DEFAULT 0,
+    launch_mode_enabled INTEGER NOT NULL DEFAULT 1,
     launch_date TEXT DEFAULT '',
     launch_countdown_seconds INTEGER NOT NULL DEFAULT 3,
     launch_animation_enabled INTEGER NOT NULL DEFAULT 1,

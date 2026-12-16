@@ -63,34 +63,44 @@ export const LaunchEntranceModal: React.FC<{
 
   return (
     <div
-      className="fixed inset-0 z-[100] flex items-center justify-center overflow-hidden select-none"
+      className="fixed inset-0 z-[100] flex items-center justify-center overflow-hidden select-none pointer-events-auto"
       role="dialog"
       aria-label="Sweet Soul Launch Entrance"
     >
-      {/* Left & Right Velvet Curtains */}
+      {/* Left Pink Velvet Curtain */}
       <div
-        className={`absolute inset-y-0 left-0 w-1/2 bg-gradient-to-br from-[#06184c] via-[#34115e] to-[#7a0a54] transition-transform duration-1000 ease-in-out ${
+        style={{
+          backgroundImage:
+            'repeating-linear-gradient(90deg, rgba(255,255,255,0.10) 0px, rgba(255,255,255,0.02) 18px, rgba(130,0,65,0.22) 34px, rgba(255,255,255,0.08) 52px), linear-gradient(135deg, #ff4fa3 0%, #ec0075 48%, #b30059 100%)',
+        }}
+        className={`absolute inset-y-0 left-0 w-1/2 border-r-4 border-pink-200/80 shadow-[12px_0_40px_rgba(180,0,90,0.45)] transition-transform duration-[1100ms] ease-in-out ${
           curtainOpen ? '-translate-x-full' : 'translate-x-0'
         }`}
       />
+
+      {/* Right Pink Velvet Curtain */}
       <div
-        className={`absolute inset-y-0 right-0 w-1/2 bg-gradient-to-bl from-[#06184c] via-[#34115e] to-[#7a0a54] transition-transform duration-1000 ease-in-out ${
+        style={{
+          backgroundImage:
+            'repeating-linear-gradient(90deg, rgba(255,255,255,0.10) 0px, rgba(255,255,255,0.02) 18px, rgba(130,0,65,0.22) 34px, rgba(255,255,255,0.08) 52px), linear-gradient(225deg, #ff4fa3 0%, #ec0075 48%, #b30059 100%)',
+        }}
+        className={`absolute inset-y-0 right-0 w-1/2 border-l-4 border-pink-200/80 shadow-[-12px_0_40px_rgba(180,0,90,0.45)] transition-transform duration-[1100ms] ease-in-out ${
           curtainOpen ? 'translate-x-full' : 'translate-x-0'
         }`}
       />
 
-      {/* Ambient Romantic Glow */}
+      {/* Center Grand Launch Content */}
       <div
-        className={`relative z-10 max-w-xl mx-4 text-center text-white space-y-5 transition-opacity duration-500 ${
-          curtainOpen ? 'opacity-0 scale-105' : 'opacity-100'
+        className={`relative z-10 max-w-xl mx-4 text-center text-white space-y-5 transition-all duration-500 ${
+          curtainOpen ? 'opacity-0 scale-110' : 'opacity-100 scale-100'
         }`}
       >
-        <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/15 backdrop-blur-md border border-white/25 text-xs font-bold tracking-wide">
-          <Sparkles className="w-3.5 h-3.5 text-amber-300" />
-          <span>GRAND LAUNCHING EXPERIENCE</span>
+        <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/20 backdrop-blur-md border border-pink-200/60 text-xs font-extrabold tracking-wide shadow-md">
+          <Sparkles className="w-3.5 h-3.5 text-amber-200" />
+          <span>GRAND LAUNCHING • SWEET SOUL</span>
         </div>
 
-        <div className="bg-white/95 rounded-3xl px-6 py-4 inline-block shadow-2xl border border-white">
+        <div className="bg-white/95 rounded-3xl px-6 py-4 inline-block shadow-2xl border-2 border-pink-200">
           <img
             src={platformSettings.logo_url || '/assets/logo.png'}
             alt="Sweet Soul Matrimony"
@@ -99,14 +109,14 @@ export const LaunchEntranceModal: React.FC<{
         </div>
 
         <div className="space-y-2">
-          <p className="text-xs md:text-sm font-semibold uppercase tracking-[0.2em] text-pink-200">
+          <p className="text-xs md:text-sm font-bold uppercase tracking-[0.2em] text-pink-100">
             Where Hearts Connect and Forever Begins
           </p>
-          <h1 className="text-2xl md:text-4xl font-extrabold leading-tight drop-shadow">
+          <h1 className="text-2xl md:text-4xl font-extrabold leading-tight drop-shadow-md">
             {announcement}
           </h1>
           {launchDate && (
-            <p className="text-xs text-white/80 font-medium">
+            <p className="text-xs text-pink-100 font-semibold">
               Launch Date: {launchDate}
             </p>
           )}
@@ -114,19 +124,19 @@ export const LaunchEntranceModal: React.FC<{
 
         {/* 1 - 2 - 3 Countdown */}
         <div className="flex flex-col items-center gap-2 pt-1">
-          <div className="w-24 h-24 rounded-full bg-white/15 backdrop-blur-md border-2 border-amber-300/80 flex items-center justify-center shadow-[0_0_40px_rgba(236,0,117,0.5)]">
-            <span className="text-5xl font-black text-amber-300">{count}</span>
+          <div className="w-24 h-24 rounded-full bg-white/20 backdrop-blur-md border-2 border-white/80 flex items-center justify-center shadow-[0_0_45px_rgba(255,255,255,0.45)]">
+            <span className="text-5xl font-black text-white drop-shadow">{count}</span>
           </div>
-          <div className="flex items-center gap-1.5 text-xs font-semibold text-pink-200">
-            <Heart className="w-3.5 h-3.5 fill-pink-400 text-pink-400" />
-            <span>Opening Sweet Soul Matrimony...</span>
+          <div className="flex items-center gap-1.5 text-xs font-bold text-pink-100">
+            <Heart className="w-3.5 h-3.5 fill-white text-white animate-pulse" />
+            <span>Launching Sweet Soul Matrimony...</span>
           </div>
         </div>
 
         <button
           type="button"
           onClick={finishLaunch}
-          className="inline-flex items-center gap-1.5 px-5 py-2 rounded-full bg-white/20 hover:bg-white/30 border border-white/35 text-xs font-bold text-white transition"
+          className="inline-flex items-center gap-1.5 px-5 py-2 rounded-full bg-white text-[#ec0075] hover:bg-pink-50 text-xs font-extrabold shadow-lg transition"
         >
           <span>Enter Now</span>
           <ArrowRight className="w-3.5 h-3.5" />
