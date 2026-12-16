@@ -98,6 +98,8 @@ export function buildFullUser(userId) {
       familyType: profile.family_type || 'Nuclear',
       diet: profile.diet || 'Vegetarian',
       aboutMe: profile.about_me || '',
+      hobbies: JSON.parse(profile.hobbies_json || '[]'),
+      interests: JSON.parse(profile.interests_json || '[]'),
       preferences: JSON.parse(profile.preferences_json || '{}'),
       privacy: JSON.parse(profile.privacy_json || '{"photoVisibility":"subscribers","profileVisible":true}'),
       notificationPrefs: JSON.parse(profile.notification_prefs_json || '{"email":true,"sms":true,"matches":true}'),

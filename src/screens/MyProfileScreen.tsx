@@ -224,16 +224,60 @@ export const MyProfileScreen: React.FC = () => {
         )}
 
         {previewMode ? (
-          <div className="bg-white rounded-2xl p-4 border border-pink-200 space-y-2">
+          <div className="bg-white rounded-2xl p-4 border border-pink-200 space-y-2.5">
             <p className="text-xs font-bold text-[#ec0075] uppercase">Public Profile Preview</p>
-            <p className="text-sm font-extrabold text-[#0c1f57]">{displayName} • {currentUser?.profile?.height || onboarding.height}</p>
+            <p className="text-sm font-extrabold text-[#0c1f57]">
+              {displayName} • {currentUser?.profile?.gender || onboarding.gender || 'Female'} • {currentUser?.profile?.height || onboarding.height}
+            </p>
+            <p className="text-[11px] font-bold text-[#ec0075]">
+              Profile created by {currentUser?.profile?.profileFor === 'Brother' || currentUser?.profile?.profileFor === 'Sister' ? 'Sibling' : currentUser?.profile?.profileFor === 'Son' || currentUser?.profile?.profileFor === 'Daughter' || currentUser?.profile?.profileFor === 'Father' || currentUser?.profile?.profileFor === 'Mother' ? 'Parent' : currentUser?.profile?.profileFor === 'Doctor' ? 'Authorized Representative' : currentUser?.profile?.profileFor || onboarding.profileFor || 'Myself'}
+            </p>
             <p className="text-xs text-[#0c1f57]/75">
               {currentUser?.profile?.education || onboarding.qualification} • {currentUser?.profile?.occupation || onboarding.occupation}
             </p>
             <p className="text-xs text-[#0c1f57]/80 pt-1">{currentUser?.profile?.aboutMe || onboarding.aboutMe}</p>
+            {((currentUser?.profile?.interests || currentUser?.profile?.hobbies || onboarding.interests) || []).length > 0 && (
+              <div className="flex flex-wrap gap-1.5 pt-1">
+                {(currentUser?.profile?.interests || currentUser?.profile?.hobbies || onboarding.interests || []).map((h: string) => (
+                  <span key={h} className="px-2.5 py-0.5 rounded-full bg-pink-50 text-[#ec0075] text-[10px] font-bold border border-pink-100">
+                    {h}
+                  </span>
+                ))}
+              </div>
+            )}
           </div>
         ) : (
           <>
+            {/* User Bio & Personal Details Summary */}
+            <div className="bg-white/95 rounded-2xl p-4 shadow-sm border border-white space-y-2">
+              <div className="flex items-center justify-between">
+                <h2 className="text-sm font-extrabold text-[#0c1f57]">My Bio &amp; Personal Info</h2>
+                <span className="px-2.5 py-0.5 rounded-full bg-pink-50 text-[#ec0075] text-[10px] font-extrabold border border-pink-100">
+                  Gender: {currentUser?.profile?.gender || onboarding.gender || 'Female'}
+                </span>
+              </div>
+              <p className="text-xs text-[#0c1f57]/80 leading-relaxed">
+                {currentUser?.profile?.aboutMe || onboarding.aboutMe || 'Add a short introduction in Edit Profile.'}
+              </p>
+              <div className="grid grid-cols-2 gap-2 text-[11px] pt-1 text-[#0c1f57]/75">
+                <div><span className="font-bold text-[#0c1f57]">Education:</span> {currentUser?.profile?.education || onboarding.qualification || '—'}</div>
+                <div><span className="font-bold text-[#0c1f57]">Profession:</span> {currentUser?.profile?.occupation || onboarding.occupation || '—'}</div>
+                <div><span className="font-bold text-[#0c1f57]">Religion:</span> {currentUser?.profile?.religion || onboarding.religion || '—'}</div>
+                <div><span className="font-bold text-[#0c1f57]">Caste:</span> {currentUser?.profile?.caste || onboarding.caste || '—'}</div>
+              </div>
+              {((currentUser?.profile?.interests || currentUser?.profile?.hobbies || onboarding.interests) || []).length > 0 && (
+                <div className="pt-1">
+                  <p className="text-[11px] font-bold text-[#0c1f57] mb-1">Hobbies &amp; Interests</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {(currentUser?.profile?.interests || currentUser?.profile?.hobbies || onboarding.interests || []).map((h: string) => (
+                      <span key={h} className="px-2.5 py-0.5 rounded-full bg-purple-50 text-purple-700 text-[10px] font-bold border border-purple-100">
+                        {h}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
             {/* Quick Actions */}
             <div className="grid grid-cols-2 gap-3">
               <button

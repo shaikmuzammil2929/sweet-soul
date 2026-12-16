@@ -52,6 +52,41 @@ export const ProfileDetailScreen: React.FC = () => {
   const [photoIdx, setPhotoIdx] = useState(0);
   const [expanded, setExpanded] = useState<'edu' | 'family' | 'lifestyle' | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [reportOpen, setReportOpen] = useState(false);
+  const [reportReason, setReportReason] = useState('Fraudulent or Fake Profile');
+  const [reportDesc, setReportDesc] = useState('');
+  const [reportEvidence, setReportEvidence] = useState('');
+  const [reportRedFlag, setReportRedFlag] = useState(false);
+  const [submittingReport, setSubmittingReport] = useState(false);
+
+  const handleReportSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!getUserToken()) {
+      showToast('Please sign in to submit a profile report');
+      return;
+    }
+    setSubmittingReport(true);
+    try {
+      await api.reportProfile({
+        reportedUserId: member.id,
+        reportedUserName: member.name,
+        reportedMemberId: member.memberId,
+        reason: reportReason,
+        description: reportDesc,
+        evidenceUrl: reportEvidence,
+        redFlag: reportRedFlag,
+      });
+      setReportOpen(false);
+      setReportDesc('');
+      setReportEvidence('');
+      setReportRedFlag(false);
+      showToast('Report submitted. Our Fraud & Safety team will review it.');
+    } catch (err: any) {
+      showToast(err.message || 'Unable to submit report');
+    } finally {
+      setSubmittingReport(false);
+    }
+  };
 
   const isFav = shortlistedIds.includes(member.id);
   const alreadySent = interests.some((i) => i.profileId === member.id);
@@ -195,7 +230,7 @@ export const ProfileDetailScreen: React.FC = () => {
             <div className="flex items-center gap-1.5 text-xs font-semibold text-[#0c1f57]/75 mt-1">
               <User className="w-3.5 h-3.5 shrink-0" />
               <span>
-                {member.age} Years • {member.height} ({member.heightCm} cm)
+                {member.gender || 'Female'} • {member.age} Years • {member.height} ({member.heightCm} cm)
               </span>
             </div>
             <div className="flex items-center gap-1.5 text-xs font-semibold text-[#0c1f57]/75 mt-0.5">
@@ -205,7 +240,7 @@ export const ProfileDetailScreen: React.FC = () => {
               </span>
             </div>
             <div className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#ec0075] bg-pink-50 px-2.5 py-0.5 rounded-full mt-1.5">
-              <span>{member.createdByLabel || formatProfileCreatedBy(member.profileFor, member.gender)}</span>
+              <span>{formatProfileCreatedBy(member.profileFor, member.gender)}</span>
               {member.creatorName && <span>• {member.creatorName}</span>}
             </div>
           </div>
@@ -219,12 +254,29 @@ export const ProfileDetailScreen: React.FC = () => {
           />
         </div>
 
-        {/* About Me */}
-        <div className="pt-1">
-          <h2 className="text-[15px] font-extrabold text-[#ec0075]">About Me</h2>
-          <p className="text-[13px] text-[#0c1f57]/85 font-medium leading-relaxed mt-1">
+        {/* About Me & Bio */}
+        <div className="pt-1 space-y-2">
+          <div className="flex items-center justify-between">
+            <h2 className="text-[15px] font-extrabold text-[#ec0075]">About Me &amp; Bio</h2>
+            <span className="px-2.5 py-0.5 rounded-full bg-slate-100 text-[#0c1f57] text-[11px] font-bold">
+              Gender: {member.gender || 'Female'}
+            </span>
+          </div>
+          <p className="text-[13px] text-[#0c1f57]/85 font-medium leading-relaxed">
             {member.aboutMe}
           </p>
+          {Array.isArray(member.hobbies) && member.hobbies.length > 0 && (
+            <div className="flex flex-wrap gap-1.5 pt-1">
+              {member.hobbies.map((hobby) => (
+                <span
+                  key={hobby}
+                  className="px-2.5 py-0.5 rounded-full bg-purple-50 text-purple-700 text-[11px] font-bold border border-purple-100"
+                >
+                  {hobby}
+                </span>
+              ))}
+            </div>
+          )}
         </div>
 
         {/* Contact Info Banner if Unlocked */}
@@ -342,9 +394,109 @@ export const ProfileDetailScreen: React.FC = () => {
             ))}
           </div>
         </div>
+
+        {/* Report Profile Footer Box */}
+        <div className="bg-rose-50/60 border border-rose-200/80 rounded-2xl p-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <p className="text-xs font-semibold text-[#0c1f57]/80">
+            Any problem with this profile? You can report it.
+          </p>
+          <button
+            type="button"
+            onClick={() => setReportOpen(true)}
+            className="self-start sm:self-auto px-3.5 py-1.5 rounded-full bg-white border border-rose-300 text-rose-600 text-xs font-extrabold inline-flex items-center gap-1.5 hover:bg-rose-50 transition"
+          >
+            <Flag className="w-3.5 h-3.5" />
+            <span>Report</span>
+          </button>
+        </div>
           </div>
         </div>
       </div>
+
+      {/* Report Profile Modal */}
+      {reportOpen && (
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <form
+            onSubmit={handleReportSubmit}
+            className="bg-white w-full max-w-md rounded-3xl p-5 space-y-3 shadow-2xl border border-rose-100"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-extrabold text-[#0c1f57] flex items-center gap-2">
+                <Flag className="w-4 h-4 text-rose-600" /> Report Profile: {member.name}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setReportOpen(false)}
+                className="text-xs font-bold text-slate-500 hover:text-slate-800"
+              >
+                Close
+              </button>
+            </div>
+            <div>
+              <label className="text-[11px] font-bold text-slate-600">Select Report Reason</label>
+              <select
+                value={reportReason}
+                onChange={(e) => setReportReason(e.target.value)}
+                className="w-full mt-1 px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold text-[#0c1f57]"
+              >
+                <option value="Fraudulent or Fake Profile">Fraudulent or Fake Profile</option>
+                <option value="Misleading Information">Misleading Information</option>
+                <option value="Misbehavior or Harassment">Misbehavior or Harassment</option>
+                <option value="Inappropriate Messages">Inappropriate Messages</option>
+                <option value="Suspicious Activity">Suspicious Activity</option>
+                <option value="Impersonation">Impersonation</option>
+                <option value="Other">Other</option>
+              </select>
+            </div>
+            <div>
+              <label className="text-[11px] font-bold text-slate-600">Detailed Description</label>
+              <textarea
+                required
+                rows={3}
+                value={reportDesc}
+                onChange={(e) => setReportDesc(e.target.value)}
+                placeholder="Explain the issue in your own words..."
+                className="w-full mt-1 px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium text-[#0c1f57]"
+              />
+            </div>
+            <div>
+              <label className="text-[11px] font-bold text-slate-600">Optional Evidence Link / Screenshot URL</label>
+              <input
+                type="text"
+                value={reportEvidence}
+                onChange={(e) => setReportEvidence(e.target.value)}
+                placeholder="https://... (optional)"
+                className="w-full mt-1 px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium text-[#0c1f57]"
+              />
+            </div>
+            <label className="flex items-center gap-2 text-xs font-bold text-rose-700 bg-rose-50 px-3 py-2 rounded-xl cursor-pointer">
+              <input
+                type="checkbox"
+                checked={reportRedFlag}
+                onChange={(e) => setReportRedFlag(e.target.checked)}
+                className="accent-rose-600"
+              />
+              <span>Flag this profile as a Red Flag for urgent Admin review</span>
+            </label>
+            <div className="flex justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setReportOpen(false)}
+                className="px-4 py-2 rounded-full bg-slate-100 text-xs font-bold text-slate-600"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={submittingReport}
+                className="px-5 py-2 rounded-full bg-rose-600 text-white text-xs font-bold shadow-md disabled:opacity-60"
+              >
+                {submittingReport ? 'Submitting...' : 'Submit Report'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
 
       {/* Action Bar above BottomNav */}
       <div className="sticky bottom-[74px] z-20 bg-white/95 backdrop-blur-md border-t border-pink-100 px-4 lg:px-8 py-2.5 mb-20 space-y-2 max-w-4xl w-full mx-auto lg:rounded-2xl lg:border">

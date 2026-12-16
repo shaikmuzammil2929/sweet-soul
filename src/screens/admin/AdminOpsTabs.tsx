@@ -30,6 +30,7 @@ import {
 import { useApp } from '../../context/AppContext';
 import { api } from '../../services/api';
 import { MiniKpi } from './AdminCoreTabs';
+import { LaunchEntranceModal } from '../../components/LaunchEntranceModal';
 
 /* -------------------------------------------------------------------------- */
 /* 9. NOTIFICATIONS TAB (image copy 24.png)                                   */
@@ -552,8 +553,9 @@ export const SettingsTab: React.FC<{
 }> = ({ keys, setKeys, csvImports, setCsvImports, pemCerts, setPemCerts }) => {
   const { platformSettings, refreshPublicConfig, showToast } = useApp();
   const [subTab, setSubTab] = useState<'general' | 'keys' | 'files'>('general');
-  const [form, setForm] = useState({ ...platformSettings });
+  const [form, setForm] = useState<any>({ ...platformSettings });
   const [uploadingLogo, setUploadingLogo] = useState(false);
+  const [previewLaunch, setPreviewLaunch] = useState(false);
 
   const [newKey, setNewKey] = useState({ provider: 'razorpay', label: '', keyId: '', keySecret: '', mode: 'test' });
   const [testingKeyId, setTestingKeyId] = useState<string | null>(null);
@@ -577,7 +579,7 @@ export const SettingsTab: React.FC<{
     setUploadingLogo(true);
     try {
       const res = await api.uploadToS3(file);
-      setForm((f) => ({ ...f, logo_url: res.url }));
+      setForm((f: any) => ({ ...f, logo_url: res.url }));
       await api.patchSettings({ logo_url: res.url });
       await refreshPublicConfig();
       showToast('Logo uploaded to AWS S3 (sweetsoul) & updated live!');
@@ -649,6 +651,74 @@ export const SettingsTab: React.FC<{
             </div>
           </div>
 
+          {/* Launch Management Section */}
+          <div className="rounded-2xl border border-pink-200 bg-pink-50/40 p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h4 className="text-sm font-extrabold text-[#0c1f57]">Launch Management &amp; Countdown Control</h4>
+                <p className="text-[11px] text-slate-500">Enable/disable the 1-2-3 curtain-opening entrance experience.</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPreviewLaunch(true)}
+                className="px-3.5 py-1.5 rounded-xl bg-[#0a4bb5] text-white text-xs font-bold flex items-center gap-1.5"
+              >
+                <Eye className="w-3.5 h-3.5" /> Preview Launch Page
+              </button>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+              <label className="flex items-center gap-2 bg-white px-3 py-2.5 rounded-xl border border-slate-200 font-bold text-[#0c1f57] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={Boolean(form.launch_mode_enabled)}
+                  onChange={(e) => setForm({ ...form, launch_mode_enabled: e.target.checked ? 1 : 0 })}
+                  className="accent-[#ec0075]"
+                />
+                <span>Enable Launch Mode</span>
+              </label>
+              <label className="flex items-center gap-2 bg-white px-3 py-2.5 rounded-xl border border-slate-200 font-bold text-[#0c1f57] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={form.launch_animation_enabled !== 0}
+                  onChange={(e) => setForm({ ...form, launch_animation_enabled: e.target.checked ? 1 : 0 })}
+                  className="accent-[#ec0075]"
+                />
+                <span>Enable Entrance Curtain Animation</span>
+              </label>
+              <div>
+                <label className="font-bold text-[#0c1f57]">Launch Date &amp; Time</label>
+                <input
+                  type="text"
+                  placeholder="e.g. 2026-12-20 10:00 AM"
+                  value={form.launch_date || ''}
+                  onChange={(e) => setForm({ ...form, launch_date: e.target.value })}
+                  className="w-full mt-1 px-3 py-2 rounded-xl border border-slate-200 font-semibold bg-white"
+                />
+              </div>
+              <div>
+                <label className="font-bold text-[#0c1f57]">Countdown Steps (1 to N)</label>
+                <input
+                  type="number"
+                  min={1}
+                  max={10}
+                  value={form.launch_countdown_seconds ?? 3}
+                  onChange={(e) => setForm({ ...form, launch_countdown_seconds: Number(e.target.value) })}
+                  className="w-full mt-1 px-3 py-2 rounded-xl border border-slate-200 font-semibold bg-white"
+                />
+              </div>
+              <div className="md:col-span-2">
+                <label className="font-bold text-[#0c1f57]">Launch Announcement Text</label>
+                <input
+                  type="text"
+                  value={form.launch_announcement_text || 'Sweet Soul – Find Your Perfect Partner Here.'}
+                  onChange={(e) => setForm({ ...form, launch_announcement_text: e.target.value })}
+                  className="w-full mt-1 px-3 py-2 rounded-xl border border-slate-200 font-semibold bg-white"
+                />
+              </div>
+            </div>
+          </div>
+          <LaunchEntranceModal forceOpen={previewLaunch} onClosePreview={() => setPreviewLaunch(false)} />
+
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
             <div className="flex flex-wrap items-center gap-4">
               <div className="border border-dashed border-slate-300 rounded-2xl p-3 bg-slate-50">
@@ -683,7 +753,7 @@ export const SettingsTab: React.FC<{
                       if (!f) return;
                       try {
                         const res = await api.uploadToS3(f);
-                        setForm((prev) => ({ ...prev, favicon_url: res.url }));
+                        setForm((prev: any) => ({ ...prev, favicon_url: res.url }));
                         await api.patchSettings({ favicon_url: res.url });
                         await refreshPublicConfig();
                         showToast('Favicon uploaded & updated!');

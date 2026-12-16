@@ -57,9 +57,24 @@ db.exec(`
     logo_url TEXT NOT NULL,
     favicon_url TEXT NOT NULL,
     seo_description TEXT NOT NULL,
+    launch_mode_enabled INTEGER NOT NULL DEFAULT 0,
+    launch_date TEXT DEFAULT '',
+    launch_countdown_seconds INTEGER NOT NULL DEFAULT 3,
+    launch_animation_enabled INTEGER NOT NULL DEFAULT 1,
+    launch_announcement_text TEXT DEFAULT 'Sweet Soul – Find Your Perfect Partner Here.',
     updated_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
 `);
+
+const ensurePlatformCol = (col, def) => {
+  const cols = db.prepare('PRAGMA table_info(general_settings)').all().map((c) => c.name);
+  if (!cols.includes(col)) db.exec(`ALTER TABLE general_settings ADD COLUMN ${col} ${def}`);
+};
+ensurePlatformCol('launch_mode_enabled', 'INTEGER NOT NULL DEFAULT 0');
+ensurePlatformCol('launch_date', "TEXT DEFAULT ''");
+ensurePlatformCol('launch_countdown_seconds', 'INTEGER NOT NULL DEFAULT 3');
+ensurePlatformCol('launch_animation_enabled', 'INTEGER NOT NULL DEFAULT 1');
+ensurePlatformCol('launch_announcement_text', "TEXT DEFAULT 'Sweet Soul – Find Your Perfect Partner Here.'");
 
 // Seed defaults if empty
 const offerCount = db.prepare('SELECT COUNT(*) as c FROM offers_coupons').get().c;
@@ -92,7 +107,9 @@ router.patch('/settings', requireAdmin(), async (req, res) => {
     UPDATE general_settings SET
       platform_name = ?, tagline = ?, admin_email = ?, support_email = ?,
       contact_number = ?, timezone = ?, logo_url = ?, favicon_url = ?,
-      seo_description = ?, updated_at = datetime('now')
+      seo_description = ?, launch_mode_enabled = ?, launch_date = ?,
+      launch_countdown_seconds = ?, launch_animation_enabled = ?,
+      launch_announcement_text = ?, updated_at = datetime('now')
     WHERE id = 1
   `).run(
     b.platform_name ?? cur.platform_name,
@@ -103,7 +120,12 @@ router.patch('/settings', requireAdmin(), async (req, res) => {
     b.timezone ?? cur.timezone,
     b.logo_url ?? cur.logo_url,
     b.favicon_url ?? cur.favicon_url,
-    b.seo_description ?? cur.seo_description
+    b.seo_description ?? cur.seo_description,
+    b.launch_mode_enabled !== undefined ? (b.launch_mode_enabled ? 1 : 0) : (cur.launch_mode_enabled ?? 0),
+    b.launch_date ?? cur.launch_date ?? '',
+    Number(b.launch_countdown_seconds ?? cur.launch_countdown_seconds ?? 3),
+    b.launch_animation_enabled !== undefined ? (b.launch_animation_enabled ? 1 : 0) : (cur.launch_animation_enabled ?? 1),
+    b.launch_announcement_text ?? cur.launch_announcement_text ?? 'Sweet Soul – Find Your Perfect Partner Here.'
   );
   await invalidateCache('sections:public');
   logAudit(req.admin.email, 'UPDATE_SETTINGS', 'general_settings', 'Updated platform settings');

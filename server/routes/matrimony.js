@@ -8,23 +8,20 @@ import { getMobileViewQuota, getUserEffectivePlan } from '../services/subscripti
 
 const router = express.Router();
 
-export function formatProfileCreatedBy(profileFor, gender, creatorName) {
+export function normalizeRelationshipLabel(profileFor) {
   const rel = String(profileFor || 'Myself').trim();
-  const isMale = String(gender || '').toLowerCase() === 'male';
-  let label = 'Profile created by Himself';
-  if (rel === 'Myself' || rel === 'For Myself') {
-    label = isMale ? 'Profile created by Himself' : 'Profile created by Herself';
-  } else if (rel === 'Son' || rel === 'Daughter') {
-    label = 'Profile created by Parents';
-  } else if (rel === 'Brother' || rel === 'Sister') {
-    label = 'Profile created by Sibling';
-  } else if (rel === 'Friend') {
-    label = 'Profile created by Friend';
-  } else if (rel === 'Relative') {
-    label = 'Profile created by Relative';
-  } else {
-    label = `Profile created by ${rel}`;
-  }
+  const key = rel.toLowerCase();
+  if (key === 'myself' || key === 'for myself') return 'Myself';
+  if (key === 'friend') return 'Friend';
+  if (key === 'relative') return 'Relative';
+  if (key === 'brother' || key === 'sister') return 'Sibling';
+  if (key === 'son' || key === 'daughter' || key === 'father' || key === 'mother') return 'Parent';
+  if (key === 'doctor') return 'Authorized Representative';
+  return rel || 'Myself';
+}
+
+export function formatProfileCreatedBy(profileFor, _gender, creatorName) {
+  const label = `Profile created by ${normalizeRelationshipLabel(profileFor)}`;
   return {
     label,
     creatorName: creatorName || '',
@@ -85,7 +82,17 @@ function mapDbUserToMemberProfile(row) {
     diet: row.diet || 'Vegetarian',
     smoking: 'Non-Smoker',
     drinking: 'Non-Drinker',
-    hobbies: JSON.parse(row.preferences_json || '{}')?.interests || ['Music', 'Travel'],
+    hobbies: (() => {
+      try {
+        const h = JSON.parse(row.hobbies_json || '[]');
+        if (Array.isArray(h) && h.length > 0) return h;
+        const i = JSON.parse(row.interests_json || '[]');
+        if (Array.isArray(i) && i.length > 0) return i;
+        const p = JSON.parse(row.preferences_json || '{}');
+        if (Array.isArray(p?.interests) && p.interests.length > 0) return p.interests;
+      } catch { /* ignore */ }
+      return [];
+    })(),
     aboutMe: row.about_me || '',
     photos: row.avatar_url ? [row.avatar_url] : [],
     verified: Boolean(row.verified_badge),
@@ -473,6 +480,125 @@ router.post('/view-contact/:profileId', requireUser, (req, res) => {
     viewsLimit: updated.limit,
     remaining: updated.remaining,
   });
+});
+
+// 10. Profile Reporting & Admin Fraud Detection Workflow
+router.post('/report', requireUser, (req, res) => {
+  const {
+    reportedUserId,
+    reportedUserName = '',
+    reportedMemberId = '',
+    reason,
+    description = '',
+    evidenceUrl = '',
+    redFlag = false,
+  } = req.body || {};
+
+  if (!reportedUserId || !reason) {
+    return res.status(400).json({ error: 'Reported profile and reason are required' });
+  }
+  if (reportedUserId === req.user.id) {
+    return res.status(400).json({ error: 'You cannot report your own profile' });
+  }
+
+  const dup = db
+    .prepare(
+      "SELECT id FROM profile_reports WHERE reporter_id = ? AND reported_user_id = ? AND status IN ('New', 'Under Review')"
+    )
+    .get(req.user.id, reportedUserId);
+  if (dup) {
+    return res.status(409).json({ error: 'You have already submitted an active report for this profile' });
+  }
+
+  const targetUser = db.prepare('SELECT id, full_name, member_id FROM users WHERE id = ?').get(reportedUserId);
+  const id = `RPT-${Date.now().toString().slice(-6)}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
+
+  db.prepare(`
+    INSERT INTO profile_reports
+    (id, reporter_id, reported_user_id, reported_user_name, reported_member_id, reason, description, evidence_url, red_flag, status)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'New')
+  `).run(
+    id,
+    req.user.id,
+    reportedUserId,
+    targetUser?.full_name || reportedUserName || 'Member',
+    targetUser?.member_id || reportedMemberId || reportedUserId,
+    String(reason).trim(),
+    String(description).trim(),
+    String(evidenceUrl).trim(),
+    redFlag ? 1 : 0
+  );
+
+  logAudit(req.user.member_id || req.user.id, 'PROFILE_REPORTED', reportedUserId, `Reason=${reason}`);
+  res.status(201).json({
+    ok: true,
+    report: db.prepare('SELECT id, reported_user_id, reason, status, created_at FROM profile_reports WHERE id = ?').get(id),
+  });
+});
+
+router.get('/admin/reports', requireAdmin(['super_admin', 'editor', 'staff'], 'fraud-detection'), (_req, res) => {
+  const reports = db.prepare('SELECT * FROM profile_reports ORDER BY created_at DESC').all();
+  const counts = {
+    total: reports.length,
+    newReports: reports.filter((r) => r.status === 'New').length,
+    underReview: reports.filter((r) => r.status === 'Under Review').length,
+    redFlagged: reports.filter((r) => Boolean(r.red_flag)).length,
+    resolved: reports.filter((r) => r.status === 'Resolved' || r.status === 'Verified' || r.status === 'Fraudulent').length,
+    rejected: reports.filter((r) => r.status === 'Rejected').length,
+  };
+  const auditLogs = db
+    .prepare("SELECT * FROM audit_logs WHERE action LIKE '%REPORT%' OR action LIKE '%FRAUD%' OR action LIKE '%SUSPEND%' OR action LIKE '%BLOCK%' ORDER BY created_at DESC LIMIT 50")
+    .all();
+  res.json({ reports, counts, auditLogs });
+});
+
+router.patch('/admin/reports/:id', requireAdmin(['super_admin', 'editor', 'staff'], 'fraud-detection'), (req, res) => {
+  const report = db.prepare('SELECT * FROM profile_reports WHERE id = ?').get(req.params.id);
+  if (!report) return res.status(404).json({ error: 'Report not found' });
+
+  const { action, adminNotes } = req.body || {};
+  let nextStatus = report.status;
+  let nextRedFlag = report.red_flag;
+  const actor = req.admin?.email || 'admin';
+
+  if (action === 'under_review') nextStatus = 'Under Review';
+  else if (action === 'verify') nextStatus = 'Verified';
+  else if (action === 'resolve') nextStatus = 'Resolved';
+  else if (action === 'fraudulent') {
+    nextStatus = 'Fraudulent';
+    nextRedFlag = 1;
+  } else if (action === 'reject') {
+    nextStatus = 'Rejected';
+    nextRedFlag = 0;
+  } else if (action === 'apply_red_flag') nextRedFlag = 1;
+  else if (action === 'remove_red_flag') nextRedFlag = 0;
+  else if (action === 'suspend_profile') {
+    nextStatus = 'Resolved';
+    db.prepare("UPDATE users SET status = 'Suspended', active = 0, updated_at = datetime('now') WHERE id = ?").run(report.reported_user_id);
+    db.prepare('UPDATE user_profiles SET profile_visible = 0, show_in_recent = 0 WHERE user_id = ?').run(report.reported_user_id);
+    logAudit(actor, 'SUSPEND_REPORTED_PROFILE', report.reported_user_id, `Report=${report.id}`);
+  } else if (action === 'block_user') {
+    nextStatus = 'Fraudulent';
+    nextRedFlag = 1;
+    db.prepare("UPDATE users SET status = 'Blocked', active = 0, updated_at = datetime('now') WHERE id = ?").run(report.reported_user_id);
+    db.prepare('UPDATE user_profiles SET profile_visible = 0, show_in_recent = 0 WHERE user_id = ?').run(report.reported_user_id);
+    logAudit(actor, 'BLOCK_REPORTED_USER', report.reported_user_id, `Report=${report.id}`);
+  }
+
+  db.prepare(`
+    UPDATE profile_reports
+    SET status = ?, red_flag = ?, admin_notes = ?, reviewed_by = ?, updated_at = datetime('now')
+    WHERE id = ?
+  `).run(
+    nextStatus,
+    nextRedFlag,
+    adminNotes !== undefined ? String(adminNotes) : report.admin_notes,
+    actor,
+    report.id
+  );
+
+  logAudit(actor, 'REPORT_ACTION', report.id, `Action=${action || 'save_notes'}, Status=${nextStatus}, RedFlag=${nextRedFlag}`);
+  res.json({ report: db.prepare('SELECT * FROM profile_reports WHERE id = ?').get(report.id) });
 });
 
 export default router;

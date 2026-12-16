@@ -261,4 +261,18 @@ export const api = {
       { method: 'POST' },
       'user'
     ),
+
+  // Profile Reporting & Admin Fraud Detection
+  reportProfile: (payload: {
+    reportedUserId: string;
+    reportedUserName?: string;
+    reportedMemberId?: string;
+    reason: string;
+    description: string;
+    evidenceUrl?: string;
+    redFlag?: boolean;
+  }) => request<{ ok: boolean; report: any }>('/api/matrimony/report', { method: 'POST', body: JSON.stringify(payload) }, 'user'),
+  getAdminReports: () => request<{ reports: any[]; counts: any; auditLogs: any[] }>('/api/matrimony/admin/reports', {}, 'admin'),
+  actionAdminReport: (id: string, payload: { action?: string; adminNotes?: string }) =>
+    request<{ report: any }>(`/api/matrimony/admin/reports/${id}`, { method: 'PATCH', body: JSON.stringify(payload) }, 'admin'),
 };

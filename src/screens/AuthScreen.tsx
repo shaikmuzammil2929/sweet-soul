@@ -520,15 +520,24 @@ export const AuthScreen: React.FC = () => {
       {/* Main Curved Auth Card */}
       <div className="relative z-10 -mt-5 flex-1 rounded-t-[34px] bg-gradient-to-b from-white/95 via-[#fdf4fa] to-[#fae8f6] px-6 pt-5 pb-8 shadow-[0_-10px_30px_rgba(12,31,87,0.08)] flex flex-col justify-between">
         <div>
+          {view === 'login' && (
+            <div className="text-center mb-3 space-y-1">
+              <span className="inline-block px-3 py-0.5 rounded-full bg-pink-50 border border-pink-200 text-[10px] font-extrabold uppercase tracking-wider text-[#ec0075]">
+                Sweet Soul • Where Hearts Connect and Forever Begins
+              </span>
+            </div>
+          )}
           <h1 className="text-[23px] font-extrabold text-center text-[#0c1f57] tracking-tight">
             {view === 'forgot'
               ? 'Forgot Password'
               : view === 'reset'
               ? 'Set New Password'
-              : authSec.heading || 'Find Your Life Partner'}
+              : authSec.heading || 'Find Your Perfect Partner Here'}
           </h1>
           <p className="text-center text-xs font-semibold text-[#0c1f57]/75 mt-1 mb-4">
-            {authSec.subheading || 'Trusted Matrimony for Serious Relationships'}
+            {view === 'login'
+              ? authSec.subheading || 'Discover meaningful connections, build beautiful relationships, and find someone to share your forever with.'
+              : authSec.subheading || 'Trusted Matrimony for Serious Relationships'}
           </p>
 
           {errorMsg && (

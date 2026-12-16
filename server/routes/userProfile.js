@@ -67,7 +67,7 @@ router.put('/profile', requireUser, (req, res) => {
       city = ?, state = ?, country = ?,
       education = ?, occupation = ?, annual_income = ?,
       father_occupation = ?, mother_occupation = ?, siblings = ?, family_type = ?,
-      diet = ?, about_me = ?, preferences_json = ?, privacy_json = ?, notification_prefs_json = ?,
+      diet = ?, about_me = ?, hobbies_json = ?, interests_json = ?, preferences_json = ?, privacy_json = ?, notification_prefs_json = ?,
       updated_at = datetime('now')
     WHERE user_id = ?
   `).run(
@@ -96,6 +96,8 @@ router.put('/profile', requireUser, (req, res) => {
     p.familyType ?? cur.family_type ?? 'Nuclear',
     p.diet ?? cur.diet ?? 'Vegetarian',
     p.aboutMe ?? cur.about_me ?? '',
+    JSON.stringify(p.hobbies ?? p.interests ?? JSON.parse(cur.hobbies_json || '[]')),
+    JSON.stringify(p.interests ?? p.hobbies ?? JSON.parse(cur.interests_json || '[]')),
     JSON.stringify(p.preferences ?? JSON.parse(cur.preferences_json || '{}')),
     JSON.stringify(p.privacy ?? JSON.parse(cur.privacy_json || '{"photoVisibility":"subscribers","profileVisible":true}')),
     JSON.stringify(p.notificationPrefs ?? JSON.parse(cur.notification_prefs_json || '{"email":true,"sms":true,"matches":true}')),

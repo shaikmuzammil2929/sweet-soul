@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Activity,
   AlertTriangle,
@@ -417,208 +417,228 @@ export const RolesPermissionsTab: React.FC = () => {
 /* -------------------------------------------------------------------------- */
 export const FraudDetectionTab: React.FC = () => {
   const { showToast } = useApp();
-  const [riskTab, setRiskTab] = useState<'all' | 'High Risk' | 'Medium Risk' | 'Low Risk' | 'Under Review'>('all');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'New' | 'Under Review' | 'Red Flagged' | 'Resolved' | 'Rejected'>('all');
   const [search, setSearch] = useState('');
+  const [reports, setReports] = useState<any[]>([]);
+  const [counts, setCounts] = useState({ total: 0, newReports: 0, underReview: 0, redFlagged: 0, resolved: 0, rejected: 0 });
+  const [auditLogs, setAuditLogs] = useState<any[]>([]);
   const [reviewing, setReviewing] = useState<any | null>(null);
+  const [adminNotes, setAdminNotes] = useState('');
+  const [loading, setLoading] = useState(true);
 
-  const [alerts, setAlerts] = useState<any[]>([]);
+  const loadReports = async () => {
+    setLoading(true);
+    try {
+      const { api } = await import('../../services/api');
+      const res = await api.getAdminReports();
+      setReports(res.reports || []);
+      if (res.counts) setCounts(res.counts);
+      setAuditLogs(res.auditLogs || []);
+    } catch (err: any) {
+      showToast(err.message || 'Failed to load fraud reports');
+    } finally {
+      setLoading(false);
+    }
+  };
 
-  const filtered = alerts.filter((a) => {
-    if (riskTab === 'Under Review' && a.status !== 'Under Review') return false;
-    if (riskTab !== 'all' && riskTab !== 'Under Review' && a.risk !== riskTab) return false;
-    if (search && !a.name.toLowerCase().includes(search.toLowerCase()) && !a.id.toLowerCase().includes(search.toLowerCase())) return false;
+  useEffect(() => {
+    loadReports();
+  }, []);
+
+  const handleAction = async (id: string, action: string) => {
+    try {
+      const { api } = await import('../../services/api');
+      const res = await api.actionAdminReport(id, { action, adminNotes });
+      setReviewing(res.report);
+      showToast(`Report updated (${action.replace(/_/g, ' ')})`);
+      loadReports();
+    } catch (err: any) {
+      showToast(err.message || 'Action failed');
+    }
+  };
+
+  const filtered = reports.filter((r) => {
+    if (statusFilter === 'New' && r.status !== 'New') return false;
+    if (statusFilter === 'Under Review' && r.status !== 'Under Review') return false;
+    if (statusFilter === 'Red Flagged' && !r.red_flag) return false;
+    if (statusFilter === 'Resolved' && !['Resolved', 'Verified', 'Fraudulent'].includes(r.status)) return false;
+    if (statusFilter === 'Rejected' && r.status !== 'Rejected') return false;
+    if (search) {
+      const q = search.toLowerCase();
+      return (
+        String(r.id).toLowerCase().includes(q) ||
+        String(r.reported_user_name).toLowerCase().includes(q) ||
+        String(r.reported_member_id).toLowerCase().includes(q) ||
+        String(r.reason).toLowerCase().includes(q)
+      );
+    }
     return true;
   });
 
   return (
     <div className="space-y-4">
-      <div>
-        <h2 className="text-lg font-extrabold text-[#0c1f57]">Member Fraud Detection</h2>
-        <p className="text-xs text-slate-500">Detect, review and take action on suspicious member activity.</p>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 className="text-lg font-extrabold text-[#0c1f57]">Fraud &amp; Detection — Report Management</h2>
+          <p className="text-xs text-slate-500">Investigate user-submitted profile reports, Red Flags, and enforcement actions.</p>
+        </div>
+        <button onClick={loadReports} className="px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold text-[#0c1f57] flex items-center gap-1.5">
+          <RefreshCw className="w-3.5 h-3.5" /> Refresh
+        </button>
       </div>
 
-      {/* 5 KPI Cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
-        <RoleKpi icon={<ShieldAlert className="w-5 h-5 text-rose-600" />} bg="bg-rose-50" title="Fraud Alerts" value={`${alerts.length}`} sub="Live Queue" />
-        <RoleKpi icon={<Users className="w-5 h-5 text-[#0a4bb5]" />} bg="bg-blue-50" title="Members Flagged" value={`${alerts.length}`} sub="Live" />
-        <RoleKpi icon={<ShieldCheck className="w-5 h-5 text-emerald-600" />} bg="bg-emerald-50" title="Verified Members" value="0" sub="Live" />
-        <RoleKpi icon={<Eye className="w-5 h-5 text-amber-500" />} bg="bg-amber-50" title="Under Review" value={`${alerts.filter((a) => a.status === 'Under Review').length}`} sub="Active Queue" />
-        <RoleKpi icon={<ShieldBan className="w-5 h-5 text-purple-600" />} bg="bg-purple-50" title="Blocked Members" value="0" sub="Auto & Manual" />
+      {/* 6 KPI Cards */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+        <RoleKpi icon={<ShieldAlert className="w-5 h-5 text-[#0c1f57]" />} bg="bg-slate-100" title="Total Reports" value={`${counts.total}`} sub="All Submissions" />
+        <RoleKpi icon={<AlertTriangle className="w-5 h-5 text-rose-600" />} bg="bg-rose-50" title="New Reports" value={`${counts.newReports}`} sub="Pending Triage" />
+        <RoleKpi icon={<Eye className="w-5 h-5 text-amber-500" />} bg="bg-amber-50" title="Under Review" value={`${counts.underReview}`} sub="Investigating" />
+        <RoleKpi icon={<ShieldBan className="w-5 h-5 text-red-600" />} bg="bg-red-50" title="Red Flagged" value={`${counts.redFlagged}`} sub="High Priority" />
+        <RoleKpi icon={<ShieldCheck className="w-5 h-5 text-emerald-600" />} bg="bg-emerald-50" title="Resolved" value={`${counts.resolved}`} sub="Actioned / Verified" />
+        <RoleKpi icon={<XCircle className="w-5 h-5 text-slate-500" />} bg="bg-slate-100" title="Rejected" value={`${counts.rejected}`} sub="Dismissed" />
       </div>
 
-      {/* 3 Charts Row: Donut | Trend | Top Indicators */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        <div className="lg:col-span-4 bg-white rounded-2xl p-4 border border-slate-200 space-y-2">
-          <h3 className="text-sm font-extrabold text-[#0c1f57]">Fraud Risk Overview</h3>
-          <div className="flex items-center justify-around gap-3 pt-1">
-            <div className="relative w-28 h-28">
-              <svg viewBox="0 0 100 100" className="w-full h-full -rotate-90">
-                <circle cx="50" cy="50" r="38" fill="none" stroke="#f1f5f9" strokeWidth="14" />
-              </svg>
-              <div className="absolute inset-0 flex flex-col items-center justify-center">
-                <span className="text-base font-extrabold text-[#0c1f57]">{alerts.length}</span>
-                <span className="text-[9px] text-slate-500 font-semibold">Total Alerts</span>
-              </div>
-            </div>
-            <div className="space-y-1.5 text-[11px] font-bold">
-              <div className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-rose-500" /> High Risk: 0 (0%)</div>
-              <div className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-amber-500" /> Medium Risk: 0 (0%)</div>
-              <div className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-blue-600" /> Low Risk: 0 (0%)</div>
-              <div className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-slate-300" /> Under Review: 0 (0%)</div>
-            </div>
-          </div>
-        </div>
-
-        <div className="lg:col-span-4 bg-white rounded-2xl p-4 border border-slate-200 space-y-2">
-          <div className="flex justify-between items-center">
-            <h3 className="text-sm font-extrabold text-[#0c1f57]">Fraud Alerts Trend</h3>
-            <span className="text-[10px] font-bold px-2 py-0.5 rounded-lg border border-slate-200">Last 7 Days</span>
-          </div>
-          <svg viewBox="0 0 360 120" className="w-full h-28 overflow-visible">
-            <line x1="20" y1="100" x2="340" y2="100" stroke="#2563eb" strokeWidth="2" strokeDasharray="4 4" />
-            <circle cx="340" cy="100" r="3.5" fill="#fff" stroke="#2563eb" strokeWidth="2" />
-            <text x="340" y="90" textAnchor="middle" className="fill-[#2563eb] text-[10px] font-bold">0</text>
-          </svg>
-        </div>
-
-        <div className="lg:col-span-4 bg-white rounded-2xl p-4 border border-slate-200 space-y-2">
-          <h3 className="text-sm font-extrabold text-[#0c1f57]">Top Fraud Indicators</h3>
-          {[
-            { label: 'Fake Profile Photos', pct: 0 },
-            { label: 'Duplicate Accounts', pct: 0 },
-            { label: 'Invalid / Disposable Phone', pct: 0 },
-            { label: 'Location Mismatch', pct: 0 },
-            { label: 'Suspicious Messaging', pct: 0 },
-          ].map((ind) => (
-            <div key={ind.label} className="space-y-0.5 text-[11px]">
-              <div className="flex justify-between font-bold text-[#0c1f57]">
-                <span>{ind.label}</span>
-                <span>{ind.pct}%</span>
-              </div>
-              <div className="h-1.5 rounded-full bg-slate-100 overflow-hidden">
-                <div className="h-full bg-[#2563eb] rounded-full" style={{ width: `${ind.pct * 2}%` }} />
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {/* Fraud Alerts Table */}
+      {/* Reports Table */}
       <div className="bg-white rounded-2xl border border-slate-200 overflow-x-auto">
         <div className="p-3.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <h3 className="text-sm font-extrabold text-[#0c1f57]">Fraud Alerts ({filtered.length})</h3>
-            {(['all', 'High Risk', 'Medium Risk', 'Low Risk', 'Under Review'] as const).map((t) => (
+          <div className="flex flex-wrap items-center gap-1.5">
+            {(['all', 'New', 'Under Review', 'Red Flagged', 'Resolved', 'Rejected'] as const).map((t) => (
               <button
                 key={t}
-                onClick={() => setRiskTab(t)}
+                onClick={() => setStatusFilter(t)}
                 className={`px-3 py-1 rounded-lg text-[11px] font-bold ${
-                  riskTab === t ? 'bg-[#0a4bb5] text-white' : 'bg-slate-100 text-slate-600'
+                  statusFilter === t ? 'bg-[#0a4bb5] text-white' : 'bg-slate-100 text-slate-600'
                 }`}
               >
-                {t === 'all' ? `All Alerts (${alerts.length})` : t}
+                {t === 'all' ? `All (${reports.length})` : t}
               </button>
             ))}
           </div>
-          <div className="flex gap-2">
-            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search ID or Name..." className="px-3 py-1.5 rounded-lg border border-slate-200 text-xs" />
-            <button onClick={() => showToast('Fraud alerts exported to CSV')} className="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-bold flex items-center gap-1">
-              <Download className="w-3.5 h-3.5" /> Export Report
-            </button>
-          </div>
+          <input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search Report ID, User, Reason..."
+            className="px-3 py-1.5 rounded-lg border border-slate-200 text-xs"
+          />
         </div>
 
-        <table className="w-full text-left text-xs min-w-[820px]">
+        <table className="w-full text-left text-xs min-w-[880px]">
           <thead className="bg-slate-50 text-slate-500 font-bold border-b border-slate-200">
             <tr>
-              <th className="p-3">Member ID</th>
-              <th className="p-3">Member Details</th>
-              <th className="p-3">Risk Score</th>
-              <th className="p-3">Fraud Indicators</th>
-              <th className="p-3">Last Activity</th>
+              <th className="p-3">Report ID</th>
+              <th className="p-3">Reported User</th>
+              <th className="p-3">Reporter ID</th>
+              <th className="p-3">Reason &amp; Description</th>
+              <th className="p-3">Red Flag</th>
+              <th className="p-3">Date</th>
               <th className="p-3">Status</th>
-              <th className="p-3 text-right">Actions</th>
+              <th className="p-3 text-right">Action</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
-            {filtered.map((a) => (
-              <tr key={a.id}>
-                <td className="p-3 font-bold text-[#0a4bb5] underline">{a.id}</td>
-                <td className="p-3">
-                  <div className="flex items-center gap-2">
-                    <img src={a.photo} alt={a.name} className="w-8 h-8 rounded-full object-cover" />
-                    <div>
-                      <div className="font-extrabold text-[#0c1f57]">{a.name}</div>
-                      <div className="text-[10px] text-slate-500">{a.meta}</div>
-                    </div>
-                  </div>
-                </td>
-                <td className="p-3">
-                  <span className={`px-2.5 py-1 rounded-lg text-[10px] font-extrabold inline-block text-center ${
-                    a.risk === 'High Risk' ? 'bg-rose-100 text-rose-700' : a.risk === 'Medium Risk' ? 'bg-amber-100 text-amber-700' : 'bg-blue-100 text-blue-700'
-                  }`}>
-                    {a.score} • {a.risk}
-                  </span>
-                </td>
-                <td className="p-3">
-                  <div className="flex flex-wrap gap-1">
-                    {a.indicators.map((ind: string) => (
-                      <span key={ind} className="px-2 py-0.5 rounded-full bg-rose-50 text-rose-600 text-[10px] font-bold">
-                        {ind}
-                      </span>
-                    ))}
-                  </div>
-                </td>
-                <td className="p-3 text-slate-500">{a.lastActivity}</td>
-                <td className="p-3">
-                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                    a.status === 'Active' ? 'bg-emerald-50 text-emerald-700' : a.status === 'Blocked' ? 'bg-rose-100 text-rose-700' : 'bg-amber-50 text-amber-700'
-                  }`}>
-                    {a.status}
-                  </span>
-                </td>
-                <td className="p-3 text-right">
-                  <button onClick={() => setReviewing(a)} className="px-3 py-1 rounded-lg bg-[#0a4bb5] text-white text-xs font-bold">
-                    Review
-                  </button>
-                </td>
-              </tr>
-            ))}
+            {loading ? (
+              <tr><td colSpan={8} className="p-6 text-center text-slate-400">Loading reports...</td></tr>
+            ) : filtered.length === 0 ? (
+              <tr><td colSpan={8} className="p-6 text-center text-slate-400">No reports found.</td></tr>
+            ) : (
+              filtered.map((r) => (
+                <tr key={r.id}>
+                  <td className="p-3 font-extrabold text-[#0a4bb5]">{r.id}</td>
+                  <td className="p-3">
+                    <div className="font-extrabold text-[#0c1f57]">{r.reported_user_name || 'Member'}</div>
+                    <div className="text-[10px] text-slate-500">{r.reported_member_id || r.reported_user_id}</div>
+                  </td>
+                  <td className="p-3 text-slate-600 font-mono text-[10px]">{r.reporter_id}</td>
+                  <td className="p-3 max-w-[240px]">
+                    <div className="font-bold text-[#0c1f57]">{r.reason}</div>
+                    <div className="text-[10px] text-slate-500 truncate">{r.description}</div>
+                  </td>
+                  <td className="p-3">
+                    {r.red_flag ? (
+                      <span className="px-2 py-0.5 rounded-full bg-red-100 text-red-700 text-[10px] font-extrabold">Red Flag</span>
+                    ) : (
+                      <span className="text-[10px] text-slate-400">—</span>
+                    )}
+                  </td>
+                  <td className="p-3 text-slate-500 text-[10px]">{r.created_at}</td>
+                  <td className="p-3">
+                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                      r.status === 'New' ? 'bg-rose-50 text-rose-700' :
+                      r.status === 'Under Review' ? 'bg-amber-50 text-amber-700' :
+                      r.status === 'Rejected' ? 'bg-slate-100 text-slate-600' :
+                      'bg-emerald-50 text-emerald-700'
+                    }`}>
+                      {r.status}
+                    </span>
+                  </td>
+                  <td className="p-3 text-right">
+                    <button
+                      onClick={() => { setReviewing(r); setAdminNotes(r.admin_notes || ''); }}
+                      className="px-3 py-1 rounded-lg bg-[#0a4bb5] text-white text-xs font-bold"
+                    >
+                      View Full Report
+                    </button>
+                  </td>
+                </tr>
+              ))
+            )}
           </tbody>
         </table>
       </div>
 
+      {/* Audit History */}
+      {auditLogs.length > 0 && (
+        <div className="bg-white rounded-2xl p-4 border border-slate-200 space-y-2">
+          <h3 className="text-xs font-extrabold uppercase text-[#0c1f57]">Fraud Investigation Audit History</h3>
+          <div className="max-h-36 overflow-y-auto space-y-1 text-[11px]">
+            {auditLogs.map((a) => (
+              <div key={a.id} className="p-2 rounded-lg bg-slate-50 flex justify-between gap-2">
+                <span><strong>{a.action}</strong> • {a.target} — {a.details}</span>
+                <span className="text-slate-400">{a.actor} • {a.created_at}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       {reviewing && (
         <div className="fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl p-5 w-full max-w-md space-y-3 shadow-2xl">
+          <div className="bg-white rounded-3xl p-5 w-full max-w-lg space-y-3 shadow-2xl max-h-[90vh] overflow-y-auto">
             <div className="flex justify-between items-center">
-              <h3 className="text-base font-extrabold text-[#0c1f57]">Review Fraud Alert: {reviewing.id}</h3>
+              <h3 className="text-base font-extrabold text-[#0c1f57]">Report Investigation: {reviewing.id}</h3>
               <button onClick={() => setReviewing(null)}><X className="w-5 h-5 text-slate-400" /></button>
             </div>
-            <p className="text-xs text-slate-600">
-              <strong>{reviewing.name}</strong> ({reviewing.meta}) — Risk Score: <strong>{reviewing.score}</strong>
-            </p>
-            <div className="flex gap-2 pt-2">
+            <div className="bg-slate-50 rounded-2xl p-3 text-xs space-y-1">
+              <p><strong>Reported User:</strong> {reviewing.reported_user_name} ({reviewing.reported_member_id || reviewing.reported_user_id})</p>
+              <p><strong>Reporter ID:</strong> {reviewing.reporter_id}</p>
+              <p><strong>Reason:</strong> {reviewing.reason}</p>
+              <p><strong>Description:</strong> {reviewing.description}</p>
+              {reviewing.evidence_url && <p><strong>Evidence:</strong> <span className="text-[#0a4bb5] break-all">{reviewing.evidence_url}</span></p>}
+              <p><strong>Status:</strong> {reviewing.status} • <strong>Red Flag:</strong> {reviewing.red_flag ? 'Yes' : 'No'}</p>
+            </div>
+            <div>
+              <label className="text-[11px] font-bold text-slate-600">Internal Admin Notes</label>
+              <textarea
+                rows={2}
+                value={adminNotes}
+                onChange={(e) => setAdminNotes(e.target.value)}
+                placeholder="Add investigation notes..."
+                className="w-full mt-1 px-3 py-2 rounded-xl border border-slate-200 text-xs"
+              />
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 pt-1 text-[11px] font-bold">
+              <button onClick={() => handleAction(reviewing.id, 'under_review')} className="py-2 rounded-xl bg-amber-50 text-amber-700 border border-amber-200">Mark Under Review</button>
+              <button onClick={() => handleAction(reviewing.id, 'verify')} className="py-2 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200">Verify Report</button>
+              <button onClick={() => handleAction(reviewing.id, 'fraudulent')} className="py-2 rounded-xl bg-rose-50 text-rose-700 border border-rose-200">Mark Fraudulent</button>
+              <button onClick={() => handleAction(reviewing.id, 'reject')} className="py-2 rounded-xl bg-slate-100 text-slate-700">Reject Report</button>
               <button
-                onClick={() => {
-                  setAlerts((prev) => prev.map((x) => (x.id === reviewing.id ? { ...x, status: 'Active' } : x)));
-                  setReviewing(null);
-                  showToast(`${reviewing.name} cleared & marked Active`);
-                }}
-                className="flex-1 py-2 rounded-full bg-emerald-600 text-white text-xs font-bold"
+                onClick={() => handleAction(reviewing.id, reviewing.red_flag ? 'remove_red_flag' : 'apply_red_flag')}
+                className="py-2 rounded-xl bg-red-50 text-red-700 border border-red-200"
               >
-                Clear Alert
+                {reviewing.red_flag ? 'Remove Red Flag' : 'Apply Red Flag'}
               </button>
-              <button
-                onClick={() => {
-                  setAlerts((prev) => prev.map((x) => (x.id === reviewing.id ? { ...x, status: 'Blocked' } : x)));
-                  setReviewing(null);
-                  showToast(`${reviewing.name} blocked`);
-                }}
-                className="flex-1 py-2 rounded-full bg-rose-600 text-white text-xs font-bold"
-              >
-                Block Member
-              </button>
+              <button onClick={() => handleAction(reviewing.id, 'save_notes')} className="py-2 rounded-xl bg-blue-50 text-[#0a4bb5] border border-blue-200">Save Notes</button>
+              <button onClick={() => handleAction(reviewing.id, 'suspend_profile')} className="py-2 rounded-xl bg-orange-600 text-white">Suspend Profile</button>
+              <button onClick={() => handleAction(reviewing.id, 'block_user')} className="py-2 rounded-xl bg-rose-600 text-white">Block User</button>
             </div>
           </div>
         </div>

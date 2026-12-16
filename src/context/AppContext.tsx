@@ -37,18 +37,8 @@ export function formatRelativeTime(tsMs?: number, fallback?: string): string {
   return new Date(tsMs).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' });
 }
 
-export function formatProfileCreatedBy(profileFor?: string, gender?: string): string {
-  const rel = String(profileFor || 'Myself').trim();
-  const isMale = String(gender || '').toLowerCase() === 'male';
-  if (rel === 'Myself' || rel === 'For Myself') {
-    return isMale ? 'Profile created by Himself' : 'Profile created by Herself';
-  }
-  if (rel === 'Son' || rel === 'Daughter') return 'Profile created by Parents';
-  if (rel === 'Brother' || rel === 'Sister') return 'Profile created by Sibling';
-  if (rel === 'Friend') return 'Profile created by Friend';
-  if (rel === 'Relative') return 'Profile created by Relative';
-  return `Profile created by ${rel}`;
-}
+import { formatProfileCreatedBy, normalizeRelationshipLabel } from '../utils/relationshipLabel';
+export { formatProfileCreatedBy, normalizeRelationshipLabel };
 
 interface AppContextType {
   screen: ScreenName;
@@ -279,6 +269,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setCurrentPlan((u.plan || 'free') as PlanTier);
     setOnboarding((prev) => ({
       ...prev,
+      profileFor: u.profile?.profileFor || prev.profileFor,
       fullName: u.fullName || prev.fullName,
       gender: u.profile?.gender || prev.gender,
       dob: u.profile?.dob || prev.dob,
@@ -293,6 +284,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       qualification: u.profile?.education || prev.qualification,
       occupation: u.profile?.occupation || prev.occupation,
       annualIncome: u.profile?.annualIncome || prev.annualIncome,
+      interests: Array.isArray(u.profile?.interests) && u.profile.interests.length > 0
+        ? u.profile.interests
+        : Array.isArray(u.profile?.hobbies) && u.profile.hobbies.length > 0
+          ? u.profile.hobbies
+          : prev.interests,
       fatherOccupation: u.profile?.fatherOccupation || prev.fatherOccupation,
       motherOccupation: u.profile?.motherOccupation || prev.motherOccupation,
       siblings: u.profile?.siblings || prev.siblings,

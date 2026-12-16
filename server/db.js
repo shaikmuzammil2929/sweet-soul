@@ -374,6 +374,23 @@ export function initDatabase() {
       admin_reply TEXT DEFAULT '',
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
+
+    CREATE TABLE IF NOT EXISTS profile_reports (
+      id TEXT PRIMARY KEY,
+      reporter_id TEXT NOT NULL,
+      reported_user_id TEXT NOT NULL,
+      reported_user_name TEXT NOT NULL DEFAULT '',
+      reported_member_id TEXT NOT NULL DEFAULT '',
+      reason TEXT NOT NULL,
+      description TEXT NOT NULL DEFAULT '',
+      evidence_url TEXT DEFAULT '',
+      red_flag INTEGER NOT NULL DEFAULT 0,
+      status TEXT NOT NULL DEFAULT 'New',
+      admin_notes TEXT NOT NULL DEFAULT '',
+      reviewed_by TEXT DEFAULT '',
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
   `);
 
   const ensureColumn = (table, col, def) => {
@@ -388,6 +405,8 @@ export function initDatabase() {
   ensureColumn('user_profiles', 'subcaste', "TEXT DEFAULT ''");
   ensureColumn('user_profiles', 'show_in_recent', 'INTEGER NOT NULL DEFAULT 1');
   ensureColumn('user_profiles', 'profile_visible', 'INTEGER NOT NULL DEFAULT 1');
+  ensureColumn('user_profiles', 'hobbies_json', "TEXT DEFAULT '[]'");
+  ensureColumn('user_profiles', 'interests_json', "TEXT DEFAULT '[]'");
   ensureColumn('users', 'last_active_at', 'INTEGER DEFAULT 0');
   ensureColumn('users', 'presence_visible', 'INTEGER NOT NULL DEFAULT 1');
   ensureColumn('user_messages', 'sender_name', "TEXT DEFAULT ''");
