@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ArrowRight, Sparkles } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 
@@ -39,17 +39,10 @@ export const LaunchEntranceModal: React.FC<{
   const [phase, setPhase] = useState<'checking' | 'playing' | 'revealing' | 'done'>('checking');
   const [countdown, setCountdown] = useState(5);
   const [pieces, setPieces] = useState<CelebrationPiece[]>([]);
-  const hasStarted = useRef(false);
-  const timersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
-
-  const clearAllTimers = () => {
-    timersRef.current.forEach(clearTimeout);
-    timersRef.current = [];
-  };
 
   const spawnHugeCelebration = () => {
     const generated: CelebrationPiece[] = Array.from({ length: 120 }).map((_, i) => {
-      const cannon = i % 3; // 0: left cannon, 1: right cannon, 2: center/full-width shower
+      const cannon = i % 3;
       const startX =
         cannon === 0
           ? 4 + Math.random() * 18
@@ -77,65 +70,22 @@ export const LaunchEntranceModal: React.FC<{
       };
     });
     setPieces(generated);
-    const cleanup = setTimeout(() => setPieces([]), 5600);
-    timersRef.current.push(cleanup);
   };
 
-  const startSequence = (isPreview: boolean) => {
-    const reducedMotion =
-      typeof window !== 'undefined' &&
-      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  // Clear flower pieces 5.6s after they spawn
+  useEffect(() => {
+    if (pieces.length === 0) return;
+    const t = setTimeout(() => setPieces([]), 5600);
+    return () => clearTimeout(t);
+  }, [pieces.length]);
 
-    if (!isPreview && typeof window !== 'undefined') {
-      sessionStorage.setItem('sweetSoulsIntroPlayed', 'true');
-    }
-
-    setPhase('playing');
-    setCountdown(5);
-    if (typeof document !== 'undefined') {
-      document.body.style.overflow = 'hidden';
-    }
-
-    if (reducedMotion || !animEnabled) {
-      setPhase('revealing');
-      spawnHugeCelebration();
-      const t = setTimeout(() => {
-        if (typeof document !== 'undefined') document.body.style.overflow = 'auto';
-        setPhase('done');
-        if (isPreview) onClosePreview?.();
-      }, 1000);
-      timersRef.current.push(t);
+  // 1. Initialize intro once per browser session (safe under React StrictMode)
+  useEffect(() => {
+    if (forceOpen) {
+      setCountdown(5);
+      setPhase('playing');
       return;
     }
-
-    // Second-by-second 5, 4, 3, 2, 1 countdown
-    const c4 = setTimeout(() => setCountdown(4), 1000);
-    const c3 = setTimeout(() => setCountdown(3), 2000);
-    const c2 = setTimeout(() => setCountdown(2), 3000);
-    const c1 = setTimeout(() => setCountdown(1), 4000);
-
-    // At 5.0s: curtains automatically open + huge celebration cannon & flower shower
-    const revealTimer = setTimeout(() => {
-      setPhase('revealing');
-      spawnHugeCelebration();
-    }, 5000);
-
-    // At 6.3s: after curtain reveal completes, unmount overlay cleanly
-    const finishTimer = setTimeout(() => {
-      if (typeof document !== 'undefined') {
-        document.body.style.overflow = 'auto';
-      }
-      setPhase('done');
-      if (isPreview) onClosePreview?.();
-    }, 6300);
-
-    timersRef.current.push(c4, c3, c2, c1, revealTimer, finishTimer);
-  };
-
-  useEffect(() => {
-    if (forceOpen) return;
-    if (hasStarted.current) return;
-    hasStarted.current = true;
 
     if (screen === 'admin' || !launchEnabled) {
       setPhase('done');
@@ -151,42 +101,70 @@ export const LaunchEntranceModal: React.FC<{
       return;
     }
 
-    startSequence(false);
+    const reducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
-    return () => {
-      clearAllTimers();
-      if (typeof document !== 'undefined') {
-        document.body.style.overflow = 'auto';
-      }
-    };
-  }, []);
+    if (reducedMotion || !animEnabled) {
+      sessionStorage.setItem('sweetSoulsIntroPlayed', 'true');
+      setPhase('revealing');
+      spawnHugeCelebration();
+      return;
+    }
 
-  useEffect(() => {
-    if (!forceOpen) return;
-    clearAllTimers();
-    startSequence(true);
-    return () => {
-      clearAllTimers();
-      if (typeof document !== 'undefined') {
-        document.body.style.overflow = 'auto';
-      }
-    };
+    setCountdown(5);
+    setPhase('playing');
   }, [forceOpen]);
 
-  const handleSkip = () => {
-    clearAllTimers();
-    if (typeof document !== 'undefined') {
+  // 2. Lock body scroll while curtains are active
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    if (phase === 'playing' || phase === 'revealing') {
+      document.body.style.overflow = 'hidden';
+    } else {
       document.body.style.overflow = 'auto';
     }
+    return () => {
+      document.body.style.overflow = 'auto';
+    };
+  }, [phase]);
+
+  // 3. Second-by-second 5 -> 4 -> 3 -> 2 -> 1 countdown, then auto-open curtains
+  useEffect(() => {
+    if (phase !== 'playing') return;
+    const interval = setInterval(() => {
+      setCountdown((prev) => {
+        if (prev <= 1) {
+          clearInterval(interval);
+          if (!forceOpen && typeof window !== 'undefined') {
+            sessionStorage.setItem('sweetSoulsIntroPlayed', 'true');
+          }
+          setPhase('revealing');
+          spawnHugeCelebration();
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [phase, forceOpen]);
+
+  // 4. Finish curtain split animation cleanly after 1.3s
+  useEffect(() => {
+    if (phase !== 'revealing') return;
+    const t = setTimeout(() => {
+      setPhase('done');
+      if (forceOpen) onClosePreview?.();
+    }, 1300);
+    return () => clearTimeout(t);
+  }, [phase, forceOpen]);
+
+  const handleSkip = () => {
     if (!forceOpen && typeof window !== 'undefined') {
       sessionStorage.setItem('sweetSoulsIntroPlayed', 'true');
     }
     setPhase('revealing');
     spawnHugeCelebration();
-    setTimeout(() => {
-      setPhase('done');
-      if (forceOpen) onClosePreview?.();
-    }, 900);
   };
 
   if (phase === 'checking') return null;
