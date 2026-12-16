@@ -27,6 +27,7 @@ export const LaunchEntranceModal: React.FC<{
     'Sweet Souls Matrimony';
 
   const [phase, setPhase] = useState<'checking' | 'playing' | 'revealing' | 'done'>('checking');
+  const [countdown, setCountdown] = useState(5);
   const [petals, setPetals] = useState<PetalItem[]>([]);
   const hasStarted = useRef(false);
   const timersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
@@ -62,6 +63,7 @@ export const LaunchEntranceModal: React.FC<{
     }
 
     setPhase('playing');
+    setCountdown(5);
     if (typeof document !== 'undefined') {
       document.body.style.overflow = 'hidden';
     }
@@ -78,22 +80,28 @@ export const LaunchEntranceModal: React.FC<{
       return;
     }
 
-    // At 3.8s: grand curtains split open & celebration flowers pop upward
+    // 5-second countdown: 5 -> 4 -> 3 -> 2 -> 1, then curtains open automatically at 5.0s
+    const c4 = setTimeout(() => setCountdown(4), 1000);
+    const c3 = setTimeout(() => setCountdown(3), 2000);
+    const c2 = setTimeout(() => setCountdown(2), 3000);
+    const c1 = setTimeout(() => setCountdown(1), 4000);
+
+    // At 5.0s: grand curtains automatically split open & celebration flowers pop upward
     const revealTimer = setTimeout(() => {
       setPhase('revealing');
       spawnCelebrationFlowers();
-    }, 3800);
+    }, 5000);
 
-    // At 5.0s: overlay unmounts cleanly without cut-off
+    // At 6.2s: after 1.2s curtain slide finishes, unmount overlay cleanly
     const finishTimer = setTimeout(() => {
       if (typeof document !== 'undefined') {
         document.body.style.overflow = 'auto';
       }
       setPhase('done');
       if (isPreview) onClosePreview?.();
-    }, 5000);
+    }, 6200);
 
-    timersRef.current.push(revealTimer, finishTimer);
+    timersRef.current.push(c4, c3, c2, c1, revealTimer, finishTimer);
   };
 
   // Single-run session intro guard (never re-triggers on re-render or route change)
@@ -220,10 +228,22 @@ export const LaunchEntranceModal: React.FC<{
             </p>
             <div className="mt-4 w-36 h-1 mx-auto rounded-full bg-gradient-to-r from-transparent via-amber-200 to-transparent" />
 
+            {/* 5-Second Live Countdown */}
+            <div className="mt-5 flex flex-col items-center gap-1.5">
+              <div className="w-20 h-20 md:w-24 md:h-24 rounded-full bg-white/15 backdrop-blur-md border-2 border-amber-200/80 flex items-center justify-center shadow-[0_0_40px_rgba(255,215,0,0.35)]">
+                <span className="text-4xl md:text-5xl font-extrabold text-amber-200 drop-shadow">
+                  {countdown}
+                </span>
+              </div>
+              <span className="text-[11px] md:text-xs font-bold tracking-widest uppercase text-pink-100/90">
+                Opening in {countdown}s...
+              </span>
+            </div>
+
             <button
               type="button"
               onClick={handleSkip}
-              className="mt-6 inline-flex items-center gap-1.5 px-5 py-2 rounded-full bg-white/20 hover:bg-white/30 border border-white/35 text-xs font-bold text-white backdrop-blur-md transition"
+              className="mt-5 inline-flex items-center gap-1.5 px-5 py-2 rounded-full bg-white/20 hover:bg-white/30 border border-white/35 text-xs font-bold text-white backdrop-blur-md transition"
             >
               <span>Enter Website</span>
               <ArrowRight className="w-3.5 h-3.5" />
