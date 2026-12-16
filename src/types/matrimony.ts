@@ -88,6 +88,7 @@ export interface ChatMessage {
   senderId: 'me' | string;
   text: string;
   time: string;
+  timestampMs?: number;
 }
 
 export interface ChatThread {
@@ -98,6 +99,7 @@ export interface ChatThread {
   verified: boolean;
   lastMessage: string;
   time: string;
+  lastMessageAt?: number;
   unread: number;
   archived: boolean;
   accepted: boolean;

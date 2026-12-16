@@ -349,4 +349,81 @@ router.post('/admin/cleanup-dummy', requireAdmin(), (_req, res) => {
   });
 });
 
+// 8. Persisted Interests, Chat Messages & Support Tickets (Website <-> Admin Sync)
+router.get('/interests', requireUser, (req, res) => {
+  const rows = db
+    .prepare('SELECT * FROM user_interests WHERE from_user_id = ? OR to_profile_id = ? ORDER BY created_at DESC')
+    .all(req.user.id, req.user.id);
+  res.json({ interests: rows });
+});
+
+router.post('/interests', requireUser, (req, res) => {
+  const { toProfileId } = req.body || {};
+  if (!toProfileId) return res.status(400).json({ error: 'toProfileId is required' });
+  const existing = db
+    .prepare('SELECT * FROM user_interests WHERE from_user_id = ? AND to_profile_id = ?')
+    .get(req.user.id, toProfileId);
+  if (existing) return res.json({ interest: existing });
+  const id = `int-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`;
+  db.prepare('INSERT INTO user_interests (id, from_user_id, to_profile_id, status) VALUES (?, ?, ?, ?)').run(
+    id,
+    req.user.id,
+    toProfileId,
+    'pending'
+  );
+  logAudit(req.user.email || req.user.member_id, 'SEND_INTEREST', toProfileId, '');
+  res.status(201).json({ interest: db.prepare('SELECT * FROM user_interests WHERE id = ?').get(id) });
+});
+
+router.patch('/interests/:id', requireUser, (req, res) => {
+  const { status } = req.body || {};
+  if (!['accepted', 'declined', 'pending'].includes(status)) {
+    return res.status(400).json({ error: 'Invalid status' });
+  }
+  db.prepare('UPDATE user_interests SET status = ? WHERE id = ?').run(status, req.params.id);
+  res.json({ ok: true });
+});
+
+router.delete('/interests/:id', requireUser, (req, res) => {
+  db.prepare('DELETE FROM user_interests WHERE id = ? AND from_user_id = ?').run(req.params.id, req.user.id);
+  res.json({ ok: true });
+});
+
+router.post('/messages', requireUser, (req, res) => {
+  const { toProfileId, text } = req.body || {};
+  if (!toProfileId || !text?.trim()) return res.status(400).json({ error: 'toProfileId and text required' });
+  const id = `msg-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`;
+  const ts = Date.now();
+  db.prepare('INSERT INTO user_messages (id, from_user_id, to_profile_id, text, created_at) VALUES (?, ?, ?, ?, ?)').run(
+    id,
+    req.user.id,
+    toProfileId,
+    text.trim(),
+    ts
+  );
+  res.status(201).json({ message: { id, from_user_id: req.user.id, to_profile_id: toProfileId, text: text.trim(), created_at: ts } });
+});
+
+router.post('/tickets', (req, res) => {
+  const auth = getOptionalUser(req);
+  const { subject, category = 'General', message } = req.body || {};
+  if (!subject?.trim() || !message?.trim()) return res.status(400).json({ error: 'Subject and message are required' });
+  const id = `TKT-${Math.floor(1000 + Math.random() * 9000)}`;
+  db.prepare('INSERT INTO support_tickets (id, user_id, subject, category, message, status) VALUES (?, ?, ?, ?, ?, ?)').run(
+    id,
+    auth?.user?.id || '',
+    subject.trim(),
+    category,
+    message.trim(),
+    'Open'
+  );
+  res.status(201).json({ ticket: db.prepare('SELECT * FROM support_tickets WHERE id = ?').get(id) });
+});
+
+router.get('/admin/activity', requireAdmin(['super_admin', 'editor', 'staff']), (_req, res) => {
+  const interests = db.prepare('SELECT * FROM user_interests ORDER BY created_at DESC LIMIT 100').all();
+  const tickets = db.prepare('SELECT * FROM support_tickets ORDER BY created_at DESC LIMIT 100').all();
+  res.json({ interests, tickets });
+});
+
 export default router;

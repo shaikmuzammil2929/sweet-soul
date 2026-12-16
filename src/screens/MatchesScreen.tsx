@@ -43,6 +43,7 @@ export const MatchesScreen: React.FC = () => {
   } = useApp();
 
   const [tab, setTab] = useState<'search' | 'saved' | 'shortlist' | 'viewed'>('search');
+  const [strictCasteOnly, setStrictCasteOnly] = useState(false);
   const [genderFilter, setGenderFilter] = useState<'All' | 'Female' | 'Male'>('All');
   const [sortBy, setSortBy] = useState<'recent' | 'match' | 'age'>('recent');
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
@@ -61,14 +62,13 @@ export const MatchesScreen: React.FC = () => {
   }, [filters]);
 
   const userCaste = currentUser?.profile?.caste || onboarding.caste;
-  const willingAnyCaste = currentUser?.profile?.willingAnyCaste ?? onboarding.willingAnyCaste ?? false;
 
   const filteredProfiles = useMemo(() => {
     let list = profiles.filter((p) => !blockedIds.includes(p.id) && p.status !== 'Blocked');
 
     if (tab === 'shortlist') list = list.filter((p) => shortlistedIds.includes(p.id));
     if (tab === 'viewed') list = list.filter((p) => viewedProfileIds.includes(p.id));
-    if (tab === 'search' && !willingAnyCaste && userCaste && !userCaste.toLowerCase().includes('caste no bar')) {
+    if (strictCasteOnly && userCaste && !userCaste.toLowerCase().includes('caste no bar')) {
       list = list.filter(
         (p) => !p.caste || p.caste.toLowerCase() === userCaste.toLowerCase() || p.caste.toLowerCase().includes('caste no bar')
       );
@@ -98,7 +98,7 @@ export const MatchesScreen: React.FC = () => {
     if (sortBy === 'age') list = [...list].sort((a, b) => a.age - b.age);
 
     return list;
-  }, [profiles, blockedIds, tab, genderFilter, shortlistedIds, viewedProfileIds, userCaste, willingAnyCaste, filters, sortBy]);
+  }, [profiles, blockedIds, tab, genderFilter, shortlistedIds, viewedProfileIds, userCaste, strictCasteOnly, filters, sortBy]);
 
   return (
     <div className="flex flex-col min-h-[100dvh] sm:min-h-[780px] bg-sweet-canvas">
@@ -223,6 +223,18 @@ export const MatchesScreen: React.FC = () => {
           <button onClick={() => setTab('viewed')} className={`text-[11px] font-bold px-3 py-1 rounded-full shrink-0 ${tab === 'viewed' ? 'bg-pink-100 text-[#ec0075]' : 'text-[#0c1f57]/60'}`}>
             Recently Viewed ({viewedProfileIds.length})
           </button>
+          {userCaste && (
+            <button
+              onClick={() => setStrictCasteOnly((v) => !v)}
+              className={`text-[11px] font-bold px-3 py-1 rounded-full shrink-0 border ${
+                strictCasteOnly
+                  ? 'bg-sweet-btn text-white border-transparent'
+                  : 'bg-white text-[#0c1f57]/75 border-pink-100'
+              }`}
+            >
+              {strictCasteOnly ? `${userCaste} Only ✓` : `My Caste (${userCaste})`}
+            </button>
+          )}
         </div>
 
         {tab === 'saved' ? (

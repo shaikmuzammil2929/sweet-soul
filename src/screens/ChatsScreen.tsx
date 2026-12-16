@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Archive,
   BadgeCheck,
@@ -13,13 +13,19 @@ import {
   Send,
 } from 'lucide-react';
 import { BrandHeader } from '../components/BrandHeader';
-import { useApp } from '../context/AppContext';
+import { formatRelativeTime, useApp } from '../context/AppContext';
 
 export const ChatsScreen: React.FC = () => {
   const { chats, currentPlan, navigate, setAcceptedPopupMemberId } = useApp();
   const [tab, setTab] = useState<'all' | 'accepted' | 'archived'>('all');
   const [query, setQuery] = useState('');
   const [showSearch, setShowSearch] = useState(false);
+  const [, setTick] = useState(0);
+
+  useEffect(() => {
+    const id = setInterval(() => setTick((t) => t + 1), 30000);
+    return () => clearInterval(id);
+  }, []);
 
   const visibleChats = chats.filter((c) => {
     if (tab === 'accepted' && !c.accepted) return false;
@@ -134,7 +140,7 @@ export const ChatsScreen: React.FC = () => {
                     {!isLocked && (
                       <span className="px-2 py-0.5 rounded-full bg-pink-50 text-[#ec0075] text-[10px] font-bold flex items-center gap-1 shrink-0">
                         {chat.time.includes('Jan') ? <Calendar className="w-3 h-3" /> : <Clock className="w-3 h-3" />}
-                        {chat.time}
+                        {formatRelativeTime(chat.lastMessageAt, chat.time)}
                       </span>
                     )}
                   </div>
@@ -181,6 +187,11 @@ export const ChatsScreen: React.FC = () => {
 export const ChatThreadScreen: React.FC = () => {
   const { chats, selectedChatId, sendMessage } = useApp();
   const [draft, setDraft] = useState('');
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    const id = setInterval(() => setTick((t) => t + 1), 30000);
+    return () => clearInterval(id);
+  }, []);
   const chat = chats.find((c) => c.id === selectedChatId) || chats[0];
 
   const handleSend = (e: React.FormEvent) => {
@@ -212,7 +223,9 @@ export const ChatThreadScreen: React.FC = () => {
             <div key={m.id} className={`flex ${isMe ? 'justify-end' : 'justify-start'}`}>
               <div className={`max-w-[78%] rounded-2xl px-3.5 py-2.5 text-xs font-medium shadow-xs ${isMe ? 'bg-sweet-btn text-white rounded-br-sm' : 'bg-white text-[#0c1f57] border border-pink-100 rounded-bl-sm'}`}>
                 <p className="leading-relaxed">{m.text}</p>
-                <span className={`block text-[10px] mt-1 ${isMe ? 'text-white/75 text-right' : 'text-[#0c1f57]/50'}`}>{m.time}</span>
+                <span className={`block text-[10px] mt-1 ${isMe ? 'text-white/75 text-right' : 'text-[#0c1f57]/50'}`}>
+                  {m.timestampMs ? `${formatRelativeTime(m.timestampMs, m.time)} • ${m.time}` : m.time}
+                </span>
               </div>
             </div>
           );

@@ -225,4 +225,12 @@ export const api = {
     request<{ staff: any }>(`/api/staff/admin/${id}`, { method: 'PUT', body: JSON.stringify(body) }, 'admin'),
   deleteAdminStaff: (id: string) =>
     request(`/api/staff/admin/${id}`, { method: 'DELETE' }, 'admin'),
+
+  // Persisted Interests, Messages & Support Tickets
+  sendInterestApi: (toProfileId: string) =>
+    request('/api/matrimony/interests', { method: 'POST', body: JSON.stringify({ toProfileId }) }, 'user'),
+  sendMessageApi: (toProfileId: string, text: string) =>
+    request('/api/matrimony/messages', { method: 'POST', body: JSON.stringify({ toProfileId, text }) }, 'user'),
+  createTicketApi: (subject: string, category: string, message: string) =>
+    request('/api/matrimony/tickets', { method: 'POST', body: JSON.stringify({ subject, category, message }) }, getUserToken() ? 'user' : false),
 };

@@ -26,6 +26,17 @@ import {
 } from '../data/mockData';
 import { api, getUserToken, setUserToken } from '../services/api';
 
+export function formatRelativeTime(tsMs?: number, fallback?: string): string {
+  if (!tsMs) return fallback || 'Just now';
+  const diffSec = Math.max(0, Math.floor((Date.now() - tsMs) / 1000));
+  if (diffSec < 60) return 'Just now';
+  const mins = Math.floor(diffSec / 60);
+  if (mins < 60) return `${mins} ${mins === 1 ? 'min' : 'mins'} ago`;
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return `${hrs} ${hrs === 1 ? 'hr' : 'hrs'} ago`;
+  return new Date(tsMs).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' });
+}
+
 export function formatProfileCreatedBy(profileFor?: string, gender?: string): string {
   const rel = String(profileFor || 'Myself').trim();
   const isMale = String(gender || '').toLowerCase() === 'male';
@@ -510,6 +521,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       timestamp: 'Just now',
     };
     setInterests((prev) => [req, ...prev]);
+    if (getUserToken()) {
+      api.sendInterestApi(profileId).catch(() => {});
+    }
     showToast('Interest sent successfully!');
   };
 
@@ -562,21 +576,37 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const sendMessage = (chatId: string, text: string) => {
     if (!text.trim()) return;
-    setChats((prev) =>
-      prev.map((c) =>
+    const now = Date.now();
+    const clockTime = new Date(now).toLocaleTimeString('en-IN', {
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+    setChats((prev) => {
+      const target = prev.find((c) => c.id === chatId);
+      if (target && getUserToken()) {
+        api.sendMessageApi(target.profileId, text.trim()).catch(() => {});
+      }
+      return prev.map((c) =>
         c.id === chatId
           ? {
               ...c,
-              lastMessage: text,
-              time: 'Just now',
+              lastMessage: text.trim(),
+              time: clockTime,
+              lastMessageAt: now,
               messages: [
                 ...c.messages,
-                { id: `m-${Date.now()}`, senderId: 'me', text: text.trim(), time: 'Just now' },
+                {
+                  id: `m-${now}`,
+                  senderId: 'me',
+                  text: text.trim(),
+                  time: clockTime,
+                  timestampMs: now,
+                },
               ],
             }
           : c
-      )
-    );
+      );
+    });
   };
 
   const upgradePlan = (planId: PlanTier, method: PaymentRecord['method']) => {
