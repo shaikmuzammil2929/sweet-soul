@@ -409,6 +409,7 @@ export function initDatabase() {
   ensureColumn('user_profiles', 'interests_json', "TEXT DEFAULT '[]'");
   ensureColumn('users', 'last_active_at', 'INTEGER DEFAULT 0');
   ensureColumn('users', 'presence_visible', 'INTEGER NOT NULL DEFAULT 1');
+  ensureColumn('users', 'expo_push_token', "TEXT DEFAULT ''");
   ensureColumn('user_messages', 'sender_name', "TEXT DEFAULT ''");
   ensureColumn('user_messages', 'sender_avatar', "TEXT DEFAULT ''");
   ensureColumn('user_messages', 'read_at', 'INTEGER DEFAULT NULL');

@@ -1,0 +1,42 @@
+{
+  "expo": {
+    "name": "Sweet Souls Matrimony",
+    "slug": "sweet-soul",
+    "owner": "sweet-souls-team",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "../public/assets/logo.png",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "splash": {
+      "image": "../public/assets/splash.png",
+      "resizeMode": "cover",
+      "backgroundColor": "#ec0075"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.sweetsouls.matrimony"
+    },
+    "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "../public/assets/logo.png",
+        "backgroundColor": "#ffffff"
+      },
+      "package": "com.sweetsouls.matrimony",
+      "permissions": [
+        "INTERNET",
+        "POST_NOTIFICATIONS",
+        "VIBRATE"
+      ]
+    },
+    "plugins": [
+      [
+        "expo-notifications",
+        {
+          "icon": "../public/assets/logo.png",
+          "color": "#ec0075"
+        }
+      ]
+    ]
+  }
+}

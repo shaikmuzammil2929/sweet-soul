@@ -1,0 +1,290 @@
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  BackHandler,
+  Linking,
+  Platform,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { StatusBar } from 'expo-status-bar';
+import * as Device from 'expo-device';
+import * as Notifications from 'expo-notifications';
+import Constants from 'expo-constants';
+import { WebView, WebViewMessageEvent } from 'react-native-webview';
+
+const WEBSITE_URL = 'https://sweetsoulsmatrimony.in';
+const API_BASE = 'https://sweetsoulsmatrimony.in';
+
+// Show in-app foreground notification banner + sound + badge
+Notifications.setNotificationHandler({
+  handleNotification: async () => ({
+    shouldShowAlert: true,
+    shouldPlaySound: true,
+    shouldSetBadge: true,
+  }),
+});
+
+async function registerForPushNotificationsAsync(): Promise<string | null> {
+  if (Platform.OS === 'android') {
+    await Notifications.setNotificationChannelAsync('sweet-souls-alerts', {
+      name: 'Sweet Souls Alerts',
+      importance: Notifications.AndroidImportance.MAX,
+      vibrationPattern: [0, 250, 250, 250],
+      lightColor: '#ec0075',
+    });
+  }
+
+  if (!Device.isDevice) {
+    return null;
+  }
+
+  const { status: existingStatus } = await Notifications.getPermissionsAsync();
+  let finalStatus = existingStatus;
+  if (existingStatus !== 'granted') {
+    const { status } = await Notifications.requestPermissionsAsync();
+    finalStatus = status;
+  }
+  if (finalStatus !== 'granted') {
+    return null;
+  }
+
+  try {
+    const projectId =
+      Constants?.expoConfig?.extra?.eas?.projectId ?? Constants?.easConfig?.projectId;
+    const tokenRes = await Notifications.getExpoPushTokenAsync(
+      projectId ? { projectId } : undefined
+    );
+    return tokenRes.data;
+  } catch {
+    return null;
+  }
+}
+
+export default function App() {
+  const webViewRef = useRef<WebView | null>(null);
+  const [canGoBack, setCanGoBack] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [offlineError, setOfflineError] = useState(false);
+  const [expoPushToken, setExpoPushToken] = useState<string | null>(null);
+  const [inAppBanner, setInAppBanner] = useState<{ title: string; body: string } | null>(null);
+  const lastSyncedJwt = useRef<string | null>(null);
+
+  // 1. Register Expo Push Notifications & listeners (In-App + External)
+  useEffect(() => {
+    registerForPushNotificationsAsync().then((token) => {
+      if (token) setExpoPushToken(token);
+    });
+
+    const receivedSub = Notifications.addNotificationReceivedListener((notification) => {
+      const content = notification.request.content;
+      setInAppBanner({
+        title: content.title || 'Sweet Souls Matrimony',
+        body: content.body || 'You have a new update',
+      });
+      setTimeout(() => setInAppBanner(null), 4500);
+    });
+
+    const responseSub = Notifications.addNotificationResponseReceivedListener((response) => {
+      const data = response.notification.request.content.data as any;
+      if (data?.type === 'message') {
+        webViewRef.current?.injectJavaScript(`window.location.href = '${WEBSITE_URL}/chats'; true;`);
+      } else {
+        webViewRef.current?.injectJavaScript(`window.location.href = '${WEBSITE_URL}/home'; true;`);
+      }
+    });
+
+    return () => {
+      receivedSub.remove();
+      responseSub.remove();
+    };
+  }, []);
+
+  // 2. Android Hardware Back Button -> WebView Back
+  useEffect(() => {
+    const onBackPress = () => {
+      if (canGoBack && webViewRef.current) {
+        webViewRef.current.goBack();
+        return true;
+      }
+      return false;
+    };
+    const sub = BackHandler.addEventListener('hardwareBackPress', onBackPress);
+    return () => sub.remove();
+  }, [canGoBack]);
+
+  // 3. Bridge JWT from WebView -> Register Expo Push Token on shared backend
+  const syncPushTokenToBackend = async (jwtToken: string, pushToken: string) => {
+    if (!jwtToken || !pushToken || lastSyncedJwt.current === `${jwtToken}:${pushToken}`) return;
+    try {
+      await fetch(`${API_BASE}/api/messaging/push-token`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${jwtToken}`,
+        },
+        body: JSON.stringify({ expoPushToken: pushToken }),
+      });
+      lastSyncedJwt.current = `${jwtToken}:${pushToken}`;
+    } catch {
+      // retry on next navigation
+    }
+  };
+
+  const handleWebMessage = (event: WebViewMessageEvent) => {
+    try {
+      const msg = JSON.parse(event.nativeEvent.data);
+      if (msg?.type === 'AUTH_TOKEN' && msg.token && expoPushToken) {
+        syncPushTokenToBackend(msg.token, expoPushToken);
+      }
+    } catch {
+      // ignore non-JSON messages
+    }
+  };
+
+  // Periodically check WebView localStorage for logged-in JWT so push token always syncs
+  const injectedBridgeJs = `
+    (function() {
+      function sendAuth() {
+        try {
+          var t = localStorage.getItem('sweet_souls_user_token');
+          if (t && window.ReactNativeWebView) {
+            window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'AUTH_TOKEN', token: t }));
+          }
+        } catch (e) {}
+      }
+      sendAuth();
+      setInterval(sendAuth, 5000);
+    })();
+    true;
+  `;
+
+  return (
+    <SafeAreaProvider>
+      <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
+        <StatusBar style="light" backgroundColor="#0a4bb5" />
+
+        {/* In-App Notification Banner */}
+        {inAppBanner && (
+          <TouchableOpacity
+            activeOpacity={0.9}
+            onPress={() => {
+              setInAppBanner(null);
+              webViewRef.current?.injectJavaScript(`window.location.href='${WEBSITE_URL}/chats'; true;`);
+            }}
+            style={styles.banner}
+          >
+            <Text style={styles.bannerTitle}>{inAppBanner.title}</Text>
+            <Text style={styles.bannerBody} numberOfLines={2}>
+              {inAppBanner.body}
+            </Text>
+          </TouchableOpacity>
+        )}
+
+        {offlineError ? (
+          <View style={styles.offlineBox}>
+            <Text style={styles.offlineTitle}>Unable to Connect</Text>
+            <Text style={styles.offlineText}>
+              Please check your internet connection and try again.
+            </Text>
+            <TouchableOpacity
+              style={styles.retryBtn}
+              onPress={() => {
+                setOfflineError(false);
+                setLoading(true);
+                webViewRef.current?.reload();
+              }}
+            >
+              <Text style={styles.retryText}>Retry</Text>
+            </TouchableOpacity>
+          </View>
+        ) : (
+          <WebView
+            ref={webViewRef}
+            source={{ uri: WEBSITE_URL }}
+            style={styles.webview}
+            javaScriptEnabled
+            domStorageEnabled
+            sharedCookiesEnabled
+            thirdPartyCookiesEnabled
+            allowsInlineMediaPlayback
+            mediaPlaybackRequiresUserAction={false}
+            injectedJavaScript={injectedBridgeJs}
+            onMessage={handleWebMessage}
+            onLoadStart={() => setLoading(true)}
+            onLoadEnd={() => setLoading(false)}
+            onError={() => {
+              setLoading(false);
+              setOfflineError(true);
+            }}
+            onNavigationStateChange={(navState) => setCanGoBack(navState.canGoBack)}
+            onShouldStartLoadWithRequest={(req) => {
+              const url = req.url || '';
+              if (
+                url.startsWith('tel:') ||
+                url.startsWith('mailto:') ||
+                url.startsWith('whatsapp:') ||
+                url.startsWith('upi:') ||
+                url.startsWith('intent:')
+              ) {
+                Linking.openURL(url).catch(() => {});
+                return false;
+              }
+              return true;
+            }}
+          />
+        )}
+
+        {loading && !offlineError && (
+          <View style={styles.loaderOverlay} pointerEvents="none">
+            <ActivityIndicator size="large" color="#ec0075" />
+          </View>
+        )}
+      </SafeAreaView>
+    </SafeAreaProvider>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: '#fdf4fa' },
+  webview: { flex: 1 },
+  loaderOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(253, 244, 250, 0.45)',
+  },
+  banner: {
+    position: 'absolute',
+    top: 48,
+    left: 14,
+    right: 14,
+    zIndex: 99,
+    backgroundColor: '#0c1f57',
+    borderRadius: 16,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderWidth: 1,
+    borderColor: '#ec0075',
+    shadowColor: '#000',
+    shadowOpacity: 0.25,
+    shadowRadius: 8,
+    elevation: 8,
+  },
+  bannerTitle: { color: '#ff7ec0', fontWeight: '800', fontSize: 12 },
+  bannerBody: { color: '#ffffff', fontWeight: '600', fontSize: 12, marginTop: 2 },
+  offlineBox: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
+  offlineTitle: { fontSize: 18, fontWeight: '800', color: '#0c1f57' },
+  offlineText: { fontSize: 13, color: '#475569', textAlign: 'center', marginTop: 8 },
+  retryBtn: {
+    marginTop: 16,
+    backgroundColor: '#ec0075',
+    paddingHorizontal: 24,
+    paddingVertical: 10,
+    borderRadius: 999,
+  },
+  retryText: { color: '#fff', fontWeight: '800', fontSize: 13 },
+});

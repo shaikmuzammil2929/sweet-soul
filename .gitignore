@@ -11,4 +11,6 @@ app-temp
 server/data
 *.db
 *.sqlite
+.expo
+mobile/.expo
 

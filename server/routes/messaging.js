@@ -185,6 +185,12 @@ router.post('/messages', requireUser, (req, res) => {
     now
   );
 
+  // Dispatch external Expo Push Notification if recipient has a registered device token
+  sendExpoPush(toProfileId, `New Message from ${req.user.full_name}`, text.trim().slice(0, 120), {
+    type: 'message',
+    peerId: req.user.id,
+  }).catch(() => {});
+
   res.status(201).json({
     message: {
       id,
@@ -222,6 +228,31 @@ router.post('/notifications/read-all', requireUser, (req, res) => {
 
 router.delete('/notifications/:id', requireUser, (req, res) => {
   db.prepare('DELETE FROM user_notifications WHERE id = ? AND user_id = ?').run(req.params.id, req.user.id);
+  res.json({ ok: true });
+});
+
+async function sendExpoPush(userId, title, body, data = {}) {
+  const row = db.prepare('SELECT expo_push_token FROM users WHERE id = ?').get(userId);
+  const token = row?.expo_push_token;
+  if (!token || !String(token).startsWith('ExponentPushToken[')) return;
+  await fetch('https://exp.host/--/api/v2/push/send', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify({
+      to: token,
+      sound: 'default',
+      title,
+      body,
+      data,
+    }),
+  });
+}
+
+// 6. Register Expo Push Notification Token from Mobile App
+router.post('/push-token', requireUser, (req, res) => {
+  const { expoPushToken } = req.body || {};
+  if (!expoPushToken) return res.status(400).json({ error: 'expoPushToken is required' });
+  db.prepare('UPDATE users SET expo_push_token = ? WHERE id = ?').run(String(expoPushToken).trim(), req.user.id);
   res.json({ ok: true });
 });
 
