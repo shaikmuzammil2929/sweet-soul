@@ -5,11 +5,11 @@
     "owner": "sweet-souls-team",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "../public/assets/logo.png",
+    "icon": "./assets/logo.png",
     "userInterfaceStyle": "light",
     "newArchEnabled": true,
     "splash": {
-      "image": "../public/assets/splash.png",
+      "image": "./assets/splash.png",
       "resizeMode": "cover",
       "backgroundColor": "#ec0075"
     },
@@ -19,7 +19,7 @@
     },
     "android": {
       "adaptiveIcon": {
-        "foregroundImage": "../public/assets/logo.png",
+        "foregroundImage": "./assets/logo.png",
         "backgroundColor": "#ffffff"
       },
       "package": "com.sweetsouls.matrimony",
@@ -33,10 +33,16 @@
       [
         "expo-notifications",
         {
-          "icon": "../public/assets/logo.png",
+          "icon": "./assets/logo.png",
           "color": "#ec0075"
         }
-      ]
-    ]
+      ],
+      "expo-asset"
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "05ad05d3-1a83-4906-902a-45144ca7e260"
+      }
+    }
   }
 }
