@@ -90,7 +90,7 @@ const settingsCount = db.prepare('SELECT COUNT(*) as c FROM general_settings').g
 if (settingsCount === 0) {
   db.prepare(`
     INSERT INTO general_settings (id, platform_name, tagline, admin_email, support_email, contact_number, timezone, logo_url, favicon_url, seo_description)
-    VALUES (1, 'Sweet Souls Matrimony', 'Find Your Perfect Life Partner', 'admin@sweetsouls.com', 'support@sweetsouls.com', '+91 98765 43210', '(GMT+05:30) India Standard Time', '/assets/logo.png', '/assets/logo.png', 'A trusted matrimony platform to find your perfect life partner with verified profiles, safe communication and smart match suggestions.')
+    VALUES (1, 'Sweet Souls Matrimony', 'Find Your Perfect Life Partner', 'admin@sweetsouls.com', 'support@sweetsouls.com', '+91 98765 43210', '(GMT+05:30) India Standard Time', '/assets/logo.png', '/assets/favicon.png', 'A trusted matrimony platform to find your perfect life partner with verified profiles, safe communication and smart match suggestions.')
   `).run();
 }
 

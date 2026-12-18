@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  ActivityIndicator,
   BackHandler,
+  Image,
   Linking,
   Platform,
   StyleSheet,
@@ -67,7 +67,8 @@ async function registerForPushNotificationsAsync(): Promise<string | null> {
 export default function App() {
   const webViewRef = useRef<WebView | null>(null);
   const [canGoBack, setCanGoBack] = useState(false);
-  const [loading, setLoading] = useState(true);
+  const [initialLoading, setInitialLoading] = useState(true);
+  const hasLoadedOnce = useRef(false);
   const [offlineError, setOfflineError] = useState(false);
   const [expoPushToken, setExpoPushToken] = useState<string | null>(null);
   const [inAppBanner, setInAppBanner] = useState<{ title: string; body: string } | null>(null);
@@ -145,7 +146,16 @@ export default function App() {
     }
   };
 
-  // Periodically check WebView localStorage for logged-in JWT so push token always syncs
+  // Skip web 5s curtain inside native app (native app uses image copy.png splash) & bridge auth token
+  const injectedBeforeLoadJs = `
+    (function() {
+      try {
+        sessionStorage.setItem('sweetSoulsIntroPlayed', 'true');
+      } catch (e) {}
+    })();
+    true;
+  `;
+
   const injectedBridgeJs = `
     (function() {
       function sendAuth() {
@@ -194,7 +204,7 @@ export default function App() {
               style={styles.retryBtn}
               onPress={() => {
                 setOfflineError(false);
-                setLoading(true);
+                if (!hasLoadedOnce.current) setInitialLoading(true);
                 webViewRef.current?.reload();
               }}
             >
@@ -208,16 +218,23 @@ export default function App() {
             style={styles.webview}
             javaScriptEnabled
             domStorageEnabled
+            cacheEnabled
+            androidLayerType="hardware"
+            mixedContentMode="compatibility"
+            allowsBackForwardNavigationGestures
             sharedCookiesEnabled
             thirdPartyCookiesEnabled
             allowsInlineMediaPlayback
             mediaPlaybackRequiresUserAction={false}
+            injectedJavaScriptBeforeContentLoaded={injectedBeforeLoadJs}
             injectedJavaScript={injectedBridgeJs}
             onMessage={handleWebMessage}
-            onLoadStart={() => setLoading(true)}
-            onLoadEnd={() => setLoading(false)}
+            onLoadEnd={() => {
+              hasLoadedOnce.current = true;
+              setInitialLoading(false);
+            }}
             onError={() => {
-              setLoading(false);
+              setInitialLoading(false);
               setOfflineError(true);
             }}
             onNavigationStateChange={(navState) => setCanGoBack(navState.canGoBack)}
@@ -238,9 +255,13 @@ export default function App() {
           />
         )}
 
-        {loading && !offlineError && (
-          <View style={styles.loaderOverlay} pointerEvents="none">
-            <ActivityIndicator size="large" color="#ec0075" />
+        {initialLoading && !offlineError && (
+          <View style={styles.splashOverlay} pointerEvents="none">
+            <Image
+              source={require('./assets/splash.png')}
+              style={styles.splashImage}
+              resizeMode="cover"
+            />
           </View>
         )}
       </SafeAreaView>
@@ -251,11 +272,14 @@ export default function App() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#fdf4fa' },
   webview: { flex: 1 },
-  loaderOverlay: {
+  splashOverlay: {
     ...StyleSheet.absoluteFillObject,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: 'rgba(253, 244, 250, 0.45)',
+    backgroundColor: '#ffffff',
+    zIndex: 50,
+  },
+  splashImage: {
+    width: '100%',
+    height: '100%',
   },
   banner: {
     position: 'absolute',
