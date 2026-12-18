@@ -16,7 +16,7 @@ import * as Notifications from 'expo-notifications';
 import Constants from 'expo-constants';
 import { WebView, WebViewMessageEvent } from 'react-native-webview';
 
-const WEBSITE_URL = 'https://sweetsoulsmatrimony.in';
+const WEBSITE_URL = 'https://sweetsoulsmatrimony.in/?nativeApp=1';
 const API_BASE = 'https://sweetsoulsmatrimony.in';
 
 // Show in-app foreground notification banner + sound + badge
@@ -69,6 +69,7 @@ export default function App() {
   const [canGoBack, setCanGoBack] = useState(false);
   const [initialLoading, setInitialLoading] = useState(true);
   const hasLoadedOnce = useRef(false);
+  const mountTimeRef = useRef(Date.now());
   const [offlineError, setOfflineError] = useState(false);
   const [expoPushToken, setExpoPushToken] = useState<string | null>(null);
   const [inAppBanner, setInAppBanner] = useState<{ title: string; body: string } | null>(null);
@@ -219,6 +220,8 @@ export default function App() {
             javaScriptEnabled
             domStorageEnabled
             cacheEnabled
+            allowFileAccess
+            setSupportMultipleWindows={false}
             androidLayerType="hardware"
             mixedContentMode="compatibility"
             allowsBackForwardNavigationGestures
@@ -231,7 +234,9 @@ export default function App() {
             onMessage={handleWebMessage}
             onLoadEnd={() => {
               hasLoadedOnce.current = true;
-              setInitialLoading(false);
+              const elapsed = Date.now() - mountTimeRef.current;
+              const remaining = Math.max(0, 1200 - elapsed);
+              setTimeout(() => setInitialLoading(false), remaining);
             }}
             onError={() => {
               setInitialLoading(false);
