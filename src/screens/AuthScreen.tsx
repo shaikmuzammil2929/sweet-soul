@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { PHOTOS } from '../data/mockData';
-import { api } from '../services/api';
+import { api, setUserToken } from '../services/api';
 
 declare global {
   interface Window {
@@ -245,6 +245,7 @@ export const AuthScreen: React.FC = () => {
     setLoading(true);
     try {
       const res = await api.resetPassword(resetTokenFromUrl, resetNewPass);
+      setUserToken(null);
       showToast(res.message);
       clearResetToken();
       setView('login');

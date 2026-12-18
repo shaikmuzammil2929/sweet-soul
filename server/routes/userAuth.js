@@ -392,7 +392,8 @@ router.post('/forgot-password', async (req, res) => {
     `).run(`rst-${Date.now()}`, user.id, cleanEmail, hashValue(rawToken), expiresAt);
   }
 
-  const frontendUrl = req.headers.origin || process.env.FRONTEND_URL || 'https://sweet-soul-ten.vercel.app';
+  const origin = req.headers.origin && req.headers.origin !== 'null' ? req.headers.origin : null;
+  const frontendUrl = origin || process.env.FRONTEND_URL || 'https://sweetsoulsmatrimony.in';
   const resetUrl = `${frontendUrl}/?resetToken=${encodeURIComponent(rawToken)}`;
 
   try {

@@ -89,7 +89,7 @@ export const LaunchEntranceModal: React.FC<{
 
     const isNativeApp =
       typeof window !== 'undefined' &&
-      (window.location.search.includes('nativeApp=1') || Boolean((window as any).ReactNativeWebView));
+      (window.location.search.includes('app=1') || Boolean((window as any).ReactNativeWebView));
 
     if (screen === 'admin' || !launchEnabled || isNativeApp) {
       setPhase('done');

@@ -305,7 +305,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (res?.user) {
         syncUserToLocal(res.user);
         setIsAuthenticated(true);
-        setScreen((prev) => (prev === 'splash' || prev === 'auth' ? 'home' : prev));
+        const hasReset = typeof window !== 'undefined' && window.location.search.includes('resetToken');
+        if (!hasReset) {
+          setScreen((prev) => (prev === 'splash' || prev === 'auth' ? 'home' : prev));
+        }
       }
     } catch {
       setUserToken(null);

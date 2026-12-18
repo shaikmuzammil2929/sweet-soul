@@ -16,8 +16,10 @@ import * as Notifications from 'expo-notifications';
 import Constants from 'expo-constants';
 import { WebView, WebViewMessageEvent } from 'react-native-webview';
 
-const WEBSITE_URL = 'https://sweetsoulsmatrimony.in/?nativeApp=1';
+const WEBSITE_URL = 'https://sweetsoulsmatrimony.in/?app=1';
 const API_BASE = 'https://sweetsoulsmatrimony.in';
+const CHROME_MOBILE_UA =
+  'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
 
 // Show in-app foreground notification banner + sound + badge
 Notifications.setNotificationHandler({
@@ -67,9 +69,9 @@ async function registerForPushNotificationsAsync(): Promise<string | null> {
 export default function App() {
   const webViewRef = useRef<WebView | null>(null);
   const [canGoBack, setCanGoBack] = useState(false);
+  const [webUrl, setWebUrl] = useState(WEBSITE_URL);
   const [initialLoading, setInitialLoading] = useState(true);
   const hasLoadedOnce = useRef(false);
-  const mountTimeRef = useRef(Date.now());
   const [offlineError, setOfflineError] = useState(false);
   const [expoPushToken, setExpoPushToken] = useState<string | null>(null);
   const [inAppBanner, setInAppBanner] = useState<{ title: string; body: string } | null>(null);
@@ -117,6 +119,21 @@ export default function App() {
     const sub = BackHandler.addEventListener('hardwareBackPress', onBackPress);
     return () => sub.remove();
   }, [canGoBack]);
+
+  // 2.5 Handle Deep Links (e.g. Forgot Password ?resetToken=... opened in app)
+  useEffect(() => {
+    const handleUrl = (incomingUrl: string | null) => {
+      if (!incomingUrl) return;
+      if (incomingUrl.includes('resetToken=')) {
+        const sep = incomingUrl.includes('?') ? '&' : '?';
+        const target = incomingUrl.includes('app=1') ? incomingUrl : `${incomingUrl}${sep}app=1`;
+        setWebUrl(target);
+      }
+    };
+    Linking.getInitialURL().then(handleUrl).catch(() => {});
+    const sub = Linking.addEventListener('url', (ev) => handleUrl(ev.url));
+    return () => sub.remove();
+  }, []);
 
   // 3. Bridge JWT from WebView -> Register Expo Push Token on shared backend
   const syncPushTokenToBackend = async (jwtToken: string, pushToken: string) => {
@@ -215,13 +232,13 @@ export default function App() {
         ) : (
           <WebView
             ref={webViewRef}
-            source={{ uri: WEBSITE_URL }}
+            source={{ uri: webUrl }}
             style={styles.webview}
+            userAgent={CHROME_MOBILE_UA}
+            setSupportMultipleWindows={false}
             javaScriptEnabled
             domStorageEnabled
             cacheEnabled
-            allowFileAccess
-            setSupportMultipleWindows={false}
             androidLayerType="hardware"
             mixedContentMode="compatibility"
             allowsBackForwardNavigationGestures
@@ -234,9 +251,7 @@ export default function App() {
             onMessage={handleWebMessage}
             onLoadEnd={() => {
               hasLoadedOnce.current = true;
-              const elapsed = Date.now() - mountTimeRef.current;
-              const remaining = Math.max(0, 1200 - elapsed);
-              setTimeout(() => setInitialLoading(false), remaining);
+              setInitialLoading(false);
             }}
             onError={() => {
               setInitialLoading(false);
