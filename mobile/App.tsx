@@ -156,7 +156,10 @@ export default function App() {
   const handleWebMessage = (event: WebViewMessageEvent) => {
     try {
       const msg = JSON.parse(event.nativeEvent.data);
-      if (msg?.type === 'AUTH_TOKEN' && msg.token && expoPushToken) {
+      if (msg?.type === 'APP_READY') {
+        hasLoadedOnce.current = true;
+        setInitialLoading(false);
+      } else if (msg?.type === 'AUTH_TOKEN' && msg.token && expoPushToken) {
         syncPushTokenToBackend(msg.token, expoPushToken);
       }
     } catch {
@@ -250,8 +253,11 @@ export default function App() {
             injectedJavaScript={injectedBridgeJs}
             onMessage={handleWebMessage}
             onLoadEnd={() => {
-              hasLoadedOnce.current = true;
-              setInitialLoading(false);
+              // Keep splash visible briefly until React posts APP_READY (prevents white flash on app open)
+              setTimeout(() => {
+                hasLoadedOnce.current = true;
+                setInitialLoading(false);
+              }, 900);
             }}
             onError={() => {
               setInitialLoading(false);

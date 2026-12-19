@@ -179,6 +179,14 @@ export const api = {
 
   // Admin Real Users & Email/Reset Logs
   getAdminUsers: () => request<{ users: any[] }>('/api/user/admin/users', {}, 'admin'),
+  createAdminUser: (payload: Record<string, any>) =>
+    request<{ ok: boolean; user: any }>('/api/user/admin/users', { method: 'POST', body: JSON.stringify(payload) }, 'admin'),
+  syncProfiles: (since?: string) =>
+    request<{ ok: boolean; syncedAt: string; profiles: any[] }>(
+      `/api/sync${since ? `?since=${encodeURIComponent(since)}` : ''}`,
+      { cache: 'no-store' },
+      getUserToken() ? 'user' : false
+    ),
   patchAdminUser: (id: string, body: any) => request<{ user: any }>(`/api/user/admin/users/${id}`, { method: 'PATCH', body: JSON.stringify(body) }, 'admin'),
   deleteAdminUser: (id: string) => request(`/api/user/admin/users/${id}`, { method: 'DELETE' }, 'admin'),
   getAdminEmailLogs: () => request<{ emailLogs: any[]; resetLogs: any[] }>('/api/user/admin/logs', {}, 'admin'),

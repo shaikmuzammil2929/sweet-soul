@@ -210,6 +210,39 @@ router.get('/matches', (req, res) => {
   res.json({ profiles: results, willingAnyCaste: userWillingAnyCaste });
 });
 
+// 2b. Cursor-based Live Sync Endpoint (/api/sync?since=<isoTimestamp>)
+router.get('/sync', (req, res) => {
+  const { since } = req.query;
+  const auth = getOptionalUser(req);
+  const syncedAt = new Date().toISOString();
+
+  const sql = `
+    SELECT u.*, p.profile_for, p.creator_name, p.gender, p.dob, p.height, p.marital_status,
+           p.mother_tongue, p.religion, p.caste, p.subcaste, p.willing_any_caste,
+           p.show_in_recent, p.profile_visible, p.city, p.state, p.country,
+           p.education, p.occupation, p.annual_income, p.father_occupation,
+           p.mother_occupation, p.siblings, p.family_type, p.diet, p.about_me,
+           p.hobbies_json, p.interests_json, p.preferences_json
+    FROM users u
+    JOIN user_profiles p ON u.id = p.user_id
+    WHERE u.active = 1 AND COALESCE(p.profile_visible, 1) = 1
+    ${since ? 'AND (u.updated_at >= ? OR p.updated_at >= ?)' : ''}
+    ORDER BY u.updated_at DESC
+  `;
+
+  const sinceSqlite = since
+    ? new Date(String(since)).toISOString().replace('T', ' ').slice(0, 19)
+    : null;
+  const rows = sinceSqlite ? db.prepare(sql).all(sinceSqlite, sinceSqlite) : db.prepare(sql).all();
+
+  const profiles = rows
+    .filter((r) => !auth || r.id !== auth.user.id)
+    .map(mapDbUserToMemberProfile);
+
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+  res.json({ ok: true, syncedAt, profiles });
+});
+
 // 3. Shortlist (DB persisted)
 router.get('/shortlist', requireUser, (req, res) => {
   const rows = db

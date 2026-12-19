@@ -188,6 +188,56 @@ router.get('/admin/users', requireAdmin(['super_admin', 'editor', 'staff']), (_r
   res.json({ users: rows.map((r) => buildFullUser(r.id)).filter(Boolean) });
 });
 
+router.post('/admin/users', requireAdmin(['super_admin', 'editor', 'staff']), (req, res) => {
+  const b = req.body || {};
+  if (!b.fullName?.trim()) return res.status(400).json({ error: 'Full name is required' });
+  const id = `usr-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+  const memberId = `SSM${Math.floor(100000 + Math.random() * 899999)}`;
+  const cleanEmail = b.email ? String(b.email).trim().toLowerCase() : null;
+  const cleanPhone = b.phone ? String(b.phone).trim() : null;
+
+  if (cleanEmail && db.prepare('SELECT id FROM users WHERE LOWER(email) = ?').get(cleanEmail)) {
+    return res.status(409).json({ error: 'Email already exists' });
+  }
+  const passHash = bcrypt.hashSync(b.password || 'SweetSouls@123', 10);
+
+  db.prepare(`
+    INSERT INTO users (id, member_id, full_name, email, phone, password_hash, avatar_url, email_verified, verified_badge, plan, status, active)
+    VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?, 'Active', 1)
+  `).run(
+    id,
+    memberId,
+    b.fullName.trim(),
+    cleanEmail,
+    cleanPhone,
+    passHash,
+    b.avatarUrl || '',
+    b.verifiedBadge ? 1 : 1,
+    b.plan || 'free'
+  );
+
+  db.prepare(`
+    INSERT INTO user_profiles (user_id, profile_for, creator_name, gender, dob, city, state, religion, caste, education, occupation, about_me, show_in_recent, profile_visible)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 1)
+  `).run(
+    id,
+    b.profileFor || 'Myself',
+    b.fullName.trim(),
+    b.gender || 'Female',
+    b.dob || '1998-05-15',
+    b.city || 'Hyderabad',
+    b.state || 'Telangana',
+    b.religion || 'Hindu',
+    b.caste || 'Reddy',
+    b.education || 'B.Tech',
+    b.occupation || 'Software Engineer',
+    b.aboutMe || ''
+  );
+
+  logAudit(req.admin.email, 'ADMIN_CREATE_USER', memberId, b.fullName.trim());
+  res.status(201).json({ ok: true, user: buildFullUser(id) });
+});
+
 router.patch('/admin/users/:id', requireAdmin(['super_admin', 'editor', 'staff']), (req, res) => {
   const { id } = req.params;
   const b = req.body || {};

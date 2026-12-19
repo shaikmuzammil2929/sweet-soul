@@ -284,6 +284,7 @@ export const MembersTab: React.FC<{
   const [status, setStatus] = useState('All');
   const [viewing, setViewing] = useState<any | null>(null);
   const [editing, setEditing] = useState<any | null>(null);
+  const [creating, setCreating] = useState<any | null>(null);
 
   const q = (search || globalSearch).toLowerCase();
   const filtered = useMemo(
@@ -323,18 +324,26 @@ export const MembersTab: React.FC<{
           <h2 className="text-lg font-extrabold text-[#0c1f57]">Members Management</h2>
           <p className="text-xs text-slate-500">Real registered users from SQLite database (edits sync live to website).</p>
         </div>
-        <button
-          onClick={() => {
-            const csv = ['MemberID,Name,Email,Phone,Gender,City,Plan,Verified,Active', ...dbUsers.map((u) => `${u.memberId},${u.fullName},${u.email},${u.phone},${u.profile?.gender || ''},${u.profile?.city || ''},${u.plan},${u.verifiedBadge},${u.active}`)].join('\n');
-            const a = document.createElement('a');
-            a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
-            a.download = 'sweet-souls-users.csv';
-            a.click();
-          }}
-          className="bg-sweet-btn text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow flex items-center gap-1.5"
-        >
-          <Download className="w-4 h-4" /> Export Users CSV
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button
+            onClick={() => setCreating({ fullName: '', email: '', phone: '', gender: 'Female', city: 'Hyderabad', caste: 'Reddy', education: 'B.Tech', occupation: 'Software Engineer', plan: 'free' })}
+            className="bg-[#0a4bb5] text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow flex items-center gap-1.5"
+          >
+            <Plus className="w-4 h-4" /> Create Profile
+          </button>
+          <button
+            onClick={() => {
+              const csv = ['MemberID,Name,Email,Phone,Gender,City,Plan,Verified,Active', ...dbUsers.map((u) => `${u.memberId},${u.fullName},${u.email},${u.phone},${u.profile?.gender || ''},${u.profile?.city || ''},${u.plan},${u.verifiedBadge},${u.active}`)].join('\n');
+              const a = document.createElement('a');
+              a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+              a.download = 'sweet-souls-users.csv';
+              a.click();
+            }}
+            className="bg-sweet-btn text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow flex items-center gap-1.5"
+          >
+            <Download className="w-4 h-4" /> Export Users CSV
+          </button>
+        </div>
       </div>
 
       {/* 5 KPI Cards (Real DB Counts starting at 0) */}
@@ -560,6 +569,50 @@ export const MembersTab: React.FC<{
             </select>
             <button type="submit" className="w-full bg-sweet-btn text-white py-2.5 rounded-full text-xs font-bold">
               Save &amp; Sync to Website
+            </button>
+          </div>
+        </form>
+      )}
+      {/* Create Member Modal */}
+      {creating && (
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            try {
+              const res = await api.createAdminUser(creating);
+              setDbUsers((prev) => [res.user, ...prev]);
+              refreshMatchesFromDb().catch(() => {});
+              setCreating(null);
+              showToast('Profile created & synced live to website and app!');
+            } catch (err: any) {
+              showToast(err.message || 'Failed to create profile');
+            }
+          }}
+          className="fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-4"
+        >
+          <div className="bg-white rounded-3xl p-5 w-full max-w-md space-y-2.5 shadow-2xl">
+            <div className="flex justify-between items-center">
+              <h3 className="text-base font-extrabold text-[#0c1f57]">Create New Profile</h3>
+              <button type="button" onClick={() => setCreating(null)}><X className="w-5 h-5 text-slate-400" /></button>
+            </div>
+            <input required value={creating.fullName} onChange={(e) => setCreating({ ...creating, fullName: e.target.value })} placeholder="Full Name *" className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold" />
+            <div className="grid grid-cols-2 gap-2">
+              <input value={creating.email} onChange={(e) => setCreating({ ...creating, email: e.target.value })} placeholder="Email" className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold" />
+              <input value={creating.phone} onChange={(e) => setCreating({ ...creating, phone: e.target.value })} placeholder="Mobile" className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold" />
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <select value={creating.gender} onChange={(e) => setCreating({ ...creating, gender: e.target.value })} className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold">
+                <option value="Female">Female</option>
+                <option value="Male">Male</option>
+              </select>
+              <input value={creating.city} onChange={(e) => setCreating({ ...creating, city: e.target.value })} placeholder="City" className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold" />
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <input value={creating.caste} onChange={(e) => setCreating({ ...creating, caste: e.target.value })} placeholder="Caste" className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold" />
+              <input value={creating.occupation} onChange={(e) => setCreating({ ...creating, occupation: e.target.value })} placeholder="Occupation" className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold" />
+            </div>
+            <button type="submit" className="w-full bg-sweet-btn text-white py-2.5 rounded-full text-xs font-bold">
+              Create &amp; Publish Live
             </button>
           </div>
         </form>

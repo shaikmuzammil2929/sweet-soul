@@ -50,6 +50,7 @@ app.use('/api/platform', platformRoutes);
 app.use('/api/user/auth', userAuthRoutes);
 app.use('/api/user', userProfileRoutes);
 app.use('/api/matrimony', matrimonyRoutes);
+app.use('/api', matrimonyRoutes); // Exposes /api/sync directly alongside /api/matrimony/sync
 app.use('/api/staff', staffRoutes);
 app.use('/api/messaging', messagingRoutes);
 

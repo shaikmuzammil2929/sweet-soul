@@ -177,8 +177,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [resetTokenFromUrl, setResetTokenFromUrl] = useState<string | null>(initialResetToken);
   const [currentUser, setCurrentUser] = useState<any | null>(null);
   const [history, setHistory] = useState<ScreenName[]>([]);
-  const [selectedProfileId, setSelectedProfileId] = useState<string>('p-priya');
-  const [selectedChatId, setSelectedChatId] = useState<string>('chat-rohit');
+  const [selectedProfileId, setSelectedProfileId] = useState<string>('');
+  const [selectedChatId, setSelectedChatId] = useState<string>('');
   const [staticSlug, setStaticSlug] = useState<string>('about');
   const [drawerOpen, setDrawerOpen] = useState(false);
 
@@ -186,31 +186,39 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [currentPlan, setCurrentPlan] = useState<PlanTier>('free');
   const [onboarding, setOnboarding] = useState<OnboardingData>(INITIAL_ONBOARDING);
 
-  const [profiles, setProfiles] = useState<MemberProfile[]>(INITIAL_PROFILES);
-  const [shortlistedIds, setShortlistedIds] = useState<string[]>(['p-priya', 'p-ananya']);
+  const [profiles, setProfiles] = useState<MemberProfile[]>([]);
+  const [shortlistedIds, setShortlistedIds] = useState<string[]>([]);
   const [blockedIds, setBlockedIds] = useState<string[]>([]);
   const [viewedContacts, setViewedContacts] = useState<string[]>([]);
   const [viewedProfileIds, setViewedProfileIds] = useState<string[]>([]);
   const [religions, setReligions] = useState<Array<{ id: string; name: string; castes: Array<{ id: string; name: string }> }>>([]);
   const [recentDbProfiles, setRecentDbProfiles] = useState<MemberProfile[]>([]);
   const [checkoutPlanId, setCheckoutPlanId] = useState<PlanTier>('gold');
-  const [matchesViewed, setMatchesViewed] = useState<number>(24);
-  const [contactViewsUsed, setContactViewsUsed] = useState<number>(5);
+  const [matchesViewed, setMatchesViewed] = useState<number>(0);
+  const [contactViewsUsed, setContactViewsUsed] = useState<number>(0);
 
   const [filters, setFilters] = useState<MatchFilters>(DEFAULT_FILTERS);
-  const [savedSearches, setSavedSearches] = useState<SavedSearch[]>(INITIAL_SAVED_SEARCHES);
-  const [interests, setInterests] = useState<InterestRequest[]>(INITIAL_INTERESTS);
+  const [savedSearches, setSavedSearches] = useState<SavedSearch[]>([]);
+  const [interests, setInterests] = useState<InterestRequest[]>([]);
   const [chats, setChats] = useState<ChatThread[]>(() => {
     try {
-      const saved = typeof window !== 'undefined' ? localStorage.getItem('sweetsoul_chats_v1') : null;
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      if (typeof window !== 'undefined') {
+        // Clear legacy cached mock chats once after hard reset
+        if (!localStorage.getItem('sweetsoul_clean_v2')) {
+          localStorage.removeItem('sweetsoul_chats_v1');
+          localStorage.setItem('sweetsoul_clean_v2', '1');
+          return [];
+        }
+        const saved = localStorage.getItem('sweetsoul_chats_v1');
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (Array.isArray(parsed)) return parsed;
+        }
       }
     } catch {
       // ignore
     }
-    return INITIAL_CHATS;
+    return [];
   });
 
   useEffect(() => {
@@ -345,11 +353,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (Array.isArray(recentRes?.profiles)) {
         setRecentDbProfiles(recentRes.profiles);
       }
-      if (Array.isArray(matchRes?.profiles) && matchRes.profiles.length > 0) {
-        setProfiles((prev) => {
-          const dbIds = new Set(matchRes.profiles.map((p: any) => p.id));
-          return [...matchRes.profiles, ...prev.filter((p) => !dbIds.has(p.id))];
-        });
+      if (Array.isArray(matchRes?.profiles)) {
+        setProfiles(matchRes.profiles);
       }
       if (getUserToken()) {
         const [shRes, ssRes, vwRes] = await Promise.all([
@@ -372,6 +377,24 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     refreshMatchesFromDb();
   }, []);
 
+  // Signal native React Native WebView that React is mounted & painted (removes white flash)
+  useEffect(() => {
+    if (typeof window !== 'undefined' && (window as any).ReactNativeWebView) {
+      const t = setTimeout(() => {
+        (window as any).ReactNativeWebView.postMessage(JSON.stringify({ type: 'APP_READY' }));
+      }, 150);
+      return () => clearTimeout(t);
+    }
+  }, []);
+
+  // Poll /api/sync every 10s so Admin Panel create/update/approve/delete reflects live on web & app
+  useEffect(() => {
+    const syncTimer = setInterval(() => {
+      refreshMatchesFromDb();
+    }, 10000);
+    return () => clearInterval(syncTimer);
+  }, []);
+
   // Near-real-time Heartbeat, Conversations & Notifications Sync
   useEffect(() => {
     if (!isAuthenticated || !getUserToken()) return;
@@ -383,12 +406,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           api.getConversations().catch(() => null),
           api.getUserNotifications().catch(() => null),
         ]);
-        if (convRes?.conversations?.length) {
+        if (convRes?.conversations) {
           setChats((prev) => {
             const byPeer = new Map(prev.map((c) => [c.profileId, c]));
+            const next: ChatThread[] = [];
             for (const c of convRes.conversations) {
               const existing = byPeer.get(c.profileId);
-              byPeer.set(c.profileId, {
+              next.push({
                 id: existing?.id || c.id,
                 profileId: c.profileId,
                 name: c.name || existing?.name || 'Member',
@@ -404,9 +428,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
                 messages: existing?.messages || [],
               });
             }
-            return Array.from(byPeer.values()).sort(
-              (a, b) => (b.lastMessageAt || 0) - (a.lastMessageAt || 0)
-            );
+            return next.sort((a, b) => (b.lastMessageAt || 0) - (a.lastMessageAt || 0));
           });
         }
         if (ntfRes?.notifications?.length) {
