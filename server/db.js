@@ -668,10 +668,9 @@ function seedInitialData() {
   }
 
   // 3. Seed 6 Branded Subscription Plans (Free Soul, Silver Souls, Golden Soul, Diamond Soul, Platinum Soul, Prime Soul)
-  db.prepare("DELETE FROM subscription_plans WHERE id IN ('assisted', 'till_u_marry')").run();
+  db.prepare("UPDATE subscription_plans SET active = 0 WHERE id IN ('assisted', 'till_u_marry')").run();
   const hasBrandedSilver = db.prepare("SELECT id FROM subscription_plans WHERE id = 'silver' AND name = 'Silver Souls'").get();
   if (!hasBrandedSilver) {
-    db.prepare('DELETE FROM subscription_plans').run();
     const defaultPlans = [
       {
         id: 'free',
@@ -771,9 +770,24 @@ function seedInitialData() {
       },
     ];
     const insPlan = db.prepare(`
-      INSERT OR REPLACE INTO subscription_plans
+      INSERT INTO subscription_plans
       (id, name, price, original_price, discount_label, validity_label, validity_days, validity_unit, description, most_popular, active, limits_json, benefits_json, permissions_json, duration_prices_json)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?)
+      ON CONFLICT(id) DO UPDATE SET
+        name = excluded.name,
+        price = excluded.price,
+        original_price = excluded.original_price,
+        discount_label = excluded.discount_label,
+        validity_label = excluded.validity_label,
+        validity_days = excluded.validity_days,
+        validity_unit = excluded.validity_unit,
+        description = excluded.description,
+        most_popular = excluded.most_popular,
+        active = 1,
+        limits_json = excluded.limits_json,
+        benefits_json = excluded.benefits_json,
+        permissions_json = excluded.permissions_json,
+        duration_prices_json = excluded.duration_prices_json
     `);
     for (const p of defaultPlans) {
       insPlan.run(
