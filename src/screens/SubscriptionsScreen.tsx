@@ -24,6 +24,7 @@ declare global {
 export const SubscriptionsScreen: React.FC = () => {
   const { plans, currentPlan, upgradePlan, navigate, openCheckout, showToast, sections } = useApp();
   const [selectedPlan, setSelectedPlan] = useState<PlanTier>('gold');
+  const [durationMonths, setDurationMonths] = useState<1 | 3 | 6>(3);
   const [agreed, setAgreed] = useState(true);
   const [processing] = useState(false);
   const [receipt, setReceipt] = useState<{
@@ -34,7 +35,12 @@ export const SubscriptionsScreen: React.FC = () => {
   } | null>(null);
 
   const sec = sections.subscriptions_page?.fields || {};
-  const chosen = plans.find((p) => p.id === selectedPlan) || plans[2];
+  const chosen = plans.find((p) => p.id === selectedPlan) || plans[2] || plans[0];
+  const getPlanPrice = (plan: any) => {
+    if (plan.id === 'free') return 0;
+    const dp = plan.durationPrices?.[String(durationMonths)];
+    return dp !== undefined ? Number(dp) : Number(plan.price || 0);
+  };
 
   const renderPlanIcon = (id: PlanTier) => {
     if (id === 'free') {
@@ -75,7 +81,7 @@ export const SubscriptionsScreen: React.FC = () => {
       navigate('home');
       return;
     }
-    openCheckout(selectedPlan);
+    openCheckout(selectedPlan, durationMonths);
   };
 
   return (
@@ -96,6 +102,28 @@ export const SubscriptionsScreen: React.FC = () => {
           <p className="text-[11px] lg:text-xs font-medium text-[#0c1f57]/75">
             {sec.subtitle || 'Unlock more features and find your perfect match faster.'}
           </p>
+
+          {/* Duration Selector (1M / 3M / 6M) */}
+          <div className="mt-3 inline-flex items-center gap-1.5 bg-white p-1.5 rounded-full border border-pink-200 shadow-xs">
+            {([
+              { m: 1 as const, label: '1 Month' },
+              { m: 3 as const, label: '3 Months' },
+              { m: 6 as const, label: '6 Months • Best Value' },
+            ]).map((d) => (
+              <button
+                key={d.m}
+                type="button"
+                onClick={() => setDurationMonths(d.m)}
+                className={`px-3.5 py-1.5 rounded-full text-xs font-extrabold transition ${
+                  durationMonths === d.m
+                    ? 'bg-sweet-btn text-white shadow'
+                    : 'text-[#0c1f57]/75 hover:bg-pink-50'
+                }`}
+              >
+                {d.label}
+              </button>
+            ))}
+          </div>
         </div>
 
         {/* Plan Cards */}
@@ -163,14 +191,16 @@ export const SubscriptionsScreen: React.FC = () => {
                   <div className="flex items-center gap-3 pl-2 border-l border-slate-200/80 shrink-0">
                     <div className="text-right">
                       <div className="text-[15px] font-extrabold text-[#0c1f57] leading-tight">
-                        ₹{plan.price.toLocaleString('en-IN')}
-                        {plan.price > 0 && ' /'}
+                        ₹{getPlanPrice(plan).toLocaleString('en-IN')}
+                        {getPlanPrice(plan) > 0 && ' /'}
                       </div>
-                      {plan.price > 0 && (
-                        <div className="text-[11px] font-bold text-[#0c1f57]/80">
-                          {plan.validityLabel}
-                        </div>
-                      )}
+                      <div className="text-[11px] font-bold text-[#0c1f57]/80">
+                        {plan.id === 'free'
+                          ? '7 Days'
+                          : durationMonths === 1
+                          ? '1 Month'
+                          : `${durationMonths} Months`}
+                      </div>
                     </div>
 
                     <div

@@ -84,7 +84,7 @@ export const NotificationsScreen: React.FC = () => {
 };
 
 export const SupportScreen: React.FC = () => {
-  const { tickets, createTicket } = useApp();
+  const { tickets, createTicket, platformSettings } = useApp();
   const [subject, setSubject] = useState('');
   const [category, setCategory] = useState('Subscription & Billing');
   const [message, setMessage] = useState('');
@@ -97,11 +97,46 @@ export const SupportScreen: React.FC = () => {
     setMessage('');
   };
 
+  const cleanPhone = (platformSettings.contact_number || '81215 89725').replace(/\D/g, '');
+  const waPhone = cleanPhone.startsWith('91') ? cleanPhone : `91${cleanPhone}`;
+
   return (
     <div className="flex flex-col min-h-[100dvh] sm:min-h-[780px] bg-sweet-canvas">
       <BrandHeader leftAction="back" />
-      <main className="flex-1 px-4 pb-24 space-y-4 overflow-y-auto">
-        <h1 className="text-xl font-extrabold text-center text-[#0c1f57]">Help & Support</h1>
+      <main className="flex-1 px-4 pb-24 space-y-4 overflow-y-auto max-w-3xl w-full mx-auto">
+        <h1 className="text-xl font-extrabold text-center text-[#0c1f57]">Help &amp; Support</h1>
+
+        {/* Official Helpline & Contact */}
+        <div className="bg-white rounded-2xl p-4 shadow-sm border border-pink-100 space-y-2.5">
+          <h2 className="text-sm font-extrabold text-[#0c1f57]">Official Sweet Souls Helpline</h2>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs font-bold">
+            <a
+              href={`tel:+${waPhone}`}
+              className="px-3 py-2.5 rounded-xl bg-pink-50 border border-pink-200 text-[#ec0075] flex items-center justify-center gap-1.5 hover:bg-pink-100"
+            >
+              📞 Call {platformSettings.contact_number}
+            </a>
+            <a
+              href={`https://wa.me/${waPhone}`}
+              target="_blank"
+              rel="noreferrer"
+              className="px-3 py-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 flex items-center justify-center gap-1.5 hover:bg-emerald-100"
+            >
+              💬 WhatsApp Support
+            </a>
+            <a
+              href={`mailto:${platformSettings.support_email}`}
+              className="px-3 py-2.5 rounded-xl bg-blue-50 border border-blue-200 text-[#0a4bb5] flex items-center justify-center gap-1.5 hover:bg-blue-100 truncate"
+            >
+              ✉️ {platformSettings.support_email}
+            </a>
+          </div>
+          {platformSettings.contact_address && (
+            <p className="text-[11px] font-semibold text-slate-500 text-center">
+              Office Address: {platformSettings.contact_address}
+            </p>
+          )}
+        </div>
 
         {/* Raise a Ticket */}
         <form

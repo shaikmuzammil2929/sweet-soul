@@ -14,6 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import { BrandHeader } from '../components/BrandHeader';
+import { NEUTRAL_AVATAR_URL } from '../components/NeutralAvatar';
 import { useApp } from '../context/AppContext';
 
 export const InterestsScreen: React.FC = () => {
@@ -86,7 +87,7 @@ export const InterestsScreen: React.FC = () => {
               >
                 <div className="flex items-start gap-3">
                   <div className="relative w-24 h-26 rounded-2xl overflow-hidden shrink-0">
-                    <img src={member.photos[0]} alt={member.name} className="w-full h-full object-cover" />
+                    <img src={member.photos[0] || NEUTRAL_AVATAR_URL} alt={member.name} className="w-full h-full object-cover" />
                     <span className="absolute bottom-1.5 left-1.5 bg-white/95 text-[#0c1f57] text-[9px] font-extrabold px-2 py-0.5 rounded-full shadow flex items-center gap-0.5">
                       <Heart className="w-2.5 h-2.5 text-[#ec0075] fill-[#ec0075]" /> New Interest
                     </span>

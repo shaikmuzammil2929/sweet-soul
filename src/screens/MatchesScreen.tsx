@@ -20,6 +20,7 @@ import {
   X,
 } from 'lucide-react';
 import { BrandHeader } from '../components/BrandHeader';
+import { NEUTRAL_AVATAR_URL } from '../components/NeutralAvatar';
 import { useApp } from '../context/AppContext';
 
 export const MatchesScreen: React.FC = () => {
@@ -287,7 +288,7 @@ export const MatchesScreen: React.FC = () => {
                     onClick={() => navigate('profile-detail', { profileId: member.id })}
                     className="bg-white/95 rounded-2xl p-2.5 shadow-sm border border-pink-100 flex items-center gap-3 cursor-pointer"
                   >
-                    <img src={member.photos[0]} alt={member.name} className="w-24 h-24 rounded-xl object-cover shrink-0" />
+                    <img src={member.photos[0] || NEUTRAL_AVATAR_URL} alt={member.name} className="w-24 h-24 rounded-xl object-cover shrink-0" />
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-1">
@@ -314,7 +315,7 @@ export const MatchesScreen: React.FC = () => {
                 >
                   <div>
                     <div className="relative h-36 rounded-2xl overflow-hidden">
-                      <img src={member.photos[0]} alt={member.name} className="w-full h-full object-cover" />
+                      <img src={member.photos[0] || NEUTRAL_AVATAR_URL} alt={member.name} className="w-full h-full object-cover" />
                       <span className={`absolute top-2 left-2 text-[9px] font-bold px-2 py-0.5 rounded-full flex items-center gap-0.5 shadow ${badge.cls}`}>
                         <BadgeIcon className="w-2.5 h-2.5" /> {badge.text}
                       </span>

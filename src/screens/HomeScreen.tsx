@@ -23,7 +23,7 @@ import {
 } from 'lucide-react';
 import { CircularProgress } from '../components/CircularProgress';
 import { useApp } from '../context/AppContext';
-import { PHOTOS } from '../data/mockData';
+import { NEUTRAL_AVATAR_URL } from '../components/NeutralAvatar';
 
 export const HomeScreen: React.FC = () => {
   const {
@@ -132,7 +132,7 @@ export const HomeScreen: React.FC = () => {
               className="relative w-14 h-14 rounded-full p-0.5 bg-white/80 shadow-lg shrink-0"
             >
               <img
-                src={currentUser?.avatarUrl || PHOTOS.anjali}
+                src={currentUser?.avatarUrl || NEUTRAL_AVATAR_URL}
                 alt={currentUser?.fullName || 'Member'}
                 className="w-full h-full rounded-full object-cover"
               />
@@ -306,7 +306,7 @@ export const HomeScreen: React.FC = () => {
                 >
                   <div>
                     <div className="relative h-28 rounded-xl overflow-hidden">
-                      <img src={member.photos[0] || PHOTOS.anjali} alt={member.name} className="w-full h-full object-cover" />
+                      <img src={member.photos[0] || NEUTRAL_AVATAR_URL} alt={member.name} className="w-full h-full object-cover" />
                       {idx === 0 && (
                         <span className="absolute top-1.5 left-1.5 bg-sweet-btn text-white text-[9px] font-bold px-2 py-0.5 rounded-full flex items-center gap-0.5">
                           <Sparkles className="w-2.5 h-2.5" /> Today&apos;s Match
@@ -402,7 +402,7 @@ export const HomeScreen: React.FC = () => {
                   >
                     <div>
                       <div className="relative h-28 rounded-xl overflow-hidden">
-                        <img src={member.photos[0] || PHOTOS.anjali} alt={member.name} className="w-full h-full object-cover" />
+                        <img src={member.photos[0] || NEUTRAL_AVATAR_URL} alt={member.name} className="w-full h-full object-cover" />
                         <button
                           type="button"
                           onClick={(e) => {

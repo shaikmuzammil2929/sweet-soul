@@ -65,9 +65,9 @@ router.put('/profile', requireUser, (req, res) => {
       profile_for = ?, creator_name = ?, gender = ?, dob = ?, height = ?, marital_status = ?, mother_tongue = ?,
       religion = ?, caste = ?, subcaste = ?, willing_any_caste = ?, show_in_recent = ?, profile_visible = ?,
       city = ?, state = ?, country = ?,
-      education = ?, occupation = ?, annual_income = ?,
-      father_occupation = ?, mother_occupation = ?, siblings = ?, family_type = ?,
-      diet = ?, about_me = ?, hobbies_json = ?, interests_json = ?, preferences_json = ?, privacy_json = ?, notification_prefs_json = ?,
+      education = ?, college = ?, occupation = ?, annual_income = ?,
+      father_occupation = ?, mother_occupation = ?, siblings = ?, family_type = ?, family_children_status = ?,
+      diet = ?, disability = ?, disability_details = ?, disability_visible = ?, about_me = ?, hobbies_json = ?, interests_json = ?, preferences_json = ?, privacy_json = ?, notification_prefs_json = ?,
       updated_at = datetime('now')
     WHERE user_id = ?
   `).run(
@@ -88,13 +88,18 @@ router.put('/profile', requireUser, (req, res) => {
     p.state ?? cur.state ?? '',
     p.country ?? cur.country ?? 'India',
     p.education ?? cur.education ?? '',
+    p.college ?? cur.college ?? '',
     p.occupation ?? cur.occupation ?? '',
     p.annualIncome ?? cur.annual_income ?? '',
     p.fatherOccupation ?? cur.father_occupation ?? '',
     p.motherOccupation ?? cur.mother_occupation ?? '',
     p.siblings ?? cur.siblings ?? '',
     p.familyType ?? cur.family_type ?? 'Nuclear',
+    p.familyChildrenStatus ?? cur.family_children_status ?? 'No Children',
     p.diet ?? cur.diet ?? 'Vegetarian',
+    p.disability ?? cur.disability ?? 'No disability',
+    p.disabilityDetails ?? cur.disability_details ?? '',
+    p.disabilityVisible !== undefined ? (p.disabilityVisible ? 1 : 0) : (cur.disability_visible ?? 1),
     p.aboutMe ?? cur.about_me ?? '',
     JSON.stringify(p.hobbies ?? p.interests ?? JSON.parse(cur.hobbies_json || '[]')),
     JSON.stringify(p.interests ?? p.hobbies ?? JSON.parse(cur.interests_json || '[]')),
@@ -147,6 +152,87 @@ router.post('/upload-avatar', requireUser, upload.single('file'), async (req, re
   db.prepare("UPDATE users SET avatar_url = ?, updated_at = datetime('now') WHERE id = ?").run(avatarUrl, req.user.id);
   logAudit(req.user.email || req.user.member_id, 'UPLOAD_AVATAR', req.user.member_id, `Storage=${storage}`);
   res.json({ ok: true, avatarUrl, storage, user: buildFullUser(req.user.id) });
+});
+
+// Delete Profile Avatar (reverts to neutral blank avatar)
+router.delete('/avatar', requireUser, (req, res) => {
+  db.prepare("UPDATE users SET avatar_url = '', updated_at = datetime('now') WHERE id = ?").run(req.user.id);
+  logAudit(req.user.email || req.user.member_id, 'DELETE_AVATAR', req.user.member_id, '');
+  res.json({ ok: true, user: buildFullUser(req.user.id) });
+});
+
+// ID Proof & Age Verification (private storage, never exposed publicly)
+router.get('/id-proof', requireUser, (req, res) => {
+  const row = db
+    .prepare('SELECT id, doc_type, doc_number_masked, dob_claimed, status, rejection_reason, created_at, updated_at FROM id_verifications WHERE user_id = ? ORDER BY created_at DESC LIMIT 1')
+    .get(req.user.id);
+  res.json({ verification: row || null });
+});
+
+router.post('/id-proof', requireUser, upload.single('file'), async (req, res) => {
+  const { docType = 'Aadhaar Card', docNumber = '', dobClaimed = '' } = req.body || {};
+  if (!req.file) return res.status(400).json({ error: 'Please upload a valid ID document image' });
+
+  const cleanNum = String(docNumber || '').replace(/\s+/g, '');
+  const masked = cleanNum.length > 4 ? `${'*'.repeat(cleanNum.length - 4)}${cleanNum.slice(-4)}` : '****';
+
+  let docUrl = '';
+  const awsRow = db.prepare("SELECT * FROM api_keys WHERE provider = 'aws_s3' AND active = 1 LIMIT 1").get();
+  const accessKeyId = awsRow?.key_id || process.env.AWS_ACCESS_KEY_ID;
+  const secretAccessKey = awsRow ? decryptSecret(awsRow.encrypted_secret) : process.env.AWS_SECRET_ACCESS_KEY;
+  const region = process.env.AWS_REGION || 'ap-south-2';
+  const bucket = process.env.AWS_S3_BUCKET || 'sweetsoul';
+
+  if (accessKeyId && secretAccessKey) {
+    try {
+      const key = `private-id-docs/${req.user.id}/${Date.now()}-${req.file.originalname.replace(/\s+/g, '_')}`;
+      const s3 = new S3Client({ region, credentials: { accessKeyId, secretAccessKey } });
+      await s3.send(new PutObjectCommand({ Bucket: bucket, Key: key, Body: req.file.buffer, ContentType: req.file.mimetype }));
+      docUrl = `https://${bucket}.s3.${region}.amazonaws.com/${key}`;
+    } catch {
+      docUrl = '';
+    }
+  }
+  if (!docUrl) {
+    docUrl = `data:${req.file.mimetype};base64,${req.file.buffer.toString('base64')}`;
+  }
+
+  const id = `IDV-${Date.now().toString().slice(-6)}`;
+  db.prepare(`
+    INSERT INTO id_verifications (id, user_id, member_id, full_name, doc_type, doc_number_masked, doc_url, dob_claimed, status)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'Pending')
+  `).run(id, req.user.id, req.user.member_id, req.user.full_name, docType, masked, docUrl, dobClaimed);
+
+  logAudit(req.user.member_id, 'ID_PROOF_SUBMITTED', id, docType);
+  res.status(201).json({
+    ok: true,
+    verification: db
+      .prepare('SELECT id, doc_type, doc_number_masked, dob_claimed, status, rejection_reason, created_at FROM id_verifications WHERE id = ?')
+      .get(id),
+  });
+});
+
+router.get('/admin/id-proofs', requireAdmin(['super_admin', 'editor', 'staff'], 'profile-approval'), (_req, res) => {
+  const rows = db.prepare('SELECT * FROM id_verifications ORDER BY created_at DESC').all();
+  res.json({ verifications: rows });
+});
+
+router.patch('/admin/id-proofs/:id', requireAdmin(['super_admin', 'editor', 'staff'], 'profile-approval'), (req, res) => {
+  const row = db.prepare('SELECT * FROM id_verifications WHERE id = ?').get(req.params.id);
+  if (!row) return res.status(404).json({ error: 'ID verification record not found' });
+  const { status = 'Approved', rejectionReason = '' } = req.body || {};
+  db.prepare(`
+    UPDATE id_verifications SET status = ?, rejection_reason = ?, reviewed_by = ?, updated_at = datetime('now')
+    WHERE id = ?
+  `).run(status, rejectionReason, req.admin.email, row.id);
+
+  if (status === 'Approved') {
+    db.prepare("UPDATE users SET verified_badge = 1, updated_at = datetime('now') WHERE id = ?").run(row.user_id);
+  } else if (status === 'Rejected') {
+    db.prepare("UPDATE users SET verified_badge = 0, updated_at = datetime('now') WHERE id = ?").run(row.user_id);
+  }
+  logAudit(req.admin.email, 'ID_PROOF_REVIEWED', row.id, `${status} ${rejectionReason}`.trim());
+  res.json({ verification: db.prepare('SELECT * FROM id_verifications WHERE id = ?').get(row.id) });
 });
 
 // Change Password

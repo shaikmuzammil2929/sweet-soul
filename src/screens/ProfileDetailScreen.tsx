@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { BrandHeader } from '../components/BrandHeader';
 import { CircularProgress } from '../components/CircularProgress';
+import { NEUTRAL_AVATAR_URL } from '../components/NeutralAvatar';
 import { formatProfileCreatedBy, useApp } from '../context/AppContext';
 import { api, getUserToken } from '../services/api';
 
@@ -179,20 +180,22 @@ export const ProfileDetailScreen: React.FC = () => {
           {/* Left Column: Portrait Photo Gallery + Thumbnails */}
           <div className="md:col-span-5 md:sticky md:top-4 space-y-2.5">
             <div
-              onClick={() => setPhotoIdx((i) => (i + 1) % member.photos.length)}
+              onClick={() => member.photos.length > 1 && setPhotoIdx((i) => (i + 1) % member.photos.length)}
               className="relative h-72 sm:h-80 md:h-[430px] rounded-[24px] overflow-hidden shadow-md cursor-pointer group bg-slate-100"
             >
               <img
-                src={member.photos[photoIdx]}
+                src={member.photos[photoIdx] || NEUTRAL_AVATAR_URL}
                 alt={member.name}
                 className="w-full h-full object-cover object-top transition duration-300 group-hover:scale-[1.02]"
               />
-              <div className="absolute bottom-3 right-3 bg-black/70 backdrop-blur-sm text-white text-xs font-bold px-2.5 py-1 rounded-lg flex items-center gap-1.5">
-                <ImageIcon className="w-3.5 h-3.5" />
-                <span>
-                  {photoIdx + 1} / {member.photos.length}
-                </span>
-              </div>
+              {member.photos.length > 0 && (
+                <div className="absolute bottom-3 right-3 bg-black/70 backdrop-blur-sm text-white text-xs font-bold px-2.5 py-1 rounded-lg flex items-center gap-1.5">
+                  <ImageIcon className="w-3.5 h-3.5" />
+                  <span>
+                    {photoIdx + 1} / {member.photos.length}
+                  </span>
+                </div>
+              )}
             </div>
 
             {member.photos.length > 1 && (

@@ -22,6 +22,7 @@ function formatPlan(row) {
     limits: JSON.parse(row.limits_json || '{}'),
     benefits: JSON.parse(row.benefits_json || '[]'),
     permissions: JSON.parse(row.permissions_json || '{}'),
+    durationPrices: JSON.parse(row.duration_prices_json || '{}'),
     updatedAt: row.updated_at,
   };
 }

@@ -1,7 +1,7 @@
 import React from 'react';
 import { ArrowRight, Check, Heart, MessageCircle, Phone, X } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import { PHOTOS } from '../data/mockData';
+import { NEUTRAL_AVATAR_URL } from './NeutralAvatar';
 
 export const InterestAcceptedModal: React.FC = () => {
   const {
@@ -43,14 +43,14 @@ export const InterestAcceptedModal: React.FC = () => {
         <div className="relative flex items-center justify-center mt-2">
           <div className="w-22 h-22 rounded-full p-1 bg-white shadow-lg -mr-3 z-10">
             <img
-              src={member.photos[0]}
+              src={member.photos[0] || NEUTRAL_AVATAR_URL}
               alt={member.name}
               className="w-full h-full rounded-full object-cover border-2 border-pink-200"
             />
           </div>
           <div className="w-22 h-22 rounded-full p-1 bg-white shadow-lg -ml-3">
             <img
-              src={PHOTOS.anjali}
+              src={NEUTRAL_AVATAR_URL}
               alt="You"
               className="w-full h-full rounded-full object-cover border-2 border-pink-200"
             />

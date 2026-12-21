@@ -35,13 +35,19 @@ router.get('/config', (_req, res) => {
   });
 });
 
-// Create Razorpay Order on backend
+// Create Razorpay Order on backend (validates plan + 1M/3M/6M duration server-side)
 router.post('/create-order', async (req, res) => {
-  const { planId, memberId = 'SS1245689', memberName = 'Anjali' } = req.body || {};
+  const { planId, durationMonths = 1, memberId = 'SS1245689', memberName = 'Member' } = req.body || {};
   const plan = db.prepare('SELECT * FROM subscription_plans WHERE id = ? AND active = 1').get(planId);
   if (!plan || plan.price <= 0) {
     return res.status(400).json({ error: 'Invalid paid subscription plan' });
   }
+
+  const durKey = String(Number(durationMonths) || 1);
+  const durPrices = JSON.parse(plan.duration_prices_json || '{}');
+  const baseAmount = Number(durPrices[durKey] || plan.price);
+  const gstAmount = Math.round(baseAmount * 0.18);
+  const totalAmount = baseAmount + gstAmount;
 
   const creds = getActiveRazorpayCreds();
   if (!creds.keyId || !creds.keySecret) {
@@ -51,10 +57,10 @@ router.post('/create-order', async (req, res) => {
   try {
     const razorpay = new Razorpay({ key_id: creds.keyId, key_secret: creds.keySecret });
     const order = await razorpay.orders.create({
-      amount: plan.price * 100, // paise
+      amount: totalAmount * 100, // paise
       currency: 'INR',
-      receipt: `rcpt_${plan.id}_${Date.now()}`,
-      notes: { planId: plan.id, memberId, memberName },
+      receipt: `rcpt_${plan.id}_${durKey}m_${Date.now()}`,
+      notes: { planId: plan.id, durationMonths: durKey, memberId, memberName },
     });
 
     const txnId = `txn-${Date.now()}`;
@@ -62,7 +68,7 @@ router.post('/create-order', async (req, res) => {
       INSERT INTO payment_transactions
       (id, razorpay_order_id, member_id, member_name, plan_id, amount, currency, status, mode)
       VALUES (?, ?, ?, ?, ?, ?, 'INR', 'created', ?)
-    `).run(txnId, order.id, memberId, memberName, plan.id, plan.price, creds.mode);
+    `).run(txnId, order.id, memberId, memberName, plan.id, totalAmount, creds.mode);
 
     res.json({
       transactionId: txnId,
@@ -71,7 +77,8 @@ router.post('/create-order', async (req, res) => {
       currency: order.currency,
       keyId: creds.keyId,
       mode: creds.mode,
-      planName: plan.name,
+      planName: `${plan.name} (${durKey} Month${durKey === '1' ? '' : 's'})`,
+      durationMonths: Number(durKey),
     });
   } catch (err) {
     res.status(500).json({ error: err?.error?.description || err?.message || 'Failed to create Razorpay order' });

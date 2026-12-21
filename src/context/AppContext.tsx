@@ -86,7 +86,9 @@ interface AppContextType {
   recentDbProfiles: MemberProfile[];
   refreshMatchesFromDb: () => Promise<void>;
   checkoutPlanId: PlanTier;
-  openCheckout: (planId: PlanTier) => void;
+  checkoutDurationMonths: 1 | 3 | 6;
+  setCheckoutDurationMonths: (m: 1 | 3 | 6) => void;
+  openCheckout: (planId: PlanTier, durationMonths?: 1 | 3 | 6) => void;
   // Interests
   interests: InterestRequest[];
   sendInterest: (profileId: string) => void;
@@ -122,11 +124,15 @@ interface AppContextType {
     admin_email: string;
     support_email: string;
     contact_number: string;
+    contact_address?: string;
+    announcement_bar_text?: string;
+    announcement_bar_enabled?: number;
     timezone: string;
     logo_url: string;
     favicon_url: string;
     seo_description: string;
   };
+  campaign: any;
   refreshPublicConfig: () => Promise<void>;
   // Popups (Today's Matches Swipe & Interest Accepted Celebration)
   showSwipeModal: boolean;
@@ -194,6 +200,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [religions, setReligions] = useState<Array<{ id: string; name: string; castes: Array<{ id: string; name: string }> }>>([]);
   const [recentDbProfiles, setRecentDbProfiles] = useState<MemberProfile[]>([]);
   const [checkoutPlanId, setCheckoutPlanId] = useState<PlanTier>('gold');
+  const [checkoutDurationMonths, setCheckoutDurationMonths] = useState<1 | 3 | 6>(3);
   const [matchesViewed, setMatchesViewed] = useState<number>(0);
   const [contactViewsUsed, setContactViewsUsed] = useState<number>(0);
 
@@ -237,12 +244,24 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [sections, setSections] = useState<Record<string, { enabled: boolean; fields: Record<string, any> }>>({});
   const [showSwipeModal, setShowSwipeModal] = useState(false);
   const [acceptedPopupMemberId, setAcceptedPopupMemberId] = useState<string | null>(null);
-  const [platformSettings, setPlatformSettings] = useState({
+  const [campaign, setCampaign] = useState<any>({
+    active: 1,
+    title: 'First 10 Couples – Gold Coin Welcome Gift',
+    subtitle: 'Register & find your life partner on Sweet Souls Matrimony! The first 10 verified married couples receive an exclusive 22K Gold Coin Welcome Gift.',
+    badge_text: 'Grand Launch Offer',
+    max_couples: 10,
+    approved_couples: 0,
+    show_popup: 1,
+  });
+  const [platformSettings, setPlatformSettings] = useState<any>({
     platform_name: 'Sweet Souls Matrimony',
     tagline: 'Find Your Perfect Life Partner',
-    admin_email: 'admin@sweetsouls.com',
-    support_email: 'support@sweetsouls.com',
-    contact_number: '+91 98765 43210',
+    admin_email: 'sweetsoulsmatrimony69@gmail.com',
+    support_email: 'sweetsoulsmatrimony69@gmail.com',
+    contact_number: '81215 89725',
+    contact_address: 'Hyderabad, Telangana, India',
+    announcement_bar_text: '✨ Grand Launch Offer: First 10 Couples Get a 22K Gold Coin Welcome Gift! ✨',
+    announcement_bar_enabled: 1,
     timezone: '(GMT+05:30) India Standard Time',
     logo_url: '/assets/logo.png',
     favicon_url: '/assets/logo.png',
@@ -259,8 +278,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       ]);
       if (secRes?.sections) setSections(secRes.sections);
       if (planRes?.plans?.length) setPlans(planRes.plans);
+      if ((setRes as any)?.campaign) setCampaign((setRes as any).campaign);
       if (setRes?.settings) {
-        setPlatformSettings(setRes.settings);
+        setPlatformSettings((prev: any) => ({ ...prev, ...setRes.settings }));
         const iconEl = document.querySelector<HTMLLinkElement>("link[rel='icon']");
         if (iconEl && setRes.settings.favicon_url) {
           iconEl.href = setRes.settings.favicon_url;
@@ -617,8 +637,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     showToast('Saved search deleted');
   };
 
-  const openCheckout = (planId: PlanTier) => {
+  const openCheckout = (planId: PlanTier, durationMonths: 1 | 3 | 6 = 3) => {
     setCheckoutPlanId(planId);
+    setCheckoutDurationMonths(durationMonths);
     navigate('checkout');
   };
 
@@ -891,6 +912,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         recentDbProfiles,
         refreshMatchesFromDb,
         checkoutPlanId,
+        checkoutDurationMonths,
+        setCheckoutDurationMonths,
         openCheckout,
         interests,
         sendInterest,
@@ -916,6 +939,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         replyTicketAdmin,
         sections,
         platformSettings,
+        campaign,
         refreshPublicConfig,
         showSwipeModal,
         setShowSwipeModal,

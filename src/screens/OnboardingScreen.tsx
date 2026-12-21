@@ -152,6 +152,7 @@ const CITIES_BY_STATE: Record<string, string[]> = {
 
 export const OnboardingScreen: React.FC = () => {
   const {
+    currentUser,
     onboarding,
     updateOnboarding,
     profiles,
@@ -181,6 +182,13 @@ export const OnboardingScreen: React.FC = () => {
 
   // Step 5 Family wealth
   const [familyWealth, setFamilyWealth] = useState('');
+  const [disability, setDisability] = useState('No disability');
+  const [disabilityDetails, setDisabilityDetails] = useState('');
+  const [disabilityVisible, setDisabilityVisible] = useState(true);
+  const [familyChildrenStatus, setFamilyChildrenStatus] = useState('No Children');
+  const [customQualification, setCustomQualification] = useState('');
+  const [customProfession, setCustomProfession] = useState('');
+  const [showWelcomePopup, setShowWelcomePopup] = useState(false);
 
   // Step 7 Photo
   const fileRef = useRef<HTMLInputElement | null>(null);
@@ -285,10 +293,13 @@ export const OnboardingScreen: React.FC = () => {
       interests: selectedInterests,
       college: onboarding.college,
       organization: onboarding.company,
+      disability,
+      disabilityDetails,
+      disabilityVisible,
+      familyChildrenStatus,
     });
     setSaving(false);
-    showToast('Profile setup complete! Discovering your matches...');
-    navigate('home');
+    setShowWelcomePopup(true);
   };
 
   const generateBio = () => {
@@ -810,15 +821,52 @@ export const OnboardingScreen: React.FC = () => {
           {/* STEP 4: Professional Details (4/5) */}
           {step === 4 && (
             <div className="space-y-3">
-              <select
-                value={onboarding.qualification}
-                onChange={(e) => updateOnboarding({ qualification: e.target.value })}
-                className="w-full bg-white border border-pink-200 rounded-2xl px-4 py-3 text-sm font-bold text-[#0c1f57]"
-              >
-                {['B.Tech / B.E', 'M.Tech', 'MBA', 'MBBS / MD', 'B.Com', 'B.Sc', 'MCA', 'PhD'].map((q) => (
-                  <option key={q} value={q}>{q}</option>
-                ))}
-              </select>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <label className="text-[11px] font-extrabold text-[#0c1f57]/75">Education Qualification</label>
+                  <select
+                    value={
+                      ['10th', 'Intermediate', 'Diploma', 'ITI', 'B.A.', 'B.Com', 'B.Sc.', 'B.Tech', 'B.E.', 'BBA', 'BCA', 'MBA', 'MCA', 'M.Tech', 'M.Sc.', 'M.Com', 'MBBS', 'PhD', 'Others'].includes(onboarding.qualification)
+                        ? onboarding.qualification
+                        : 'Others'
+                    }
+                    onChange={(e) => {
+                      if (e.target.value === 'Others') {
+                        updateOnboarding({ qualification: customQualification || 'Others' });
+                      } else {
+                        updateOnboarding({ qualification: e.target.value });
+                      }
+                    }}
+                    className="w-full bg-white border border-pink-200 rounded-2xl px-4 py-3 text-sm font-bold text-[#0c1f57]"
+                  >
+                    {['10th', 'Intermediate', 'Diploma', 'ITI', 'B.A.', 'B.Com', 'B.Sc.', 'B.Tech', 'B.E.', 'BBA', 'BCA', 'MBA', 'MCA', 'M.Tech', 'M.Sc.', 'M.Com', 'MBBS', 'PhD', 'Others'].map((q) => (
+                      <option key={q} value={q}>{q}</option>
+                    ))}
+                  </select>
+                  {(onboarding.qualification === 'Others' || !['10th', 'Intermediate', 'Diploma', 'ITI', 'B.A.', 'B.Com', 'B.Sc.', 'B.Tech', 'B.E.', 'BBA', 'BCA', 'MBA', 'MCA', 'M.Tech', 'M.Sc.', 'M.Com', 'MBBS', 'PhD'].includes(onboarding.qualification)) && (
+                    <input
+                      value={customQualification}
+                      onChange={(e) => {
+                        setCustomQualification(e.target.value);
+                        updateOnboarding({ qualification: e.target.value || 'Others' });
+                      }}
+                      placeholder="Enter your custom qualification"
+                      className="w-full bg-white border border-pink-200 rounded-2xl px-4 py-2.5 text-xs font-semibold text-[#0c1f57]"
+                    />
+                  )}
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="text-[11px] font-extrabold text-[#0c1f57]/75">College / University</label>
+                  <input
+                    value={onboarding.college}
+                    onChange={(e) => updateOnboarding({ college: e.target.value })}
+                    placeholder="Enter college or university name"
+                    className="w-full bg-white border border-pink-200 rounded-2xl px-4 py-3 text-sm font-semibold text-[#0c1f57]"
+                  />
+                </div>
+              </div>
+
               <select
                 value={employmentType}
                 onChange={(e) => setEmploymentType(e.target.value)}
@@ -828,12 +876,40 @@ export const OnboardingScreen: React.FC = () => {
                   <option key={t} value={t}>{t}</option>
                 ))}
               </select>
-              <input
-                value={onboarding.occupation}
-                onChange={(e) => updateOnboarding({ occupation: e.target.value })}
-                placeholder="Select / enter your occupation"
-                className="w-full bg-white border border-pink-200 rounded-2xl px-4 py-3 text-sm font-semibold text-[#0c1f57]"
-              />
+
+              <div className="space-y-1.5">
+                <label className="text-[11px] font-extrabold text-[#0c1f57]/75">Profession</label>
+                <select
+                  value={
+                    ['Software Developer', 'Government Employee', 'Private Employee', 'Business', 'Doctor', 'Engineer', 'Teacher', 'Farmer', 'Carpenter', 'Plumber', 'Electrician', 'Driver', 'Technician', 'Self-Employed', 'Homemaker', 'Student', 'Other'].includes(onboarding.occupation)
+                      ? onboarding.occupation
+                      : 'Other'
+                  }
+                  onChange={(e) => {
+                    if (e.target.value === 'Other') {
+                      updateOnboarding({ occupation: customProfession || 'Other' });
+                    } else {
+                      updateOnboarding({ occupation: e.target.value });
+                    }
+                  }}
+                  className="w-full bg-white border border-pink-200 rounded-2xl px-4 py-3 text-sm font-bold text-[#0c1f57]"
+                >
+                  {['Software Developer', 'Government Employee', 'Private Employee', 'Business', 'Doctor', 'Engineer', 'Teacher', 'Farmer', 'Carpenter', 'Plumber', 'Electrician', 'Driver', 'Technician', 'Self-Employed', 'Homemaker', 'Student', 'Other'].map((p) => (
+                    <option key={p} value={p}>{p}</option>
+                  ))}
+                </select>
+                {(onboarding.occupation === 'Other' || !['Software Developer', 'Government Employee', 'Private Employee', 'Business', 'Doctor', 'Engineer', 'Teacher', 'Farmer', 'Carpenter', 'Plumber', 'Electrician', 'Driver', 'Technician', 'Self-Employed', 'Homemaker', 'Student'].includes(onboarding.occupation)) && (
+                  <input
+                    value={customProfession}
+                    onChange={(e) => {
+                      setCustomProfession(e.target.value);
+                      updateOnboarding({ occupation: e.target.value || 'Other' });
+                    }}
+                    placeholder="Enter your profession"
+                    className="w-full bg-white border border-pink-200 rounded-2xl px-4 py-2.5 text-xs font-semibold text-[#0c1f57]"
+                  />
+                )}
+              </div>
               <div className="grid grid-cols-2 gap-2">
                 <select
                   value={incomeCurrency}
@@ -860,6 +936,65 @@ export const OnboardingScreen: React.FC = () => {
           {/* STEP 5: Additional Details (5/5) */}
           {step === 5 && (
             <div className="space-y-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div>
+                  <label className="text-xs font-extrabold text-[#0c1f57]/75">Marital Status</label>
+                  <select
+                    value={onboarding.maritalStatus}
+                    onChange={(e) => updateOnboarding({ maritalStatus: e.target.value })}
+                    className="mt-1 w-full bg-white border border-pink-200 rounded-2xl px-4 py-3 text-sm font-bold text-[#0c1f57]"
+                  >
+                    {['Never Married', 'Divorced', 'Widowed', 'Awaiting Divorce', 'Separated'].map((ms) => (
+                      <option key={ms} value={ms}>{ms}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="text-xs font-extrabold text-[#0c1f57]/75">Family Children Status</label>
+                  <select
+                    value={familyChildrenStatus}
+                    onChange={(e) => setFamilyChildrenStatus(e.target.value)}
+                    className="mt-1 w-full bg-white border border-pink-200 rounded-2xl px-4 py-3 text-sm font-bold text-[#0c1f57]"
+                  >
+                    {['No Children', 'Single Mother', 'Single Father', 'Children Living With Me', 'Children Living Separately', 'Prefer Not to Disclose'].map((fc) => (
+                      <option key={fc} value={fc}>{fc}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between">
+                  <label className="text-xs font-extrabold text-[#0c1f57]/75">Disability Information (Optional)</label>
+                  <label className="flex items-center gap-1.5 text-[11px] font-bold text-[#0c1f57]">
+                    <input
+                      type="checkbox"
+                      checked={disabilityVisible}
+                      onChange={(e) => setDisabilityVisible(e.target.checked)}
+                      className="accent-[#ec0075]"
+                    />
+                    Visible on profile
+                  </label>
+                </div>
+                <select
+                  value={disability}
+                  onChange={(e) => setDisability(e.target.value)}
+                  className="mt-1 w-full bg-white border border-pink-200 rounded-2xl px-4 py-3 text-sm font-bold text-[#0c1f57]"
+                >
+                  {['No disability', 'Physical disability', 'Visual impairment', 'Hearing impairment', 'Other', 'Prefer not to disclose'].map((d) => (
+                    <option key={d} value={d}>{d}</option>
+                  ))}
+                </select>
+                {disability !== 'No disability' && disability !== 'Prefer not to disclose' && (
+                  <input
+                    value={disabilityDetails}
+                    onChange={(e) => setDisabilityDetails(e.target.value)}
+                    placeholder="Optional additional information"
+                    className="mt-2 w-full bg-white border border-pink-200 rounded-2xl px-4 py-2.5 text-xs font-semibold text-[#0c1f57]"
+                  />
+                )}
+              </div>
+
               <div>
                 <h2 className="text-sm font-extrabold text-[#0c1f57] mb-2">Select family status</h2>
                 <div className="flex flex-wrap gap-2">
@@ -945,10 +1080,54 @@ export const OnboardingScreen: React.FC = () => {
             <span>Next</span>
           </button>
           <p className="text-center text-[11px] font-semibold text-[#0c1f57]/70">
-            Need help? Call <span className="text-[#ec0075] font-bold">{platformSettings.contact_number}</span>
+            Need help? Call <a href={`tel:${platformSettings.contact_number.replace(/\s+/g, '')}`} className="text-[#ec0075] font-bold underline">{platformSettings.contact_number}</a>
           </p>
         </div>
       </div>
+
+      {showWelcomePopup && (
+        <div className="fixed inset-0 z-50 bg-[#0c1f57]/60 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="w-full max-w-md rounded-[32px] bg-gradient-to-b from-white via-[#fff5fb] to-[#fde5f3] p-6 shadow-2xl border-2 border-pink-200 text-center space-y-4 animate-bounce-once">
+            <div className="w-20 h-20 mx-auto rounded-full bg-emerald-500 text-white flex items-center justify-center shadow-lg shadow-emerald-500/30">
+              <CheckCircle2 className="w-11 h-11" />
+            </div>
+            <h2 className="text-xl font-extrabold text-[#0c1f57]">
+              Welcome to Sweet Souls Matrimony!
+            </h2>
+            <p className="text-xs font-semibold text-[#0c1f57]/75">
+              Your profile has been successfully created and saved.
+            </p>
+            <div className="bg-white rounded-2xl p-3 border border-pink-200 shadow-xs">
+              <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#ec0075]">
+                Your Registration Number
+              </span>
+              <p className="text-lg font-extrabold text-[#0c1f57] tracking-wide mt-0.5">
+                {currentUser?.memberId || 'SSM000001'}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setShowWelcomePopup(false);
+                navigate('subscriptions');
+              }}
+              className="w-full bg-sweet-btn text-white font-extrabold text-sm py-3.5 rounded-full shadow-lg shadow-pink-500/30"
+            >
+              Explore Membership Plans
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setShowWelcomePopup(false);
+                navigate('home');
+              }}
+              className="w-full text-xs font-bold text-[#0c1f57]/70 hover:underline py-1"
+            >
+              Continue to Home
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Activity,
   Bell,
@@ -642,12 +642,35 @@ export const SettingsTab: React.FC<{
               <input value={form.support_email} onChange={(e) => setForm({ ...form, support_email: e.target.value })} className="w-full mt-1 px-3 py-2 rounded-xl border border-slate-200 font-semibold" />
             </div>
             <div>
-              <label className="font-bold text-[#0c1f57]">Contact Number</label>
+              <label className="font-bold text-[#0c1f57]">Contact Number (Helpline)</label>
               <input value={form.contact_number} onChange={(e) => setForm({ ...form, contact_number: e.target.value })} className="w-full mt-1 px-3 py-2 rounded-xl border border-slate-200 font-semibold" />
+            </div>
+            <div>
+              <label className="font-bold text-[#0c1f57]">Office / Contact Address</label>
+              <input value={form.contact_address || ''} onChange={(e) => setForm({ ...form, contact_address: e.target.value })} placeholder="Hyderabad, Telangana, India" className="w-full mt-1 px-3 py-2 rounded-xl border border-slate-200 font-semibold" />
             </div>
             <div>
               <label className="font-bold text-[#0c1f57]">Time Zone</label>
               <input value={form.timezone} onChange={(e) => setForm({ ...form, timezone: e.target.value })} className="w-full mt-1 px-3 py-2 rounded-xl border border-slate-200 font-semibold" />
+            </div>
+            <div className="md:col-span-2 grid grid-cols-1 md:grid-cols-3 gap-3 items-center bg-amber-50/60 p-3 rounded-xl border border-amber-200">
+              <label className="flex items-center gap-2 font-bold text-[#0c1f57] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={form.announcement_bar_enabled !== 0}
+                  onChange={(e) => setForm({ ...form, announcement_bar_enabled: e.target.checked ? 1 : 0 })}
+                  className="accent-[#ec0075]"
+                />
+                <span>Show Top Announcement Bar</span>
+              </label>
+              <div className="md:col-span-2">
+                <input
+                  value={form.announcement_bar_text || ''}
+                  onChange={(e) => setForm({ ...form, announcement_bar_text: e.target.value })}
+                  placeholder="✨ Grand Launch Offer: First 10 Couples Get a 22K Gold Coin Welcome Gift! ✨"
+                  className="w-full px-3 py-2 rounded-xl border border-amber-200 font-semibold bg-white"
+                />
+              </div>
             </div>
           </div>
 
@@ -718,6 +741,7 @@ export const SettingsTab: React.FC<{
             </div>
           </div>
           <LaunchEntranceModal forceOpen={previewLaunch} onClosePreview={() => setPreviewLaunch(false)} />
+          <GoldCoinCampaignAdminBox showToast={showToast} />
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
             <div className="flex flex-wrap items-center gap-4">
@@ -864,6 +888,99 @@ export const SettingsTab: React.FC<{
               </div>
             ))}
           </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+const GoldCoinCampaignAdminBox: React.FC<{ showToast: (m: string) => void }> = ({ showToast }) => {
+  const [campaign, setCampaign] = useState<any>(null);
+  const [claims, setClaims] = useState<any[]>([]);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    api.getAdminCampaign().then((r) => {
+      if (r.campaign) setCampaign(r.campaign);
+      setClaims(r.claims || []);
+    }).catch(() => {});
+  }, []);
+
+  if (!campaign) return null;
+
+  const handleSaveCampaign = async () => {
+    setSaving(true);
+    try {
+      const r = await api.patchAdminCampaign(campaign);
+      setCampaign(r.campaign);
+      showToast('Gold Coin Campaign updated & synced!');
+    } catch (err: any) {
+      showToast(err.message || 'Failed to update campaign');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleClaimAction = async (id: string, status: 'Approved' | 'Rejected') => {
+    try {
+      const r = await api.actionCampaignClaim(id, status);
+      setClaims((prev) => prev.map((c) => (c.id === id ? r.claim : c)));
+      setCampaign((prev: any) => ({ ...prev, approved_couples: r.approvedCount }));
+      showToast(`Claim ${status}`);
+    } catch (err: any) {
+      showToast(err.message || 'Failed to update claim');
+    }
+  };
+
+  return (
+    <div className="rounded-2xl border border-amber-200 bg-amber-50/40 p-4 space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h4 className="text-sm font-extrabold text-[#0c1f57]">First 10 Couples – Gold Coin Welcome Gift</h4>
+          <p className="text-[11px] text-slate-500">
+            Approved: <strong>{campaign.approved_couples || 0}</strong> / {campaign.max_couples || 10} couples
+          </p>
+        </div>
+        <button
+          type="button"
+          disabled={saving}
+          onClick={handleSaveCampaign}
+          className="px-3.5 py-1.5 rounded-xl bg-sweet-btn text-white text-xs font-bold"
+        >
+          {saving ? 'Saving...' : 'Save Campaign'}
+        </button>
+      </div>
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-xs">
+        <label className="flex items-center gap-2 bg-white px-3 py-2 rounded-xl border border-amber-200 font-bold text-[#0c1f57] cursor-pointer">
+          <input type="checkbox" checked={Boolean(campaign.active)} onChange={(e) => setCampaign({ ...campaign, active: e.target.checked ? 1 : 0 })} className="accent-[#ec0075]" />
+          Campaign Active
+        </label>
+        <label className="flex items-center gap-2 bg-white px-3 py-2 rounded-xl border border-amber-200 font-bold text-[#0c1f57] cursor-pointer">
+          <input type="checkbox" checked={Boolean(campaign.show_popup)} onChange={(e) => setCampaign({ ...campaign, show_popup: e.target.checked ? 1 : 0 })} className="accent-[#ec0075]" />
+          Show Welcome Gift Popup
+        </label>
+        <input value={campaign.title || ''} onChange={(e) => setCampaign({ ...campaign, title: e.target.value })} placeholder="Campaign Title" className="px-3 py-2 rounded-xl border border-slate-200 bg-white font-semibold" />
+        <input type="number" min={1} max={100} value={campaign.max_couples || 10} onChange={(e) => setCampaign({ ...campaign, max_couples: Number(e.target.value) })} placeholder="Max Couples" className="px-3 py-2 rounded-xl border border-slate-200 bg-white font-semibold" />
+        <textarea rows={2} value={campaign.subtitle || ''} onChange={(e) => setCampaign({ ...campaign, subtitle: e.target.value })} placeholder="Campaign Subtitle" className="md:col-span-2 px-3 py-2 rounded-xl border border-slate-200 bg-white font-semibold resize-none" />
+      </div>
+      {claims.length > 0 && (
+        <div className="space-y-2 pt-2 border-t border-amber-200">
+          <div className="text-xs font-extrabold text-[#0c1f57]">Submitted Couple Claims ({claims.length})</div>
+          {claims.map((c) => (
+            <div key={c.id} className="bg-white rounded-xl p-2.5 border border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div>
+                <span className="font-extrabold text-[#0c1f57]">{c.couple_names}</span>
+                <span className="text-[11px] text-slate-500 ml-2">ID: {c.member_id} • {c.marriage_date || 'Date N/A'}</span>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${c.status === 'Approved' ? 'bg-emerald-50 text-emerald-700' : c.status === 'Rejected' ? 'bg-rose-50 text-rose-700' : 'bg-amber-50 text-amber-700'}`}>
+                  {c.status}
+                </span>
+                <button type="button" onClick={() => handleClaimAction(c.id, 'Approved')} className="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[10px] font-bold">Approve</button>
+                <button type="button" onClick={() => handleClaimAction(c.id, 'Rejected')} className="px-2.5 py-1 rounded-lg bg-rose-600 text-white text-[10px] font-bold">Reject</button>
+              </div>
+            </div>
+          ))}
         </div>
       )}
     </div>

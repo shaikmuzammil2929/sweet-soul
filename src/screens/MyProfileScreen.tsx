@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ArrowRight,
   BadgeCheck,
@@ -10,6 +10,7 @@ import {
   Edit3,
   Eye,
   EyeOff,
+  FileCheck2,
   HelpCircle,
   KeyRound,
   Loader2,
@@ -19,15 +20,23 @@ import {
   Settings,
   Shield,
   Trash2,
+  Upload,
   Users,
   Wallet,
   X,
 } from 'lucide-react';
 import { BrandHeader } from '../components/BrandHeader';
 import { CircularProgress } from '../components/CircularProgress';
+import { NEUTRAL_AVATAR_URL, isRealPhotoUrl } from '../components/NeutralAvatar';
 import { useApp } from '../context/AppContext';
-import { PHOTOS } from '../data/mockData';
 import { api } from '../services/api';
+
+const EDU_OPTIONS = ['10th', 'Intermediate', 'Diploma', 'ITI', 'B.A.', 'B.Com', 'B.Sc.', 'B.Tech', 'B.E.', 'BBA', 'BCA', 'MBA', 'MCA', 'M.Tech', 'M.Sc.', 'M.Com', 'MBBS', 'PhD', 'Others'];
+const PROF_OPTIONS = ['Software Developer', 'Government Employee', 'Private Employee', 'Business', 'Doctor', 'Engineer', 'Teacher', 'Farmer', 'Carpenter', 'Plumber', 'Electrician', 'Driver', 'Technician', 'Self-Employed', 'Homemaker', 'Student', 'Other'];
+const HOBBY_OPTIONS = ['Music', 'Travelling', 'Cooking', 'Reading', 'Movies', 'Sports', 'Photography', 'Gardening', 'Fitness', 'Dancing', 'Art'];
+const MARITAL_OPTIONS = ['Never Married', 'Divorced', 'Widowed', 'Awaiting Divorce', 'Separated'];
+const FAMILY_CHILDREN_OPTIONS = ['No Children', 'Single Mother', 'Single Father', 'Children Living With Me', 'Children Living Separately', 'Prefer Not to Disclose'];
+const DISABILITY_OPTIONS = ['No disability', 'Physical disability', 'Visual impairment', 'Hearing impairment', 'Other', 'Prefer not to disclose'];
 
 export const MyProfileScreen: React.FC = () => {
   const {
@@ -56,9 +65,23 @@ export const MyProfileScreen: React.FC = () => {
   const [avatarFile, setAvatarFile] = useState<File | null>(null);
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
 
+  // ID Proof Verification
+  const [idProof, setIdProof] = useState<any>(null);
+  const [idDocType, setIdDocType] = useState('Aadhaar Card');
+  const [idLast4, setIdLast4] = useState('');
+  const [idFile, setIdFile] = useState<File | null>(null);
+  const [uploadingId, setUploadingId] = useState(false);
+
+  useEffect(() => {
+    api.getIdProof().then((res) => setIdProof(res.verification || null)).catch(() => {});
+  }, []);
+
   // Edit Profile Modal
   const [showEditModal, setShowEditModal] = useState(false);
   const [savingProfile, setSavingProfile] = useState(false);
+  const [customEdu, setCustomEdu] = useState('');
+  const [customProf, setCustomProf] = useState('');
+  const [customHobby, setCustomHobby] = useState('');
   const [editForm, setEditForm] = useState({
     fullName: currentUser?.fullName || onboarding.fullName || '',
     email: currentUser?.email || '',
@@ -68,8 +91,15 @@ export const MyProfileScreen: React.FC = () => {
     city: currentUser?.profile?.city || onboarding.city || '',
     state: currentUser?.profile?.state || onboarding.state || '',
     education: currentUser?.profile?.education || onboarding.qualification || '',
+    college: currentUser?.profile?.college || '',
     occupation: currentUser?.profile?.occupation || onboarding.occupation || '',
     annualIncome: currentUser?.profile?.annualIncome || onboarding.annualIncome || '',
+    maritalStatus: currentUser?.profile?.maritalStatus || onboarding.maritalStatus || 'Never Married',
+    familyChildrenStatus: currentUser?.profile?.familyChildrenStatus || 'No Children',
+    disability: currentUser?.profile?.disability || 'No disability',
+    disabilityDetails: currentUser?.profile?.disabilityDetails || '',
+    disabilityVisible: currentUser?.profile?.disabilityVisible !== false,
+    hobbies: (currentUser?.profile?.interests || currentUser?.profile?.hobbies || onboarding.interests || []) as string[],
     aboutMe: currentUser?.profile?.aboutMe || onboarding.aboutMe || '',
   });
 
@@ -82,7 +112,7 @@ export const MyProfileScreen: React.FC = () => {
   const displayName = currentUser?.fullName || onboarding.fullName || 'Member';
   const displayMemberId = currentUser?.memberId || 'SSM000001';
   const displayCity = currentUser?.profile?.city || onboarding.city || 'India';
-  const displayAvatar = avatarPreview || currentUser?.avatarUrl || PHOTOS.anjali;
+  const displayAvatar = avatarPreview || (isRealPhotoUrl(currentUser?.avatarUrl) ? currentUser!.avatarUrl! : NEUTRAL_AVATAR_URL);
 
   const handleSelectAvatar = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -107,9 +137,44 @@ export const MyProfileScreen: React.FC = () => {
     }
   };
 
+  const handleDeleteAvatar = async () => {
+    setUploadingAvatar(true);
+    try {
+      await api.deleteUserAvatar();
+      await refreshCurrentUser();
+      setAvatarFile(null);
+      setAvatarPreview(null);
+      showToast('Profile photo removed.');
+    } catch (err: any) {
+      showToast(err.message || 'Failed to remove photo');
+    } finally {
+      setUploadingAvatar(false);
+    }
+  };
+
+  const handleUploadIdProof = async () => {
+    if (!idFile) {
+      showToast('Please select an ID proof document image or PDF');
+      return;
+    }
+    setUploadingId(true);
+    try {
+      const res = await api.submitIdProof(idDocType, idLast4, idFile);
+      setIdProof(res.verification);
+      setIdFile(null);
+      showToast('ID proof submitted securely for admin verification.');
+    } catch (err: any) {
+      showToast(err.message || 'Failed to upload ID proof');
+    } finally {
+      setUploadingId(false);
+    }
+  };
+
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
     setSavingProfile(true);
+    const finalEdu = editForm.education === 'Others' ? (customEdu.trim() || 'Others') : editForm.education;
+    const finalProf = editForm.occupation === 'Other' ? (customProf.trim() || 'Other') : editForm.occupation;
     try {
       await api.updateUserProfile({
         fullName: editForm.fullName,
@@ -120,9 +185,17 @@ export const MyProfileScreen: React.FC = () => {
           gender: editForm.gender,
           city: editForm.city,
           state: editForm.state,
-          education: editForm.education,
-          occupation: editForm.occupation,
+          education: finalEdu,
+          college: editForm.college,
+          occupation: finalProf,
           annualIncome: editForm.annualIncome,
+          maritalStatus: editForm.maritalStatus,
+          familyChildrenStatus: editForm.familyChildrenStatus,
+          disability: editForm.disability,
+          disabilityDetails: editForm.disabilityDetails,
+          disabilityVisible: editForm.disabilityVisible,
+          interests: editForm.hobbies,
+          hobbies: editForm.hobbies,
           aboutMe: editForm.aboutMe,
         },
       });
@@ -187,6 +260,17 @@ export const MyProfileScreen: React.FC = () => {
                 <Eye className="w-3 h-3" />
                 {previewMode ? 'Exit Preview' : 'Preview Public'}
               </button>
+              {isRealPhotoUrl(currentUser?.avatarUrl) && (
+                <button
+                  type="button"
+                  disabled={uploadingAvatar}
+                  onClick={handleDeleteAvatar}
+                  className="text-[11px] font-bold text-rose-600 hover:underline flex items-center gap-1"
+                >
+                  <Trash2 className="w-3 h-3" />
+                  Remove Photo
+                </button>
+              )}
             </div>
           </div>
 
@@ -291,8 +375,15 @@ export const MyProfileScreen: React.FC = () => {
                     city: currentUser?.profile?.city || onboarding.city || '',
                     state: currentUser?.profile?.state || onboarding.state || '',
                     education: currentUser?.profile?.education || onboarding.qualification || '',
+                    college: currentUser?.profile?.college || '',
                     occupation: currentUser?.profile?.occupation || onboarding.occupation || '',
                     annualIncome: currentUser?.profile?.annualIncome || onboarding.annualIncome || '',
+                    maritalStatus: currentUser?.profile?.maritalStatus || onboarding.maritalStatus || 'Never Married',
+                    familyChildrenStatus: currentUser?.profile?.familyChildrenStatus || 'No Children',
+                    disability: currentUser?.profile?.disability || 'No disability',
+                    disabilityDetails: currentUser?.profile?.disabilityDetails || '',
+                    disabilityVisible: currentUser?.profile?.disabilityVisible !== false,
+                    hobbies: (currentUser?.profile?.interests || currentUser?.profile?.hobbies || onboarding.interests || []) as string[],
                     aboutMe: currentUser?.profile?.aboutMe || onboarding.aboutMe || '',
                   });
                   setShowEditModal(true);
@@ -389,6 +480,67 @@ export const MyProfileScreen: React.FC = () => {
                 <span>View</span>
                 <ArrowRight className="w-3 h-3" />
               </button>
+            </div>
+
+            {/* Identity Proof & Age Verification */}
+            <div className="bg-white/95 rounded-2xl p-4 shadow-sm border border-white space-y-2.5">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <FileCheck2 className="w-4 h-4 text-[#ec0075]" />
+                  <h2 className="text-sm font-extrabold text-[#0c1f57]">ID Proof &amp; Age Verification (Optional)</h2>
+                </div>
+                {idProof && (
+                  <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold ${
+                    idProof.status === 'Approved' ? 'bg-emerald-50 text-emerald-700' :
+                    idProof.status === 'Rejected' ? 'bg-rose-50 text-rose-700' :
+                    'bg-amber-50 text-amber-700'
+                  }`}>
+                    {idProof.status}
+                  </span>
+                )}
+              </div>
+              <p className="text-[11px] text-slate-500">
+                Upload any ONE valid ID (Aadhaar, PAN, Driving Licence, Passport, or Voter ID). Stored privately for admin age verification only and never shown publicly.
+              </p>
+              {idProof?.status === 'Rejected' && idProof?.rejection_reason && (
+                <p className="text-[11px] font-bold text-rose-600 bg-rose-50 px-3 py-1.5 rounded-xl">
+                  Rejection Reason: {idProof.rejection_reason}
+                </p>
+              )}
+              {idProof?.status !== 'Approved' && (
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+                  <select value={idDocType} onChange={(e) => setIdDocType(e.target.value)} className="px-3 py-2 rounded-xl border border-slate-200 font-bold">
+                    <option>Aadhaar Card</option>
+                    <option>PAN Card</option>
+                    <option>Driving Licence</option>
+                    <option>Passport</option>
+                    <option>Voter ID</option>
+                  </select>
+                  <input
+                    maxLength={4}
+                    placeholder="Last 4 digits (optional)"
+                    value={idLast4}
+                    onChange={(e) => setIdLast4(e.target.value.replace(/[^a-zA-Z0-9]/g, '').slice(0, 4))}
+                    className="px-3 py-2 rounded-xl border border-slate-200 font-semibold"
+                  />
+                  <label className="px-3 py-2 rounded-xl border border-dashed border-pink-300 bg-pink-50/50 text-[#ec0075] font-bold flex items-center justify-center gap-1.5 cursor-pointer truncate">
+                    <Upload className="w-3.5 h-3.5 shrink-0" />
+                    <span className="truncate">{idFile ? idFile.name : 'Choose Document'}</span>
+                    <input type="file" accept="image/*,.pdf" className="hidden" onChange={(e) => setIdFile(e.target.files?.[0] || null)} />
+                  </label>
+                </div>
+              )}
+              {idFile && idProof?.status !== 'Approved' && (
+                <button
+                  type="button"
+                  disabled={uploadingId}
+                  onClick={handleUploadIdProof}
+                  className="bg-sweet-btn text-white text-xs font-bold px-4 py-2 rounded-full shadow flex items-center gap-1.5"
+                >
+                  {uploadingId ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <FileCheck2 className="w-3.5 h-3.5" />}
+                  {uploadingId ? 'Uploading...' : 'Submit ID Proof for Verification'}
+                </button>
+              )}
             </div>
 
             {/* Payment History */}
@@ -489,9 +641,160 @@ export const MyProfileScreen: React.FC = () => {
                 <input placeholder="City" value={editForm.city} onChange={(e) => setEditForm({ ...editForm, city: e.target.value })} className="px-3 py-2 rounded-xl border border-slate-200 font-semibold" />
                 <input placeholder="State" value={editForm.state} onChange={(e) => setEditForm({ ...editForm, state: e.target.value })} className="px-3 py-2 rounded-xl border border-slate-200 font-semibold" />
               </div>
-              <div className="grid grid-cols-2 gap-2">
-                <input placeholder="Education" value={editForm.education} onChange={(e) => setEditForm({ ...editForm, education: e.target.value })} className="px-3 py-2 rounded-xl border border-slate-200 font-semibold" />
-                <input placeholder="Occupation" value={editForm.occupation} onChange={(e) => setEditForm({ ...editForm, occupation: e.target.value })} className="px-3 py-2 rounded-xl border border-slate-200 font-semibold" />
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                <div className="space-y-1">
+                  <label className="text-[10px] font-bold text-slate-500">Education Qualification</label>
+                  <select
+                    value={EDU_OPTIONS.includes(editForm.education) ? editForm.education : (editForm.education ? 'Others' : '')}
+                    onChange={(e) => setEditForm({ ...editForm, education: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 font-bold"
+                  >
+                    <option value="">Select Education</option>
+                    {EDU_OPTIONS.map((o) => <option key={o} value={o}>{o}</option>)}
+                  </select>
+                  {(editForm.education === 'Others' || (editForm.education && !EDU_OPTIONS.includes(editForm.education))) && (
+                    <input
+                      placeholder="Enter custom qualification"
+                      value={customEdu || (!EDU_OPTIONS.includes(editForm.education) ? editForm.education : '')}
+                      onChange={(e) => { setCustomEdu(e.target.value); setEditForm({ ...editForm, education: 'Others' }); }}
+                      className="w-full px-3 py-1.5 rounded-xl border border-pink-200 font-semibold mt-1"
+                    />
+                  )}
+                </div>
+                <div className="space-y-1">
+                  <label className="text-[10px] font-bold text-slate-500">College / University</label>
+                  <input
+                    placeholder="College / University name"
+                    value={editForm.college}
+                    onChange={(e) => setEditForm({ ...editForm, college: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 font-semibold"
+                  />
+                </div>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                <div className="space-y-1">
+                  <label className="text-[10px] font-bold text-slate-500">Profession</label>
+                  <select
+                    value={PROF_OPTIONS.includes(editForm.occupation) ? editForm.occupation : (editForm.occupation ? 'Other' : '')}
+                    onChange={(e) => setEditForm({ ...editForm, occupation: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 font-bold"
+                  >
+                    <option value="">Select Profession</option>
+                    {PROF_OPTIONS.map((o) => <option key={o} value={o}>{o}</option>)}
+                  </select>
+                  {(editForm.occupation === 'Other' || (editForm.occupation && !PROF_OPTIONS.includes(editForm.occupation))) && (
+                    <input
+                      placeholder="Enter custom profession"
+                      value={customProf || (!PROF_OPTIONS.includes(editForm.occupation) ? editForm.occupation : '')}
+                      onChange={(e) => { setCustomProf(e.target.value); setEditForm({ ...editForm, occupation: 'Other' }); }}
+                      className="w-full px-3 py-1.5 rounded-xl border border-pink-200 font-semibold mt-1"
+                    />
+                  )}
+                </div>
+                <div className="space-y-1">
+                  <label className="text-[10px] font-bold text-slate-500">Annual Income</label>
+                  <input
+                    placeholder="e.g. ₹8-12 LPA"
+                    value={editForm.annualIncome}
+                    onChange={(e) => setEditForm({ ...editForm, annualIncome: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 font-semibold"
+                  />
+                </div>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                <div className="space-y-1">
+                  <label className="text-[10px] font-bold text-slate-500">Marital Status</label>
+                  <select
+                    value={editForm.maritalStatus}
+                    onChange={(e) => setEditForm({ ...editForm, maritalStatus: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 font-bold"
+                  >
+                    {MARITAL_OPTIONS.map((o) => <option key={o}>{o}</option>)}
+                  </select>
+                </div>
+                <div className="space-y-1">
+                  <label className="text-[10px] font-bold text-slate-500">Family Children Status</label>
+                  <select
+                    value={editForm.familyChildrenStatus}
+                    onChange={(e) => setEditForm({ ...editForm, familyChildrenStatus: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 font-bold"
+                  >
+                    {FAMILY_CHILDREN_OPTIONS.map((o) => <option key={o}>{o}</option>)}
+                  </select>
+                </div>
+              </div>
+              <div className="space-y-1">
+                <div className="flex items-center justify-between">
+                  <label className="text-[10px] font-bold text-slate-500">Disability Information</label>
+                  <label className="flex items-center gap-1 text-[10px] font-bold text-[#0c1f57]">
+                    <input
+                      type="checkbox"
+                      checked={editForm.disabilityVisible}
+                      onChange={(e) => setEditForm({ ...editForm, disabilityVisible: e.target.checked })}
+                    />
+                    Show on public profile
+                  </label>
+                </div>
+                <select
+                  value={editForm.disability}
+                  onChange={(e) => setEditForm({ ...editForm, disability: e.target.value })}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 font-bold"
+                >
+                  {DISABILITY_OPTIONS.map((o) => <option key={o}>{o}</option>)}
+                </select>
+                {editForm.disability !== 'No disability' && editForm.disability !== 'Prefer not to disclose' && (
+                  <input
+                    placeholder="Optional additional details"
+                    value={editForm.disabilityDetails}
+                    onChange={(e) => setEditForm({ ...editForm, disabilityDetails: e.target.value })}
+                    className="w-full px-3 py-1.5 rounded-xl border border-slate-200 font-semibold mt-1"
+                  />
+                )}
+              </div>
+              <div className="space-y-1">
+                <label className="text-[10px] font-bold text-slate-500">Hobbies &amp; Interests</label>
+                <div className="flex flex-wrap gap-1.5">
+                  {HOBBY_OPTIONS.map((h) => {
+                    const active = editForm.hobbies.includes(h);
+                    return (
+                      <button
+                        key={h}
+                        type="button"
+                        onClick={() =>
+                          setEditForm({
+                            ...editForm,
+                            hobbies: active ? editForm.hobbies.filter((x) => x !== h) : [...editForm.hobbies, h],
+                          })
+                        }
+                        className={`px-2.5 py-1 rounded-full text-[11px] font-bold border ${
+                          active ? 'bg-[#ec0075] text-white border-[#ec0075]' : 'bg-slate-50 text-slate-600 border-slate-200'
+                        }`}
+                      >
+                        {h}
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="flex gap-1.5 mt-1">
+                  <input
+                    placeholder="Add custom hobby (e.g. Yoga)"
+                    value={customHobby}
+                    onChange={(e) => setCustomHobby(e.target.value)}
+                    className="flex-1 px-3 py-1.5 rounded-xl border border-slate-200 font-semibold"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (customHobby.trim() && !editForm.hobbies.includes(customHobby.trim())) {
+                        setEditForm({ ...editForm, hobbies: [...editForm.hobbies, customHobby.trim()] });
+                        setCustomHobby('');
+                      }
+                    }}
+                    className="px-3 py-1.5 rounded-xl bg-pink-50 text-[#ec0075] font-bold"
+                  >
+                    Add
+                  </button>
+                </div>
               </div>
               <textarea rows={2} placeholder="About Me" value={editForm.aboutMe} onChange={(e) => setEditForm({ ...editForm, aboutMe: e.target.value })} className="w-full px-3 py-2 rounded-xl border border-slate-200 font-semibold resize-none" />
             </div>

@@ -38,7 +38,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
-import { PHOTOS } from '../../data/mockData';
+import { NEUTRAL_AVATAR_URL } from '../../components/NeutralAvatar';
 
 /* -------------------------------------------------------------------------- */
 /* 1. ROLES & PERMISSIONS TAB (image copy 44.png)                             */
@@ -669,7 +669,7 @@ export const ProfileApprovalTab: React.FC<{
     gender: u.profile?.gender || 'Female',
     city: u.profile?.city || 'India',
     registered: u.createdAt,
-    photo: u.avatarUrl || PHOTOS.anjali,
+    photo: u.avatarUrl || NEUTRAL_AVATAR_URL,
     education: u.profile?.education || '—',
     occupation: u.profile?.occupation || '—',
     religion: u.profile?.religion || 'Hindu',
@@ -678,6 +678,26 @@ export const ProfileApprovalTab: React.FC<{
   }));
 
   const [auditHistory, setAuditHistory] = useState<any[]>([]);
+  const [idVerifications, setIdVerifications] = useState<any[]>([]);
+  const [idRejectReason, setIdRejectReason] = useState('');
+
+  useEffect(() => {
+    import('../../services/api').then(({ api }) => {
+      api.getAdminIdProofs().then((r) => setIdVerifications(r.verifications || [])).catch(() => {});
+    });
+  }, []);
+
+  const handleIdReview = async (id: string, status: 'Approved' | 'Rejected') => {
+    try {
+      const { api } = await import('../../services/api');
+      const res = await api.reviewIdProof(id, { status, rejectionReason: status === 'Rejected' ? idRejectReason : '' });
+      setIdVerifications((prev) => prev.map((v) => (v.id === id ? { ...v, ...res.verification } : v)));
+      showToast(`ID Proof ${status}`);
+    } catch (err: any) {
+      showToast(err.message || 'Failed to update ID verification');
+    }
+  };
+
   const active = queue.find((q) => q.id === selectedQueueId) || queue[0];
 
   const handleAction = async (status: 'Approved' | 'Rejected') => {
@@ -882,6 +902,53 @@ export const ProfileApprovalTab: React.FC<{
             </>
           )}
         </div>
+      </div>
+
+      {/* ID Proof & Age Verification Queue */}
+      <div className="bg-white rounded-2xl p-4 border border-slate-200 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-sm font-extrabold text-[#0c1f57]">ID Proof &amp; Age Verification Queue ({idVerifications.length})</h3>
+          <input
+            value={idRejectReason}
+            onChange={(e) => setIdRejectReason(e.target.value)}
+            placeholder="Rejection reason (if rejecting)"
+            className="px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-semibold w-64"
+          />
+        </div>
+        {idVerifications.length === 0 ? (
+          <p className="text-xs text-slate-400">No ID proof documents submitted yet.</p>
+        ) : (
+          <div className="divide-y divide-slate-100">
+            {idVerifications.map((v) => (
+              <div key={v.id} className="py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div>
+                  <span className="font-extrabold text-[#0c1f57]">{v.full_name || 'Member'}</span>
+                  <span className="text-slate-500 ml-2">{v.member_id} • {v.doc_type} {v.doc_number_last4 ? `(****${v.doc_number_last4})` : ''}</span>
+                  {v.doc_url && (
+                    <a href={v.doc_url} target="_blank" rel="noreferrer" className="ml-2 text-[#0a4bb5] underline font-bold">
+                      View Document
+                    </a>
+                  )}
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                    v.status === 'Approved' ? 'bg-emerald-50 text-emerald-700' :
+                    v.status === 'Rejected' ? 'bg-rose-50 text-rose-700' :
+                    'bg-amber-50 text-amber-700'
+                  }`}>
+                    {v.status}
+                  </span>
+                  <button type="button" onClick={() => handleIdReview(v.id, 'Approved')} className="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[10px] font-bold">
+                    Approve
+                  </button>
+                  <button type="button" onClick={() => handleIdReview(v.id, 'Rejected')} className="px-2.5 py-1 rounded-lg bg-rose-600 text-white text-[10px] font-bold">
+                    Reject
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );

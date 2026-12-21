@@ -46,7 +46,7 @@ export const api = {
   getPublicSections: () => request<{ source: string; sections: Record<string, any> }>('/api/sections/public'),
   getPublicPlans: () => request<{ source: string; plans: any[] }>('/api/plans/public'),
   getPaymentConfig: () => request<{ configured: boolean; keyId: string; mode: string }>('/api/payments/config'),
-  createRazorpayOrder: (payload: { planId: string; memberId?: string; memberName?: string }) =>
+  createRazorpayOrder: (payload: { planId: string; durationMonths?: number; memberId?: string; memberName?: string }) =>
     request<{
       transactionId: string;
       orderId: string;
@@ -171,6 +171,21 @@ export const api = {
     fd.append('file', file);
     return request<{ ok: boolean; avatarUrl: string; storage: string; user: any }>('/api/user/upload-avatar', { method: 'POST', body: fd }, 'user');
   },
+  deleteUserAvatar: () =>
+    request<{ ok: boolean; user: any }>('/api/user/avatar', { method: 'DELETE' }, 'user'),
+  getIdProof: () =>
+    request<{ verification: any }>('/api/user/id-proof', {}, 'user'),
+  submitIdProof: (docType: string, docNumberLast4: string, file: File) => {
+    const fd = new FormData();
+    fd.append('docType', docType);
+    fd.append('docNumberLast4', docNumberLast4);
+    fd.append('file', file);
+    return request<{ ok: boolean; verification: any; storage: string }>('/api/user/id-proof', { method: 'POST', body: fd }, 'user');
+  },
+  getAdminIdProofs: () =>
+    request<{ verifications: any[] }>('/api/user/admin/id-proofs', {}, 'admin'),
+  reviewIdProof: (id: string, payload: { status: 'Approved' | 'Rejected' | 'Pending'; rejectionReason?: string }) =>
+    request<{ verification: any }>(`/api/user/admin/id-proofs/${id}`, { method: 'PATCH', body: JSON.stringify(payload) }, 'admin'),
   changeUserPassword: (currentPassword: string, newPassword: string) =>
     request<{ ok: boolean; message: string }>('/api/user/change-password', { method: 'PUT', body: JSON.stringify({ currentPassword, newPassword }) }, 'user'),
   getUserSessions: () => request<{ sessions: any[] }>('/api/user/sessions', {}, 'user'),
@@ -283,4 +298,14 @@ export const api = {
   getAdminReports: () => request<{ reports: any[]; counts: any; auditLogs: any[] }>('/api/matrimony/admin/reports', {}, 'admin'),
   actionAdminReport: (id: string, payload: { action?: string; adminNotes?: string }) =>
     request<{ report: any }>(`/api/matrimony/admin/reports/${id}`, { method: 'PATCH', body: JSON.stringify(payload) }, 'admin'),
+
+  // Gold Coin Welcome Gift Campaign
+  getPublicCampaign: () => request<{ campaign: any }>('/api/platform/campaign/public'),
+  submitCampaignClaim: (payload: { coupleNames: string; partnerMemberId?: string; marriageDate?: string; notes?: string }) =>
+    request<{ ok: boolean; claim: any }>('/api/platform/campaign/claim', { method: 'POST', body: JSON.stringify(payload) }, 'user'),
+  getAdminCampaign: () => request<{ campaign: any; claims: any[] }>('/api/platform/campaign/admin', {}, 'admin'),
+  patchAdminCampaign: (payload: Record<string, any>) =>
+    request<{ campaign: any }>('/api/platform/campaign', { method: 'PATCH', body: JSON.stringify(payload) }, 'admin'),
+  actionCampaignClaim: (id: string, status: 'Approved' | 'Rejected' | 'Pending') =>
+    request<{ claim: any; approvedCount: number }>(`/api/platform/campaign/claims/${id}`, { method: 'PATCH', body: JSON.stringify({ status }) }, 'admin'),
 };

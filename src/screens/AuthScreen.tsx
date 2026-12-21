@@ -790,12 +790,22 @@ export const AuthScreen: React.FC = () => {
           )}
         </div>
 
-        {/* Footer Switch */}
-        <div className="text-center mt-4">
-          <p className="text-xs font-semibold text-[#0c1f57]">New to Sweet Souls Matrimony?</p>
-          <button type="button" onClick={() => { setView('reg-for'); setErrorMsg(''); }} className="text-sm font-extrabold text-[#ec0075] hover:underline mt-0.5">
-            Create Account
-          </button>
+        {/* Footer Switch & Helpline */}
+        <div className="text-center mt-4 space-y-2">
+          <div>
+            <p className="text-xs font-semibold text-[#0c1f57]">New to Sweet Souls Matrimony?</p>
+            <button type="button" onClick={() => { setView('reg-for'); setErrorMsg(''); }} className="text-sm font-extrabold text-[#ec0075] hover:underline mt-0.5">
+              Create Account
+            </button>
+          </div>
+          <div className="text-[11px] font-semibold text-[#0c1f57]/75 flex items-center justify-center gap-3 flex-wrap pt-1 border-t border-pink-100">
+            <a href={`tel:${platformSettings.contact_number.replace(/\s+/g, '')}`} className="text-[#ec0075] font-bold hover:underline">
+              📞 {platformSettings.contact_number}
+            </a>
+            <a href={`mailto:${platformSettings.support_email}`} className="text-[#0a4bb5] font-bold hover:underline">
+              ✉️ {platformSettings.support_email}
+            </a>
+          </div>
         </div>
       </div>
     </div>

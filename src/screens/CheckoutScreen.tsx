@@ -35,6 +35,7 @@ export const CheckoutScreen: React.FC = () => {
   const {
     plans,
     checkoutPlanId,
+    checkoutDurationMonths,
     currentUser,
     onboarding,
     upgradePlan,
@@ -61,7 +62,16 @@ export const CheckoutScreen: React.FC = () => {
     planName: string;
   } | null>(null);
 
-  const basePrice = plan.price;
+  const basePrice =
+    plan.id === 'free'
+      ? 0
+      : Number(plan.durationPrices?.[String(checkoutDurationMonths)] ?? plan.price ?? 0);
+  const durationLabel =
+    plan.id === 'free'
+      ? '7 Days'
+      : checkoutDurationMonths === 1
+      ? '1 Month'
+      : `${checkoutDurationMonths} Months`;
   const gstAmount = Math.round(basePrice * 0.18);
   const totalPayable = basePrice + gstAmount;
 
@@ -82,6 +92,7 @@ export const CheckoutScreen: React.FC = () => {
     try {
       const order = await api.createRazorpayOrder({
         planId: plan.id,
+        durationMonths: checkoutDurationMonths,
         memberId: accountId,
         memberName: accountName,
       });
@@ -90,17 +101,37 @@ export const CheckoutScreen: React.FC = () => {
         throw new Error('Razorpay Checkout script not loaded. Please check your connection.');
       }
 
+      const isUpiPreferred = ['upi', 'gpay', 'phonepe', 'paytm'].includes(selectedTile);
       const rzp = new window.Razorpay({
         key: order.keyId,
         amount: order.amount,
         currency: order.currency,
         name: 'Sweet Souls Matrimony',
-        description: `${plan.name} (${plan.validityLabel})`,
+        description: `${plan.name} (${durationLabel})`,
         order_id: order.orderId,
         prefill: {
           name: accountName,
           email: accountEmail,
           contact: accountPhone,
+        },
+        ...(isUpiPreferred
+          ? {
+              config: {
+                display: {
+                  blocks: {
+                    upi: {
+                      name: 'Pay via UPI / QR Code',
+                      instruments: [{ method: 'upi' }],
+                    },
+                  },
+                  sequence: ['block.upi'],
+                  preferences: { show_default_blocks: true },
+                },
+              },
+            }
+          : {}),
+        modal: {
+          ondismiss: () => setProcessing(false),
         },
         theme: { color: '#ec0075' },
         handler: async (response: {
@@ -134,12 +165,6 @@ export const CheckoutScreen: React.FC = () => {
             setProcessing(false);
           }
         },
-        modal: {
-          ondismiss: () => {
-            setProcessing(false);
-            showToast('Payment window closed');
-          },
-        },
       });
 
       rzp.on('payment.failed', (resp: any) => {
@@ -171,7 +196,7 @@ export const CheckoutScreen: React.FC = () => {
           <div className="w-full bg-slate-50 rounded-2xl p-4 border border-slate-200 text-left text-xs space-y-2">
             <div className="flex justify-between"><span className="text-slate-500">Order ID</span><span className="font-mono font-bold text-[#0c1f57]">{receipt.orderId}</span></div>
             <div className="flex justify-between"><span className="text-slate-500">Transaction ID</span><span className="font-mono font-bold text-[#0c1f57]">{receipt.paymentId}</span></div>
-            <div className="flex justify-between"><span className="text-slate-500">Plan</span><span className="font-extrabold text-[#0c1f57]">{receipt.planName} ({plan.validityLabel})</span></div>
+            <div className="flex justify-between"><span className="text-slate-500">Plan</span><span className="font-extrabold text-[#0c1f57]">{receipt.planName} ({durationLabel})</span></div>
             <div className="flex justify-between"><span className="text-slate-500">Payment Method</span><span className="font-bold text-[#0c1f57]">{method}</span></div>
             <div className="flex justify-between pt-2 border-t border-slate-200"><span className="font-bold text-[#0c1f57]">Total Paid</span><span className="font-extrabold text-emerald-700">₹{receipt.amount.toLocaleString('en-IN')}</span></div>
           </div>
@@ -406,7 +431,7 @@ export const CheckoutScreen: React.FC = () => {
                   </div>
                   <div className="text-right shrink-0">
                     <div className="text-lg font-extrabold text-[#ec0075]">₹{basePrice.toLocaleString('en-IN')}</div>
-                    <div className="text-[10px] font-semibold text-slate-500">/ {plan.validityLabel}</div>
+                    <div className="text-[10px] font-semibold text-slate-500">/ {durationLabel}</div>
                   </div>
                 </div>
 

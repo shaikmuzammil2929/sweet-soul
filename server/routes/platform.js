@@ -75,6 +75,9 @@ ensurePlatformCol('launch_date', "TEXT DEFAULT ''");
 ensurePlatformCol('launch_countdown_seconds', 'INTEGER NOT NULL DEFAULT 3');
 ensurePlatformCol('launch_animation_enabled', 'INTEGER NOT NULL DEFAULT 1');
 ensurePlatformCol('launch_announcement_text', "TEXT DEFAULT 'Sweet Soul – Find Your Perfect Partner Here.'");
+ensurePlatformCol('contact_address', "TEXT DEFAULT 'Hyderabad, Telangana, India'");
+ensurePlatformCol('announcement_bar_text', "TEXT DEFAULT 'New Year Special – Gold Coin Gift for the First 10 Successful Couples!'");
+ensurePlatformCol('announcement_bar_enabled', 'INTEGER NOT NULL DEFAULT 1');
 
 // Seed defaults if empty
 const offerCount = db.prepare('SELECT COUNT(*) as c FROM offers_coupons').get().c;
@@ -89,15 +92,16 @@ if (offerCount === 0) {
 const settingsCount = db.prepare('SELECT COUNT(*) as c FROM general_settings').get().c;
 if (settingsCount === 0) {
   db.prepare(`
-    INSERT INTO general_settings (id, platform_name, tagline, admin_email, support_email, contact_number, timezone, logo_url, favicon_url, seo_description)
-    VALUES (1, 'Sweet Souls Matrimony', 'Find Your Perfect Life Partner', 'admin@sweetsouls.com', 'support@sweetsouls.com', '+91 98765 43210', '(GMT+05:30) India Standard Time', '/assets/logo.png', '/assets/favicon.png', 'A trusted matrimony platform to find your perfect life partner with verified profiles, safe communication and smart match suggestions.')
+    INSERT INTO general_settings (id, platform_name, tagline, admin_email, support_email, contact_number, timezone, logo_url, favicon_url, seo_description, contact_address)
+    VALUES (1, 'Sweet Souls Matrimony', 'Find Your Perfect Life Partner', 'sweetsoulsmatrimony69@gmail.com', 'sweetsoulsmatrimony69@gmail.com', '81215 89725', '(GMT+05:30) India Standard Time', '/assets/logo.png', '/assets/favicon.png', 'A trusted matrimony platform to find your perfect life partner with verified profiles, safe communication and smart match suggestions.', 'Hyderabad, Telangana, India')
   `).run();
 }
 
-// Public General Settings
+// Public General Settings & Gold Coin Campaign
 router.get('/settings/public', (_req, res) => {
   const row = db.prepare('SELECT * FROM general_settings WHERE id = 1').get();
-  res.json({ settings: row });
+  const campaign = db.prepare('SELECT * FROM gold_coin_campaign WHERE id = 1').get();
+  res.json({ settings: row, campaign });
 });
 
 router.patch('/settings', requireAdmin(), async (req, res) => {
@@ -109,7 +113,8 @@ router.patch('/settings', requireAdmin(), async (req, res) => {
       contact_number = ?, timezone = ?, logo_url = ?, favicon_url = ?,
       seo_description = ?, launch_mode_enabled = ?, launch_date = ?,
       launch_countdown_seconds = ?, launch_animation_enabled = ?,
-      launch_announcement_text = ?, updated_at = datetime('now')
+      launch_announcement_text = ?, contact_address = ?,
+      announcement_bar_text = ?, announcement_bar_enabled = ?, updated_at = datetime('now')
     WHERE id = 1
   `).run(
     b.platform_name ?? cur.platform_name,
@@ -125,7 +130,10 @@ router.patch('/settings', requireAdmin(), async (req, res) => {
     b.launch_date ?? cur.launch_date ?? '',
     Number(b.launch_countdown_seconds ?? cur.launch_countdown_seconds ?? 3),
     b.launch_animation_enabled !== undefined ? (b.launch_animation_enabled ? 1 : 0) : (cur.launch_animation_enabled ?? 1),
-    b.launch_announcement_text ?? cur.launch_announcement_text ?? 'Sweet Soul – Find Your Perfect Partner Here.'
+    b.launch_announcement_text ?? cur.launch_announcement_text ?? 'Sweet Soul – Find Your Perfect Partner Here.',
+    b.contact_address ?? cur.contact_address ?? 'Hyderabad, Telangana, India',
+    b.announcement_bar_text ?? cur.announcement_bar_text ?? 'New Year Special – Gold Coin Gift for the First 10 Successful Couples!',
+    b.announcement_bar_enabled !== undefined ? (b.announcement_bar_enabled ? 1 : 0) : (cur.announcement_bar_enabled ?? 1)
   );
   await invalidateCache('sections:public');
   logAudit(req.admin.email, 'UPDATE_SETTINGS', 'general_settings', 'Updated platform settings');
@@ -210,6 +218,57 @@ router.post('/s3/upload', requireAdmin(['super_admin', 'editor', 'staff']), uplo
 
   logAudit(req.admin.email, 'S3_UPLOAD', key || req.file.originalname, storage);
   res.json({ ok: true, url, key, storage });
+});
+
+// Gold Coin Welcome Gift Campaign Management
+router.get('/campaign/public', (_req, res) => {
+  const campaign = db.prepare('SELECT * FROM gold_coin_campaign WHERE id = 1').get();
+  res.json({ campaign });
+});
+
+router.get('/campaign/admin', requireAdmin(['super_admin', 'editor', 'staff']), (_req, res) => {
+  const campaign = db.prepare('SELECT * FROM gold_coin_campaign WHERE id = 1').get();
+  const claims = db.prepare('SELECT * FROM gold_coin_claims ORDER BY created_at DESC').all();
+  res.json({ campaign, claims });
+});
+
+router.patch('/campaign', requireAdmin(['super_admin', 'editor']), (req, res) => {
+  const cur = db.prepare('SELECT * FROM gold_coin_campaign WHERE id = 1').get();
+  const b = req.body || {};
+  db.prepare(`
+    UPDATE gold_coin_campaign SET
+      title = ?, banner_text = ?, description = ?, image_url = ?,
+      start_date = ?, end_date = ?, max_couples = ?, terms_text = ?,
+      active = ?, updated_at = datetime('now')
+    WHERE id = 1
+  `).run(
+    b.title ?? cur.title,
+    b.banner_text ?? cur.banner_text,
+    b.description ?? cur.description,
+    b.image_url ?? cur.image_url,
+    b.start_date ?? cur.start_date,
+    b.end_date ?? cur.end_date,
+    Number(b.max_couples ?? cur.max_couples ?? 10),
+    b.terms_text ?? cur.terms_text,
+    b.active !== undefined ? (b.active ? 1 : 0) : cur.active
+  );
+  logAudit(req.admin.email, 'UPDATE_CAMPAIGN', 'gold_coin_campaign', b.title || cur.title);
+  res.json({ campaign: db.prepare('SELECT * FROM gold_coin_campaign WHERE id = 1').get() });
+});
+
+router.patch('/campaign/claims/:id', requireAdmin(['super_admin', 'editor']), (req, res) => {
+  const claim = db.prepare('SELECT * FROM gold_coin_claims WHERE id = ?').get(req.params.id);
+  if (!claim) return res.status(404).json({ error: 'Claim not found' });
+  const { status = 'Approved' } = req.body || {};
+  db.prepare('UPDATE gold_coin_claims SET status = ?, reviewed_by = ? WHERE id = ?').run(
+    status,
+    req.admin.email,
+    claim.id
+  );
+  const approvedCount = db.prepare("SELECT COUNT(*) as c FROM gold_coin_claims WHERE status = 'Approved'").get().c;
+  db.prepare('UPDATE gold_coin_campaign SET approved_couples = ? WHERE id = 1').run(approvedCount);
+  logAudit(req.admin.email, 'CAMPAIGN_CLAIM_ACTION', claim.id, status);
+  res.json({ claim: db.prepare('SELECT * FROM gold_coin_claims WHERE id = ?').get(claim.id), approvedCount });
 });
 
 export default router;

@@ -34,7 +34,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { api } from '../../services/api';
-import { PHOTOS } from '../../data/mockData';
+import { NEUTRAL_AVATAR_URL } from '../../components/NeutralAvatar';
 import { AdminNavId } from './AdminLayout';
 
 /* -------------------------------------------------------------------------- */
@@ -202,7 +202,7 @@ export const DashboardTab: React.FC<{
               dbUsers.slice(0, 4).map((m) => (
                 <div key={m.id} className="flex items-center justify-between gap-2 text-xs">
                   <div className="flex items-center gap-2.5 min-w-0">
-                    <img src={m.avatarUrl || PHOTOS.anjali} alt={m.fullName} className="w-9 h-9 rounded-full object-cover shrink-0" />
+                    <img src={m.avatarUrl || NEUTRAL_AVATAR_URL} alt={m.fullName} className="w-9 h-9 rounded-full object-cover shrink-0" />
                     <div className="min-w-0">
                       <div className="font-extrabold text-[#0c1f57] truncate">{m.fullName}</div>
                       <div className="text-[10px] text-slate-500 truncate">
@@ -425,7 +425,7 @@ export const MembersTab: React.FC<{
                   <td className="p-3 font-bold text-[#0c1f57]">{u.memberId}</td>
                   <td className="p-3">
                     <div className="flex items-center gap-2">
-                      <img src={u.avatarUrl || PHOTOS.anjali} alt={u.fullName} className="w-8 h-8 rounded-full object-cover" />
+                      <img src={u.avatarUrl || NEUTRAL_AVATAR_URL} alt={u.fullName} className="w-8 h-8 rounded-full object-cover" />
                       <div>
                         <div className="font-extrabold text-[#0c1f57]">{u.fullName}</div>
                         <div className="text-[10px] text-slate-400">{u.email || u.phone}</div>
@@ -491,7 +491,7 @@ export const MembersTab: React.FC<{
               <button onClick={() => setViewing(null)}><X className="w-5 h-5 text-slate-400" /></button>
             </div>
             <div className="flex items-center gap-3">
-              <img src={viewing.avatarUrl || PHOTOS.anjali} alt={viewing.fullName} className="w-16 h-16 rounded-2xl object-cover" />
+              <img src={viewing.avatarUrl || NEUTRAL_AVATAR_URL} alt={viewing.fullName} className="w-16 h-16 rounded-2xl object-cover" />
               <div>
                 <div className="text-base font-extrabold text-[#0c1f57]">{viewing.fullName}</div>
                 <div className="text-xs text-slate-500">{viewing.memberId} • {viewing.email || viewing.phone}</div>
@@ -537,7 +537,7 @@ export const MembersTab: React.FC<{
               <button type="button" onClick={() => setEditing(null)}><X className="w-5 h-5 text-slate-400" /></button>
             </div>
             <div className="flex items-center gap-3 bg-slate-50 p-2.5 rounded-2xl border border-slate-200">
-              <img src={editing.avatarUrl || PHOTOS.anjali} alt={editing.fullName} className="w-12 h-12 rounded-xl object-cover" />
+              <img src={editing.avatarUrl || NEUTRAL_AVATAR_URL} alt={editing.fullName} className="w-12 h-12 rounded-xl object-cover" />
               <label className="px-3 py-1.5 rounded-xl bg-white border border-pink-200 text-xs font-bold text-[#ec0075] cursor-pointer hover:bg-pink-50">
                 Upload Profile Photo
                 <input

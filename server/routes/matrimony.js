@@ -312,12 +312,30 @@ router.get('/viewed', requireUser, (req, res) => {
 
 router.post('/viewed/:profileId', requireUser, (req, res) => {
   const { profileId } = req.params;
+  const planInfo = getUserEffectivePlan(req.user.id);
+  if (planInfo.freeExpired) {
+    return res.status(403).json({
+      error: 'Your 7-day Free Soul trial has expired. Please upgrade to continue viewing profiles.',
+      code: 'FREE_PLAN_EXPIRED',
+      upgradeRequired: true,
+    });
+  }
+  const existing = db
+    .prepare('SELECT id FROM user_viewed_profiles WHERE user_id = ? AND target_profile_id = ?')
+    .get(req.user.id, profileId);
+  if (!existing && planInfo.profileViewLimit > 0 && planInfo.profileViewsUsed >= planInfo.profileViewLimit) {
+    return res.status(403).json({
+      error: `Free Soul limit reached (${planInfo.profileViewLimit} profiles). Upgrade your membership to view unlimited profiles.`,
+      code: 'PROFILE_VIEW_LIMIT_REACHED',
+      upgradeRequired: true,
+    });
+  }
   db.prepare(`
     INSERT INTO user_viewed_profiles (id, user_id, target_profile_id, viewed_at)
     VALUES (?, ?, ?, datetime('now'))
     ON CONFLICT(user_id, target_profile_id) DO UPDATE SET viewed_at = datetime('now')
   `).run(`vw-${crypto.randomBytes(6).toString('hex')}`, req.user.id, profileId);
-  res.json({ ok: true });
+  res.json({ ok: true, profileViewsUsed: existing ? planInfo.profileViewsUsed : planInfo.profileViewsUsed + 1, profileViewLimit: planInfo.profileViewLimit });
 });
 
 // 6. Admin Religion & Caste Management
