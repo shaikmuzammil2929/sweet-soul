@@ -93,8 +93,13 @@ export const AuthScreen: React.FC = () => {
     const timer = setInterval(() => {
       if (window.google?.accounts?.id && googleBtnRef.current) {
         clearInterval(timer);
+        const isAppWebView =
+          typeof window !== 'undefined' &&
+          (window.location.search.includes('app=1') || Boolean((window as any).ReactNativeWebView));
         window.google.accounts.id.initialize({
           client_id: GOOGLE_CLIENT_ID,
+          ux_mode: isAppWebView ? 'redirect' : 'popup',
+          login_uri: isAppWebView ? 'https://sweetsoulsmatrimony.in/api/user/auth/google-redirect' : undefined,
           callback: async (response: { credential?: string }) => {
             if (!response.credential) return;
             setLoading(true);

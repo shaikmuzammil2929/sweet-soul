@@ -11,7 +11,7 @@
     "splash": {
       "image": "./assets/splash.png",
       "resizeMode": "cover",
-      "backgroundColor": "#ffffff"
+      "backgroundColor": "#fdf2f8"
     },
     "ios": {
       "supportsTablet": true,
@@ -20,7 +20,12 @@
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/icon.png",
-        "backgroundColor": "#ffffff"
+        "backgroundColor": "#fdf2f8"
+      },
+      "splash": {
+        "image": "./assets/splash.png",
+        "resizeMode": "cover",
+        "backgroundColor": "#fdf2f8"
       },
       "package": "com.sweetsouls.matrimony",
       "permissions": [
@@ -30,6 +35,15 @@
       ]
     },
     "plugins": [
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#fdf2f8",
+          "image": "./assets/splash.png",
+          "resizeMode": "cover",
+          "imageWidth": 200
+        }
+      ],
       [
         "expo-notifications",
         {

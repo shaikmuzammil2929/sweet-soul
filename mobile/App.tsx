@@ -1,9 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  Animated,
   BackHandler,
   Image,
   Linking,
   Platform,
+  StatusBar as RNStatusBar,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -11,10 +13,13 @@ import {
 } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
+import * as SplashScreen from 'expo-splash-screen';
 import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
 import Constants from 'expo-constants';
 import { WebView, WebViewMessageEvent } from 'react-native-webview';
+
+SplashScreen.preventAutoHideAsync().catch(() => {});
 
 const WEBSITE_URL = 'https://sweetsoulsmatrimony.in/?app=1';
 const API_BASE = 'https://sweetsoulsmatrimony.in';
@@ -70,8 +75,9 @@ export default function App() {
   const webViewRef = useRef<WebView | null>(null);
   const [canGoBack, setCanGoBack] = useState(false);
   const [webUrl, setWebUrl] = useState(WEBSITE_URL);
-  const [initialLoading, setInitialLoading] = useState(true);
-  const hasLoadedOnce = useRef(false);
+  const [webReady, setWebReady] = useState(false);
+  const [splashDone, setSplashDone] = useState(false);
+  const fadeAnim = useRef(new Animated.Value(1)).current;
   const [offlineError, setOfflineError] = useState(false);
   const [expoPushToken, setExpoPushToken] = useState<string | null>(null);
   const [inAppBanner, setInAppBanner] = useState<{ title: string; body: string } | null>(null);
@@ -153,12 +159,27 @@ export default function App() {
     }
   };
 
+  // Seamless native splash -> JS splash fade-out once WebView reports ready
+  useEffect(() => {
+    if (!webReady) return;
+    const timer = setTimeout(() => {
+      SplashScreen.hideAsync().catch(() => {});
+      Animated.timing(fadeAnim, {
+        toValue: 0,
+        duration: 260,
+        useNativeDriver: true,
+      }).start(({ finished }) => {
+        if (finished) setSplashDone(true);
+      });
+    }, 900);
+    return () => clearTimeout(timer);
+  }, [webReady, fadeAnim]);
+
   const handleWebMessage = (event: WebViewMessageEvent) => {
     try {
       const msg = JSON.parse(event.nativeEvent.data);
       if (msg?.type === 'APP_READY') {
-        hasLoadedOnce.current = true;
-        setInitialLoading(false);
+        setWebReady(true);
       } else if (msg?.type === 'AUTH_TOKEN' && msg.token && expoPushToken) {
         syncPushTokenToBackend(msg.token, expoPushToken);
       }
@@ -194,9 +215,10 @@ export default function App() {
   `;
 
   return (
-    <SafeAreaProvider>
+    <SafeAreaProvider style={styles.root}>
       <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
-        <StatusBar style="light" backgroundColor="#0a4bb5" />
+        <RNStatusBar translucent backgroundColor="transparent" barStyle="dark-content" />
+        <StatusBar style="dark" backgroundColor="#fdf2f8" />
 
         {/* In-App Notification Banner */}
         {inAppBanner && (
@@ -225,7 +247,9 @@ export default function App() {
               style={styles.retryBtn}
               onPress={() => {
                 setOfflineError(false);
-                if (!hasLoadedOnce.current) setInitialLoading(true);
+                setWebReady(false);
+                setSplashDone(false);
+                fadeAnim.setValue(1);
                 webViewRef.current?.reload();
               }}
             >
@@ -240,6 +264,7 @@ export default function App() {
             userAgent={CHROME_MOBILE_UA}
             setSupportMultipleWindows={false}
             javaScriptEnabled
+            javaScriptCanOpenWindowsAutomatically
             domStorageEnabled
             cacheEnabled
             androidLayerType="hardware"
@@ -252,15 +277,11 @@ export default function App() {
             injectedJavaScriptBeforeContentLoaded={injectedBeforeLoadJs}
             injectedJavaScript={injectedBridgeJs}
             onMessage={handleWebMessage}
-            onLoadEnd={() => {
-              // Keep splash visible briefly until React posts APP_READY (prevents white flash on app open)
-              setTimeout(() => {
-                hasLoadedOnce.current = true;
-                setInitialLoading(false);
-              }, 900);
-            }}
+            onLoadEnd={() => setWebReady(true)}
             onError={() => {
-              setInitialLoading(false);
+              SplashScreen.hideAsync().catch(() => {});
+              setWebReady(true);
+              setSplashDone(true);
               setOfflineError(true);
             }}
             onNavigationStateChange={(navState) => setCanGoBack(navState.canGoBack)}
@@ -281,14 +302,17 @@ export default function App() {
           />
         )}
 
-        {initialLoading && !offlineError && (
-          <View style={styles.splashOverlay} pointerEvents="none">
+        {!splashDone && !offlineError && (
+          <Animated.View
+            pointerEvents="none"
+            style={[styles.splashOverlay, { opacity: fadeAnim }]}
+          >
             <Image
               source={require('./assets/splash.png')}
               style={styles.splashImage}
               resizeMode="cover"
             />
-          </View>
+          </Animated.View>
         )}
       </SafeAreaView>
     </SafeAreaProvider>
@@ -296,12 +320,13 @@ export default function App() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#fdf4fa' },
-  webview: { flex: 1 },
+  root: { flex: 1, backgroundColor: '#fdf2f8' },
+  container: { flex: 1, backgroundColor: '#fdf2f8' },
+  webview: { flex: 1, backgroundColor: '#fdf2f8' },
   splashOverlay: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: '#ffffff',
-    zIndex: 50,
+    backgroundColor: '#fdf2f8',
+    zIndex: 99,
   },
   splashImage: {
     width: '100%',

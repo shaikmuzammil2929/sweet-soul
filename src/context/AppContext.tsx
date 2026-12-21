@@ -372,6 +372,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      const gToken = params.get('googleToken');
+      if (gToken) {
+        setUserToken(gToken);
+        params.delete('googleToken');
+        const nextUrl = params.toString() ? `${window.location.pathname}?${params.toString()}` : window.location.pathname;
+        window.history.replaceState({}, '', nextUrl);
+      }
+    }
     refreshPublicConfig();
     refreshCurrentUser();
     refreshMatchesFromDb();

@@ -354,6 +354,43 @@ router.post('/google', async (req, res) => {
   }
 });
 
+// 4b. Continue with Google (Redirect mode for Android WebView / mobile app)
+router.post('/google-redirect', express.urlencoded({ extended: true }), async (req, res) => {
+  const credential = req.body?.credential;
+  if (!credential) {
+    return res.redirect('https://sweetsoulsmatrimony.in/?app=1&googleError=missing_credential');
+  }
+  try {
+    const verifyRes = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(credential)}`);
+    const info = await verifyRes.json();
+    if (!verifyRes.ok || !info.sub || !info.email) {
+      return res.redirect('https://sweetsoulsmatrimony.in/?app=1&googleError=invalid_token');
+    }
+    const email = info.email.toLowerCase();
+    let user = db.prepare('SELECT * FROM users WHERE google_id = ? OR LOWER(email) = ?').get(info.sub, email);
+    if (!user) {
+      const userId = `usr-${crypto.randomBytes(8).toString('hex')}`;
+      const memberId = `SSM${Math.floor(100000 + Math.random() * 899999)}`;
+      db.prepare(`
+        INSERT INTO users (id, member_id, full_name, email, google_id, avatar_url, email_verified, verified_badge, plan, status, active)
+        VALUES (?, ?, ?, ?, ?, ?, 1, 1, 'free', 'Active', 1)
+      `).run(userId, memberId, info.name || email.split('@')[0], email, info.sub, info.picture || '');
+      db.prepare('INSERT INTO user_profiles (user_id) VALUES (?)').run(userId);
+      user = db.prepare('SELECT * FROM users WHERE id = ?').get(userId);
+      sendWelcomeEmail(email, user.full_name, memberId).catch(() => {});
+      logAudit(email, 'GOOGLE_REGISTER', memberId, 'Signed up with Google (App)');
+    } else {
+      if (!user.active) return res.redirect('https://sweetsoulsmatrimony.in/?app=1&googleError=account_deactivated');
+      db.prepare('UPDATE users SET google_id = COALESCE(google_id, ?), email_verified = 1 WHERE id = ?').run(info.sub, user.id);
+      logAudit(email, 'GOOGLE_LOGIN', user.member_id, 'Signed in with Google (App)');
+    }
+    const { token } = createSession(user, req, true);
+    res.redirect(`https://sweetsoulsmatrimony.in/?app=1&googleToken=${encodeURIComponent(token)}`);
+  } catch {
+    res.redirect('https://sweetsoulsmatrimony.in/?app=1&googleError=auth_failed');
+  }
+});
+
 // 5. Forgot Password (Real SMTP Email with signed single-use token link)
 router.post('/forgot-password', async (req, res) => {
   const { email } = req.body || {};
