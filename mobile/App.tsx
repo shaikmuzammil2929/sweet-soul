@@ -75,7 +75,7 @@ export default function App() {
   const webViewRef = useRef<WebView | null>(null);
   const [canGoBack, setCanGoBack] = useState(false);
   const [webUrl, setWebUrl] = useState(WEBSITE_URL);
-  const [webReady, setWebReady] = useState(false);
+  const [appReady, setAppReady] = useState(false);
   const [splashDone, setSplashDone] = useState(false);
   const fadeAnim = useRef(new Animated.Value(1)).current;
   const [offlineError, setOfflineError] = useState(false);
@@ -159,27 +159,32 @@ export default function App() {
     }
   };
 
-  // Seamless native splash -> JS splash fade-out once WebView reports ready
+  // Safety fallback: never stay stuck on splash longer than 3.5s even on slow network
   useEffect(() => {
-    if (!webReady) return;
+    const fallback = setTimeout(() => setAppReady(true), 3500);
+    return () => clearTimeout(fallback);
+  }, []);
+
+  // Seamless full-bleed splash fade-out ONLY after React inside WebView paints (APP_READY)
+  useEffect(() => {
+    if (!appReady) return;
     const timer = setTimeout(() => {
-      SplashScreen.hideAsync().catch(() => {});
       Animated.timing(fadeAnim, {
         toValue: 0,
-        duration: 260,
+        duration: 280,
         useNativeDriver: true,
       }).start(({ finished }) => {
         if (finished) setSplashDone(true);
       });
-    }, 900);
+    }, 600);
     return () => clearTimeout(timer);
-  }, [webReady, fadeAnim]);
+  }, [appReady, fadeAnim]);
 
   const handleWebMessage = (event: WebViewMessageEvent) => {
     try {
       const msg = JSON.parse(event.nativeEvent.data);
       if (msg?.type === 'APP_READY') {
-        setWebReady(true);
+        setAppReady(true);
       } else if (msg?.type === 'AUTH_TOKEN' && msg.token && expoPushToken) {
         syncPushTokenToBackend(msg.token, expoPushToken);
       }
@@ -247,7 +252,7 @@ export default function App() {
               style={styles.retryBtn}
               onPress={() => {
                 setOfflineError(false);
-                setWebReady(false);
+                setAppReady(false);
                 setSplashDone(false);
                 fadeAnim.setValue(1);
                 webViewRef.current?.reload();
@@ -277,10 +282,9 @@ export default function App() {
             injectedJavaScriptBeforeContentLoaded={injectedBeforeLoadJs}
             injectedJavaScript={injectedBridgeJs}
             onMessage={handleWebMessage}
-            onLoadEnd={() => setWebReady(true)}
             onError={() => {
               SplashScreen.hideAsync().catch(() => {});
-              setWebReady(true);
+              setAppReady(true);
               setSplashDone(true);
               setOfflineError(true);
             }}
@@ -305,6 +309,10 @@ export default function App() {
         {!splashDone && !offlineError && (
           <Animated.View
             pointerEvents="none"
+            onLayout={() => {
+              // Hand off from OS splash to full-bleed JS splash immediately with zero white flash
+              SplashScreen.hideAsync().catch(() => {});
+            }}
             style={[styles.splashOverlay, { opacity: fadeAnim }]}
           >
             <Image

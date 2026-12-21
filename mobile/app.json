@@ -40,8 +40,7 @@
         {
           "backgroundColor": "#fdf2f8",
           "image": "./assets/splash.png",
-          "resizeMode": "cover",
-          "imageWidth": 200
+          "resizeMode": "cover"
         }
       ],
       [
