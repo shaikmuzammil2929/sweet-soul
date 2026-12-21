@@ -180,7 +180,12 @@ export const OnboardingScreen: React.FC = () => {
   const [employmentType, setEmploymentType] = useState('Private Sector');
   const [incomeCurrency, setIncomeCurrency] = useState('INR - India');
 
-  // Step 5 Family wealth
+  // Step 5 Family details & wealth
+  const [familyStructure, setFamilyStructure] = useState<'Nuclear' | 'Joint' | 'Extended'>('Nuclear');
+  const [fatherOccupation, setFatherOccupation] = useState('');
+  const [motherOccupation, setMotherOccupation] = useState('');
+  const [siblingsInfo, setSiblingsInfo] = useState('');
+  const [familyNotes, setFamilyNotes] = useState('');
   const [familyWealth, setFamilyWealth] = useState('');
   const [disability, setDisability] = useState('No disability');
   const [disabilityDetails, setDisabilityDetails] = useState('');
@@ -190,15 +195,25 @@ export const OnboardingScreen: React.FC = () => {
   const [customProfession, setCustomProfession] = useState('');
   const [showWelcomePopup, setShowWelcomePopup] = useState(false);
 
-  // Step 7 Photo
-  const fileRef = useRef<HTMLInputElement | null>(null);
-  const [showDullModal, setShowDullModal] = useState(false);
-  const [uploadingPhoto, setUploadingPhoto] = useState(false);
-
-  // Step 8 Interests
+  // Step 7 Hobbies & Eating Habit (before Photo Upload)
   const [activeInterestTab, setActiveInterestTab] = useState('Hobbies & Interests');
   const [selectedInterests, setSelectedInterests] = useState<string[]>(onboarding.interests || []);
   const [showAllChips, setShowAllChips] = useState(false);
+  const [customHobby, setCustomHobby] = useState('');
+
+  // Step 8 Multi-Photo Upload
+  const fileRef = useRef<HTMLInputElement | null>(null);
+  const [showDullModal, setShowDullModal] = useState(false);
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const [uploadedPhotos, setUploadedPhotos] = useState<string[]>(currentUser?.profile?.photos || (currentUser?.avatarUrl ? [currentUser.avatarUrl] : []));
+  const [primaryPhoto, setPrimaryPhoto] = useState<string>(currentUser?.avatarUrl || '');
+
+  // Step 9 ID Proof Upload
+  const [idDocType, setIdDocType] = useState('Aadhaar Card');
+  const [idLast4, setIdLast4] = useState('');
+  const [idFile, setIdFile] = useState<File | null>(null);
+  const [idPreview, setIdPreview] = useState<string | null>(null);
+  const [uploadingId, setUploadingId] = useState(false);
 
   const progressMap: Record<number, number> = { 1: 20, 2: 40, 3: 60, 4: 70, 5: 90 };
   const stepTitleMap: Record<number, string> = {
@@ -226,9 +241,15 @@ export const OnboardingScreen: React.FC = () => {
         state: onboarding.state,
         city: onboarding.city,
         education: onboarding.qualification,
+        college: onboarding.college,
+        organization: onboarding.company,
         occupation: onboarding.occupation,
         annualIncome: onboarding.annualIncome,
-        familyType: onboarding.familyType,
+        familyType: `${familyStructure} • ${onboarding.familyType || 'Middle class'}`,
+        fatherOccupation,
+        motherOccupation,
+        siblings: siblingsInfo,
+        familyNotes,
         diet: onboarding.diet,
         aboutMe: onboarding.aboutMe,
         preferences: {
@@ -261,38 +282,78 @@ export const OnboardingScreen: React.FC = () => {
     }
   };
 
-  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  const handleMultiPhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []);
+    if (!files.length) return;
+    const maxPhotos = Number(platformSettings.max_profile_photos || 6);
+    if (uploadedPhotos.length + files.length > maxPhotos) {
+      showToast(`Maximum ${maxPhotos} profile photos allowed.`);
+      return;
+    }
     setUploadingPhoto(true);
     try {
       if (getUserToken()) {
-        await api.uploadUserAvatar(file);
+        const res = await api.uploadMultiPhotos(files);
+        setUploadedPhotos(res.photos || []);
+        if (!primaryPhoto && res.photos?.[0]) setPrimaryPhoto(res.photos[0]);
         await refreshCurrentUser();
+      } else {
+        const localUrls = files.map((f) => URL.createObjectURL(f));
+        setUploadedPhotos((prev) => [...prev, ...localUrls]);
       }
-      showToast('Profile photo uploaded successfully!');
+      showToast(`${files.length} photo(s) uploaded successfully!`);
       setShowDullModal(false);
-      setStep(8);
     } catch (err: any) {
       showToast(err.message || 'Photo upload failed');
     } finally {
       setUploadingPhoto(false);
+      e.target.value = '';
     }
   };
 
-  const toggleInterest = (item: string) => {
-    setSelectedInterests((prev) =>
-      prev.includes(item) ? prev.filter((x) => x !== item) : [...prev, item]
-    );
+  const handleSetPrimaryPhoto = async (url: string) => {
+    setPrimaryPhoto(url);
+    if (getUserToken()) {
+      try {
+        await api.setPrimaryPhoto(url);
+        await refreshCurrentUser();
+        showToast('Primary profile photo updated!');
+      } catch (err: any) {
+        showToast(err.message || 'Could not update primary photo');
+      }
+    }
+  };
+
+  const handleRemoveUploadedPhoto = async (url: string) => {
+    setUploadedPhotos((prev) => prev.filter((p) => p !== url));
+    if (getUserToken()) {
+      try {
+        const res = await api.deleteProfilePhoto(url);
+        setUploadedPhotos(res.photos || []);
+        await refreshCurrentUser();
+        showToast('Photo removed');
+      } catch { /* ignore */ }
+    }
   };
 
   const handleFinishAll = async () => {
     setSaving(true);
     updateOnboarding({ interests: selectedInterests });
+    if (idFile && getUserToken()) {
+      setUploadingId(true);
+      try {
+        await api.submitIdProof(idDocType, idLast4, idFile);
+      } catch { /* ignore optional id upload failure */ }
+      setUploadingId(false);
+    }
     await persistProfileToBackend({
       interests: selectedInterests,
       college: onboarding.college,
       organization: onboarding.company,
+      fatherOccupation,
+      motherOccupation,
+      siblings: siblingsInfo,
+      familyNotes,
       disability,
       disabilityDetails,
       disabilityVisible,
@@ -309,7 +370,13 @@ export const OnboardingScreen: React.FC = () => {
     updateOnboarding({ aboutMe: bio });
   };
 
-  // STEP 6: Congratulations Screen (image copy 63.png)
+  const toggleInterest = (item: string) => {
+    setSelectedInterests((prev) =>
+      prev.includes(item) ? prev.filter((x) => x !== item) : [...prev, item]
+    );
+  };
+
+  // STEP 6: Congratulations Screen
   if (step === 6) {
     return (
       <div className="flex flex-col min-h-[100dvh] sm:min-h-[780px] bg-sweet-canvas px-6 py-10 items-center justify-center text-center">
@@ -323,137 +390,30 @@ export const OnboardingScreen: React.FC = () => {
           Congratulations! Your profile has been created!
         </h1>
         <p className="text-sm font-medium text-[#0c1f57]/75 mt-3 max-w-xs leading-relaxed">
-          Just a few more details to complete! Add them to make your profile better and find your perfect match faster.
+          Next, select your hobbies &amp; lifestyle, upload multiple profile photos, and optionally verify your ID proof.
         </p>
-        <button
-          type="button"
-          onClick={() => setStep(7)}
-          className="mt-8 w-full max-w-xs bg-sweet-btn text-white font-bold text-sm py-3.5 rounded-full shadow-lg shadow-pink-500/30"
-        >
-          Continue to Upload Photo
-        </button>
-      </div>
-    );
-  }
-
-  // STEP 7: Upload Profile Photo (image copy 64 & 65)
-  if (step === 7) {
-    return (
-      <div className="flex flex-col min-h-[100dvh] sm:min-h-[780px] bg-sweet-canvas">
-        <div className="bg-sweet-header px-4 py-4 flex items-center justify-between text-white shadow-md">
-          <button type="button" onClick={() => setStep(5)} className="w-8 h-8 rounded-full bg-white/15 flex items-center justify-center">
-            <ArrowLeft className="w-4 h-4" />
+        <div className="mt-8 w-full max-w-xs space-y-2">
+          <button
+            type="button"
+            onClick={() => setStep(7)}
+            className="w-full bg-sweet-btn text-white font-bold text-sm py-3.5 rounded-full shadow-lg shadow-pink-500/30"
+          >
+            Continue to Hobbies &amp; Lifestyle
           </button>
-          <h1 className="text-base font-extrabold">Upload your profile photo</h1>
-          <div className="w-8" />
+          <button
+            type="button"
+            onClick={() => setStep(5)}
+            className="w-full text-xs font-bold text-[#0c1f57]/70 py-1.5"
+          >
+            ← Back to Family &amp; Details
+          </button>
         </div>
-
-        <div className="flex-1 px-5 py-5 flex flex-col justify-between space-y-4">
-          <div className="space-y-4">
-            <p className="text-center text-xs font-semibold text-[#0c1f57]/75">
-              Profiles with photos get up to <span className="font-extrabold text-[#ec0075]">10 times</span> more responses
-            </p>
-
-            <div className="bg-white rounded-3xl p-4 shadow-sm border border-pink-100 text-center">
-              <p className="text-sm font-extrabold text-emerald-700 mb-3">Photos you can upload</p>
-              <div className="relative w-32 h-32 mx-auto rounded-2xl overflow-hidden border-2 border-emerald-400">
-                <img src={PHOTOS.rohit} alt="Clear front-facing solo" className="w-full h-full object-cover" />
-                <span className="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-emerald-500 text-white flex items-center justify-center">
-                  <Check className="w-3.5 h-3.5 stroke-[3]" />
-                </span>
-              </div>
-              <p className="text-xs font-bold text-[#0c1f57] mt-2.5">Clear front-facing solo photo</p>
-            </div>
-
-            <div className="bg-white rounded-3xl p-4 shadow-sm border border-pink-100 text-center">
-              <p className="text-sm font-extrabold text-rose-600 mb-3">Photos to avoid in profile photo</p>
-              <div className="grid grid-cols-3 gap-2.5">
-                {[
-                  { img: PHOTOS.sandeep, label: 'Unclear or blur photos', cls: 'blur-[1.5px]' },
-                  { img: PHOTOS.coupleHero, label: 'Group photos', cls: '' },
-                  { img: PHOTOS.karthik, label: 'Side-facing photos', cls: '' },
-                ].map((item) => (
-                  <div key={item.label} className="space-y-1.5">
-                    <div className="relative aspect-square rounded-xl overflow-hidden border border-rose-200">
-                      <img src={item.img} alt={item.label} className={`w-full h-full object-cover ${item.cls}`} />
-                      <span className="absolute bottom-1 left-1/2 -translate-x-1/2 w-5 h-5 rounded-full bg-rose-500 text-white flex items-center justify-center">
-                        <X className="w-3 h-3 stroke-[3]" />
-                      </span>
-                    </div>
-                    <p className="text-[10px] font-semibold text-[#0c1f57]/75 leading-tight">{item.label}</p>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          <div className="space-y-2.5">
-            <p className="text-center text-[11px] font-semibold text-[#0c1f57]/70">
-              100% Privacy and you control who can view your photo
-            </p>
-            <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={handlePhotoUpload} />
-            <button
-              type="button"
-              disabled={uploadingPhoto}
-              onClick={() => fileRef.current?.click()}
-              className="w-full bg-sweet-btn text-white font-bold text-sm py-3.5 rounded-full shadow-lg shadow-pink-500/30 flex items-center justify-center gap-2"
-            >
-              {uploadingPhoto ? <Loader2 className="w-4 h-4 animate-spin" /> : <Camera className="w-4 h-4" />}
-              <span>{uploadingPhoto ? 'Uploading...' : 'Upload profile photo'}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setShowDullModal(true)}
-              className="w-full text-center text-xs font-extrabold text-[#ec0075] py-1.5"
-            >
-              I'll add later &gt;
-            </button>
-          </div>
-        </div>
-
-        {/* Comparison Bottom Sheet (image copy 65.png) */}
-        {showDullModal && (
-          <div className="fixed inset-0 z-50 bg-[#0c1f57]/50 backdrop-blur-xs flex items-end sm:items-center justify-center">
-            <div className="w-full max-w-[420px] bg-white rounded-t-[32px] sm:rounded-[32px] p-6 text-center space-y-4 shadow-2xl">
-              <div className="grid grid-cols-2 gap-3 items-center">
-                <div className="bg-slate-100 rounded-2xl p-3 border border-slate-200">
-                  <p className="text-[10px] font-bold text-slate-500 mb-1.5">Without photo</p>
-                  <div className="h-24 rounded-xl bg-slate-200 flex items-center justify-center text-slate-400">
-                    <Upload className="w-7 h-7" />
-                  </div>
-                </div>
-                <div className="bg-pink-50 rounded-2xl p-3 border border-pink-200">
-                  <p className="text-[10px] font-bold text-[#ec0075] mb-1.5">Gets more attention</p>
-                  <img src={PHOTOS.rohit} alt="With photo" className="h-24 w-full rounded-xl object-cover" />
-                </div>
-              </div>
-              <h3 className="text-lg font-extrabold text-[#0c1f57]">Your profile looks dull without a photo</h3>
-              <p className="text-xs text-[#0c1f57]/70">
-                Members are more likely to respond when they can see your photo.
-              </p>
-              <button
-                type="button"
-                onClick={() => fileRef.current?.click()}
-                className="w-full bg-sweet-btn text-white font-bold text-sm py-3 rounded-full shadow-lg"
-              >
-                Upload profile photo
-              </button>
-              <button
-                type="button"
-                onClick={() => { setShowDullModal(false); setStep(8); }}
-                className="w-full text-xs font-extrabold text-[#ec0075] py-1"
-              >
-                I'll add later &gt;
-              </button>
-            </div>
-          </div>
-        )}
       </div>
     );
   }
 
-  // STEP 8: Select Your Interests (image copy 68 - 73)
-  if (step === 8) {
+  // STEP 7: Hobbies, Interests & Eating Habit (moved BEFORE Photo Upload; no duplicate College/Org)
+  if (step === 7) {
     const tabs = Object.keys(INTEREST_CATEGORIES);
     const currentChips = INTEREST_CATEGORIES[activeInterestTab] || [];
     const visibleChips = showAllChips ? currentChips : currentChips.slice(0, 8);
@@ -461,11 +421,11 @@ export const OnboardingScreen: React.FC = () => {
     return (
       <div className="flex flex-col min-h-[100dvh] sm:min-h-[780px] bg-sweet-canvas">
         <div className="bg-sweet-header px-4 py-4 flex items-center justify-between text-white shadow-md">
-          <button type="button" onClick={() => setStep(7)} className="w-8 h-8 rounded-full bg-white/15 flex items-center justify-center">
+          <button type="button" onClick={() => setStep(6)} className="w-8 h-8 rounded-full bg-white/15 flex items-center justify-center">
             <ArrowLeft className="w-4 h-4" />
           </button>
-          <h1 className="text-base font-extrabold">Select your interests</h1>
-          <div className="w-8" />
+          <h1 className="text-base font-extrabold">Hobbies, Interests &amp; Lifestyle</h1>
+          <span className="text-[11px] font-extrabold bg-white/20 px-2.5 py-0.5 rounded-full">Step 7/9</span>
         </div>
 
         <div className="flex gap-3 overflow-x-auto no-scrollbar px-4 pt-3 pb-2 bg-white border-b border-pink-100">
@@ -485,64 +445,237 @@ export const OnboardingScreen: React.FC = () => {
           ))}
         </div>
 
-        <div className="flex-1 px-5 py-5 overflow-y-auto space-y-4">
-          <h2 className="text-sm font-extrabold text-[#0c1f57]">Choose {activeInterestTab}</h2>
-          <div className="flex flex-wrap gap-2">
-            {visibleChips.map((chip) => {
-              const active = selectedInterests.includes(chip);
-              return (
+        <div className="flex-1 px-5 py-5 overflow-y-auto space-y-5">
+          <div className="space-y-3">
+            <h2 className="text-sm font-extrabold text-[#0c1f57]">Choose {activeInterestTab}</h2>
+            <div className="flex flex-wrap gap-2">
+              {visibleChips.map((chip) => {
+                const active = selectedInterests.includes(chip);
+                return (
+                  <button
+                    key={chip}
+                    type="button"
+                    onClick={() => toggleInterest(chip)}
+                    className={`px-3.5 py-2 rounded-full text-xs font-bold border transition ${
+                      active
+                        ? 'bg-sweet-btn text-white border-transparent shadow-sm'
+                        : 'bg-white text-[#0c1f57] border-pink-200 hover:border-[#ec0075]'
+                    }`}
+                  >
+                    {chip}
+                  </button>
+                );
+              })}
+            </div>
+            {currentChips.length > 8 && (
+              <button
+                type="button"
+                onClick={() => setShowAllChips(!showAllChips)}
+                className="text-xs font-extrabold text-[#ec0075]"
+              >
+                {showAllChips ? 'Show less' : 'Show more'}
+              </button>
+            )}
+            <div className="flex gap-2 pt-1">
+              <input
+                value={customHobby}
+                onChange={(e) => setCustomHobby(e.target.value)}
+                placeholder="Add custom hobby (e.g. Yoga, Painting)"
+                className="flex-1 bg-white border border-pink-200 rounded-full px-4 py-2 text-xs font-semibold text-[#0c1f57]"
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  if (customHobby.trim() && !selectedInterests.includes(customHobby.trim())) {
+                    setSelectedInterests((prev) => [...prev, customHobby.trim()]);
+                    setCustomHobby('');
+                  }
+                }}
+                className="px-4 py-2 rounded-full bg-pink-50 border border-pink-200 text-xs font-extrabold text-[#ec0075]"
+              >
+                + Add
+              </button>
+            </div>
+          </div>
+
+          <div className="bg-white rounded-3xl p-4 border border-pink-100 shadow-xs space-y-3">
+            <div className="flex items-center gap-2.5">
+              <div className="w-9 h-9 rounded-full bg-pink-50 text-[#ec0075] flex items-center justify-center">
+                <Utensils className="w-4 h-4" />
+              </div>
+              <h2 className="text-sm font-extrabold text-[#0c1f57]">Select eating habit</h2>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {(['Vegetarian', 'Non-Vegetarian', 'Eggetarian'] as const).map((habit) => (
                 <button
-                  key={chip}
+                  key={habit}
                   type="button"
-                  onClick={() => toggleInterest(chip)}
-                  className={`px-3.5 py-2 rounded-full text-xs font-bold border transition ${
-                    active
+                  onClick={() => updateOnboarding({ diet: habit })}
+                  className={`px-4 py-2 rounded-full text-xs font-extrabold border transition ${
+                    onboarding.diet === habit
                       ? 'bg-sweet-btn text-white border-transparent shadow-sm'
-                      : 'bg-white text-[#0c1f57] border-pink-200 hover:border-[#ec0075]'
+                      : 'bg-white text-[#0c1f57] border-pink-200'
                   }`}
                 >
-                  {chip}
+                  {habit}
                 </button>
-              );
-            })}
+              ))}
+            </div>
           </div>
-          {currentChips.length > 8 && (
-            <button
-              type="button"
-              onClick={() => setShowAllChips(!showAllChips)}
-              className="text-xs font-extrabold text-[#ec0075]"
-            >
-              {showAllChips ? 'Show less' : 'Show more'}
-            </button>
-          )}
         </div>
 
-        <div className="p-5 bg-white border-t border-pink-100 space-y-2.5">
+        <div className="p-5 bg-white border-t border-pink-100 space-y-2">
           <button
             type="button"
-            onClick={() => setStep(9)}
-            disabled={selectedInterests.length === 0}
-            className={`w-full font-bold text-sm py-3.5 rounded-full shadow-md transition ${
-              selectedInterests.length > 0
-                ? 'bg-sweet-btn text-white shadow-pink-500/30'
-                : 'bg-slate-200 text-slate-400'
-            }`}
+            onClick={() => setStep(8)}
+            className="w-full bg-sweet-btn text-white font-bold text-sm py-3.5 rounded-full shadow-md shadow-pink-500/30"
           >
-            Submit ({selectedInterests.length} selected)
+            Continue to Photo Upload ({selectedInterests.length} hobbies selected)
           </button>
           <button
             type="button"
-            onClick={() => setStep(9)}
+            onClick={() => setStep(6)}
             className="w-full text-xs font-bold text-[#0c1f57]/70 py-1"
           >
-            I will do this later
+            ← Back
           </button>
         </div>
       </div>
     );
   }
 
-  // STEP 9: Eating Habit & College / Organization (image copy 74 & 75)
+  // STEP 8: Multi-Photo Upload (2-3+ photos from different angles, Set Primary, Delete)
+  if (step === 8) {
+    const maxPhotos = Number(platformSettings.max_profile_photos || 6);
+    return (
+      <div className="flex flex-col min-h-[100dvh] sm:min-h-[780px] bg-sweet-canvas">
+        <div className="bg-sweet-header px-4 py-4 flex items-center justify-between text-white shadow-md">
+          <button type="button" onClick={() => setStep(7)} className="w-8 h-8 rounded-full bg-white/15 flex items-center justify-center">
+            <ArrowLeft className="w-4 h-4" />
+          </button>
+          <h1 className="text-base font-extrabold">Upload Profile Photos</h1>
+          <span className="text-[11px] font-extrabold bg-white/20 px-2.5 py-0.5 rounded-full">Step 8/9</span>
+        </div>
+
+        <div className="flex-1 px-5 py-5 flex flex-col justify-between space-y-4 overflow-y-auto">
+          <div className="space-y-4">
+            <p className="text-center text-xs font-semibold text-[#0c1f57]/75">
+              Upload at least <span className="font-extrabold text-[#ec0075]">2–3 clear photos</span> from different angles (max {maxPhotos}).
+            </p>
+
+            {uploadedPhotos.length > 0 && (
+              <div className="bg-white rounded-3xl p-4 shadow-sm border border-pink-100 space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-xs font-extrabold text-[#0c1f57]">
+                    Uploaded Photos ({uploadedPhotos.length} / {maxPhotos})
+                  </h2>
+                  <span className="text-[10px] font-bold text-[#ec0075]">Tap ★ to set primary photo</span>
+                </div>
+                <div className="grid grid-cols-3 gap-2.5">
+                  {uploadedPhotos.map((url, idx) => {
+                    const isPrimary = primaryPhoto === url || (!primaryPhoto && idx === 0);
+                    return (
+                      <div key={url + idx} className={`relative aspect-square rounded-2xl overflow-hidden border-2 ${isPrimary ? 'border-[#ec0075]' : 'border-slate-200'}`}>
+                        <img src={url} alt={`Photo ${idx + 1}`} className="w-full h-full object-cover" />
+                        <button
+                          type="button"
+                          onClick={() => handleSetPrimaryPhoto(url)}
+                          className={`absolute top-1 left-1 px-1.5 py-0.5 rounded-full text-[9px] font-extrabold ${isPrimary ? 'bg-[#ec0075] text-white' : 'bg-white/90 text-[#0c1f57]'}`}
+                        >
+                          {isPrimary ? '★ Primary' : '☆ Primary'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveUploadedPhoto(url)}
+                          aria-label="Remove photo"
+                          className="absolute top-1 right-1 w-5 h-5 rounded-full bg-rose-600 text-white flex items-center justify-center shadow"
+                        >
+                          <X className="w-3 h-3" />
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            <div className="bg-white rounded-3xl p-4 shadow-sm border border-pink-100 text-center">
+              <p className="text-sm font-extrabold text-emerald-700 mb-3">Photos you can upload</p>
+              <div className="relative w-28 h-28 mx-auto rounded-2xl overflow-hidden border-2 border-emerald-400">
+                <img src={PHOTOS.rohit} alt="Clear front-facing solo" className="w-full h-full object-cover" />
+                <span className="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-emerald-500 text-white flex items-center justify-center">
+                  <Check className="w-3.5 h-3.5 stroke-[3]" />
+                </span>
+              </div>
+              <p className="text-xs font-bold text-[#0c1f57] mt-2">Clear front-facing solo photos</p>
+            </div>
+          </div>
+
+          <div className="space-y-2.5">
+            <input ref={fileRef} type="file" accept="image/*" multiple className="hidden" onChange={handleMultiPhotoUpload} />
+            <button
+              type="button"
+              disabled={uploadingPhoto}
+              onClick={() => fileRef.current?.click()}
+              className="w-full bg-white border-2 border-[#ec0075] text-[#ec0075] font-extrabold text-sm py-3 rounded-full flex items-center justify-center gap-2"
+            >
+              {uploadingPhoto ? <Loader2 className="w-4 h-4 animate-spin" /> : <Camera className="w-4 h-4" />}
+              <span>{uploadingPhoto ? 'Uploading...' : '+ Add Photos'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                if (uploadedPhotos.length === 0) setShowDullModal(true);
+                else setStep(9);
+              }}
+              className="w-full bg-sweet-btn text-white font-bold text-sm py-3.5 rounded-full shadow-lg shadow-pink-500/30"
+            >
+              Continue to ID Verification →
+            </button>
+          </div>
+        </div>
+
+        {showDullModal && (
+          <div className="fixed inset-0 z-50 bg-[#0c1f57]/50 backdrop-blur-xs flex items-end sm:items-center justify-center">
+            <div className="w-full max-w-[420px] bg-white rounded-t-[32px] sm:rounded-[32px] p-6 text-center space-y-4 shadow-2xl">
+              <div className="grid grid-cols-2 gap-3 items-center">
+                <div className="bg-slate-100 rounded-2xl p-3 border border-slate-200">
+                  <p className="text-[10px] font-bold text-slate-500 mb-1.5">Without photo</p>
+                  <div className="h-24 rounded-xl bg-slate-200 flex items-center justify-center text-slate-400">
+                    <Upload className="w-7 h-7" />
+                  </div>
+                </div>
+                <div className="bg-pink-50 rounded-2xl p-3 border border-pink-200">
+                  <p className="text-[10px] font-bold text-[#ec0075] mb-1.5">Gets more attention</p>
+                  <img src={PHOTOS.rohit} alt="With photo" className="h-24 w-full rounded-xl object-cover" />
+                </div>
+              </div>
+              <h3 className="text-lg font-extrabold text-[#0c1f57]">Your profile looks dull without a photo</h3>
+              <p className="text-xs text-[#0c1f57]/70">
+                Members are more likely to respond when they can see your photos.
+              </p>
+              <button
+                type="button"
+                onClick={() => fileRef.current?.click()}
+                className="w-full bg-sweet-btn text-white font-bold text-sm py-3 rounded-full shadow-lg"
+              >
+                Add Photos Now
+              </button>
+              <button
+                type="button"
+                onClick={() => { setShowDullModal(false); setStep(9); }}
+                className="w-full text-xs font-extrabold text-[#ec0075] py-1"
+              >
+                I&apos;ll add later &gt;
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  // STEP 9: Upload Your ID Proof (Optional Private Age Verification)
   if (step === 9) {
     return (
       <div className="flex flex-col min-h-[100dvh] sm:min-h-[780px] bg-sweet-canvas">
@@ -550,89 +683,88 @@ export const OnboardingScreen: React.FC = () => {
           <button type="button" onClick={() => setStep(8)} className="w-8 h-8 rounded-full bg-white/15 flex items-center justify-center">
             <ArrowLeft className="w-4 h-4" />
           </button>
-          <h1 className="text-base font-extrabold">Lifestyle &amp; Career</h1>
-          <div className="w-8" />
+          <h1 className="text-base font-extrabold">Upload Your ID Proof</h1>
+          <span className="text-[11px] font-extrabold bg-white/20 px-2.5 py-0.5 rounded-full">Step 9/9</span>
         </div>
 
-        <div className="flex-1 px-5 py-6 flex flex-col justify-between space-y-6">
-          <div className="space-y-6">
-            <div className="bg-white rounded-3xl p-4 border border-pink-100 shadow-xs space-y-3">
-              <div className="flex items-center gap-2.5">
-                <div className="w-10 h-10 rounded-full bg-pink-50 text-[#ec0075] flex items-center justify-center">
-                  <Utensils className="w-5 h-5" />
-                </div>
-                <h2 className="text-base font-extrabold text-[#0c1f57]">Select eating habit</h2>
+        <div className="flex-1 px-5 py-6 flex flex-col justify-between space-y-5 overflow-y-auto">
+          <div className="bg-white rounded-3xl p-5 border border-pink-100 shadow-sm space-y-3.5">
+            <h2 className="text-base font-extrabold text-[#0c1f57]">Upload Your ID Proof</h2>
+            <p className="text-xs text-[#0c1f57]/75 leading-relaxed">
+              Submit any ONE valid ID document for age verification and a Verified badge. Stored privately for admin review only and never displayed publicly.
+            </p>
+            <div className="space-y-2.5 text-xs">
+              <div>
+                <label className="font-bold text-[#0c1f57]/75">Select ID Proof Type</label>
+                <select
+                  value={idDocType}
+                  onChange={(e) => setIdDocType(e.target.value)}
+                  className="mt-1 w-full bg-slate-50 border border-pink-200 rounded-2xl px-4 py-2.5 font-bold text-[#0c1f57]"
+                >
+                  <option>Aadhaar Card</option>
+                  <option>PAN Card</option>
+                  <option>Driving Licence</option>
+                  <option>Passport</option>
+                  <option>Voter ID</option>
+                </select>
               </div>
-              <div className="flex flex-wrap gap-2">
-                {(['Vegetarian', 'Non-Vegetarian', 'Eggetarian'] as const).map((habit) => (
+              <div>
+                <label className="font-bold text-[#0c1f57]/75">Last 4 Digits (Optional)</label>
+                <input
+                  maxLength={4}
+                  value={idLast4}
+                  onChange={(e) => setIdLast4(e.target.value.replace(/[^a-zA-Z0-9]/g, '').slice(0, 4))}
+                  placeholder="e.g. 1234"
+                  className="mt-1 w-full bg-slate-50 border border-pink-200 rounded-2xl px-4 py-2.5 font-semibold text-[#0c1f57]"
+                />
+              </div>
+              <label className="block border-2 border-dashed border-pink-300 bg-pink-50/40 rounded-2xl p-4 text-center cursor-pointer">
+                <Upload className="w-6 h-6 text-[#ec0075] mx-auto mb-1" />
+                <span className="text-xs font-extrabold text-[#ec0075]">
+                  {idFile ? idFile.name : 'Tap to Upload ID Document (JPG, PNG, PDF • max 5 MB)'}
+                </span>
+                <input
+                  type="file"
+                  accept="image/*,.pdf"
+                  className="hidden"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0] || null;
+                    setIdFile(f);
+                    setIdPreview(f && f.type.startsWith('image/') ? URL.createObjectURL(f) : null);
+                  }}
+                />
+              </label>
+              {idPreview && (
+                <div className="relative rounded-2xl overflow-hidden border border-slate-200">
+                  <img src={idPreview} alt="ID Preview" className="w-full max-h-44 object-contain bg-slate-50" />
                   <button
-                    key={habit}
                     type="button"
-                    onClick={() => updateOnboarding({ diet: habit })}
-                    className={`px-4 py-2 rounded-full text-xs font-extrabold border transition ${
-                      onboarding.diet === habit
-                        ? 'bg-sweet-btn text-white border-transparent shadow-sm'
-                        : 'bg-white text-[#0c1f57] border-pink-200'
-                    }`}
+                    onClick={() => { setIdFile(null); setIdPreview(null); }}
+                    className="absolute top-2 right-2 px-2.5 py-1 rounded-full bg-rose-600 text-white text-[10px] font-bold"
                   >
-                    {habit}
+                    Remove
                   </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="bg-white rounded-3xl p-4 border border-pink-100 shadow-xs space-y-3">
-              <div className="flex items-center gap-2.5">
-                <div className="w-10 h-10 rounded-2xl bg-pink-50 text-[#ec0075] flex items-center justify-center">
-                  <GraduationCap className="w-5 h-5" />
                 </div>
-                <h2 className="text-base font-extrabold text-[#0c1f57]">
-                  Add college &amp; organization
-                </h2>
-              </div>
-
-              <div>
-                <label className="text-xs font-bold text-[#0c1f57]/75">
-                  College where you studied <span className="text-[#ec0075]">{onboarding.qualification}</span>
-                </label>
-                <input
-                  value={onboarding.college}
-                  onChange={(e) => updateOnboarding({ college: e.target.value })}
-                  placeholder="Enter institution name"
-                  className="mt-1 w-full bg-slate-50 border border-pink-100 rounded-2xl px-4 py-2.5 text-sm font-semibold text-[#0c1f57] focus:outline-none focus:border-[#ec0075]"
-                />
-              </div>
-
-              <div>
-                <label className="text-xs font-bold text-[#0c1f57]/75">
-                  Organization where you work <span className="text-[#ec0075]">{onboarding.occupation}</span>
-                </label>
-                <input
-                  value={onboarding.company}
-                  onChange={(e) => updateOnboarding({ company: e.target.value })}
-                  placeholder="Enter organization name"
-                  className="mt-1 w-full bg-slate-50 border border-pink-100 rounded-2xl px-4 py-2.5 text-sm font-semibold text-[#0c1f57] focus:outline-none focus:border-[#ec0075]"
-                />
-              </div>
+              )}
             </div>
           </div>
 
           <div className="space-y-2.5">
             <button
               type="button"
-              disabled={saving}
+              disabled={saving || uploadingId}
               onClick={handleFinishAll}
               className="w-full bg-sweet-btn text-white font-bold text-sm py-3.5 rounded-full shadow-lg shadow-pink-500/30 flex items-center justify-center gap-2"
             >
-              {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
-              <span>Submit &amp; Explore Matches</span>
+              {saving || uploadingId ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
+              <span>{saving || uploadingId ? 'Completing Registration...' : 'Submit & Complete Registration'}</span>
             </button>
             <button
               type="button"
-              onClick={() => navigate('home')}
+              onClick={() => setStep(8)}
               className="w-full text-xs font-bold text-[#0c1f57]/70 py-1"
             >
-              I will do this later
+              ← Back to Photos
             </button>
           </div>
         </div>
@@ -910,6 +1042,15 @@ export const OnboardingScreen: React.FC = () => {
                   />
                 )}
               </div>
+              <div className="space-y-1.5">
+                <label className="text-[11px] font-extrabold text-[#0c1f57]/75">Organization / Company</label>
+                <input
+                  value={onboarding.company}
+                  onChange={(e) => updateOnboarding({ company: e.target.value })}
+                  placeholder="Enter organization or company name"
+                  className="w-full bg-white border border-pink-200 rounded-2xl px-4 py-3 text-sm font-semibold text-[#0c1f57]"
+                />
+              </div>
               <div className="grid grid-cols-2 gap-2">
                 <select
                   value={incomeCurrency}
@@ -993,6 +1134,51 @@ export const OnboardingScreen: React.FC = () => {
                     className="mt-2 w-full bg-white border border-pink-200 rounded-2xl px-4 py-2.5 text-xs font-semibold text-[#0c1f57]"
                   />
                 )}
+              </div>
+
+              {/* Dedicated Family Details Section (immediately after Profession & Salary) */}
+              <div className="bg-white/90 rounded-2xl p-3.5 border border-pink-200 space-y-2.5">
+                <h2 className="text-sm font-extrabold text-[#0c1f57]">Family Details</h2>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {(['Nuclear', 'Joint', 'Extended'] as const).map((ft) => (
+                    <button
+                      key={ft}
+                      type="button"
+                      onClick={() => setFamilyStructure(ft)}
+                      className={`py-2 rounded-xl text-xs font-extrabold border transition ${
+                        familyStructure === ft ? 'bg-sweet-btn text-white border-transparent' : 'bg-white text-[#0c1f57] border-pink-200'
+                      }`}
+                    >
+                      {ft}
+                    </button>
+                  ))}
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                  <input
+                    value={fatherOccupation}
+                    onChange={(e) => setFatherOccupation(e.target.value)}
+                    placeholder="Father's occupation"
+                    className="w-full bg-white border border-pink-200 rounded-xl px-3 py-2 text-xs font-semibold text-[#0c1f57]"
+                  />
+                  <input
+                    value={motherOccupation}
+                    onChange={(e) => setMotherOccupation(e.target.value)}
+                    placeholder="Mother's occupation"
+                    className="w-full bg-white border border-pink-200 rounded-xl px-3 py-2 text-xs font-semibold text-[#0c1f57]"
+                  />
+                </div>
+                <input
+                  value={siblingsInfo}
+                  onChange={(e) => setSiblingsInfo(e.target.value)}
+                  placeholder="Brothers & sisters (e.g. 1 Elder Brother, 1 Younger Sister)"
+                  className="w-full bg-white border border-pink-200 rounded-xl px-3 py-2 text-xs font-semibold text-[#0c1f57]"
+                />
+                <input
+                  value={familyNotes}
+                  onChange={(e) => setFamilyNotes(e.target.value)}
+                  placeholder="Additional family information (optional)"
+                  className="w-full bg-white border border-pink-200 rounded-xl px-3 py-2 text-xs font-semibold text-[#0c1f57]"
+                />
               </div>
 
               <div>

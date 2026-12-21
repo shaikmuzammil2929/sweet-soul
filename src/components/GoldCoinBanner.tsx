@@ -4,32 +4,57 @@ import { useApp } from '../context/AppContext';
 import { api } from '../services/api';
 
 export const AnnouncementBar: React.FC = () => {
-  const { platformSettings, campaign, navigate } = useApp();
+  const { platformSettings, campaign, openCheckout, navigate } = useApp();
   const [dismissed, setDismissed] = useState(false);
 
   if (dismissed || !platformSettings?.announcement_bar_enabled) return null;
-  const text =
+
+  const today = new Date().toISOString().slice(0, 10);
+  const offerEnabled = platformSettings?.special_offer_enabled !== 0;
+  const startDate = platformSettings?.special_offer_start_date || '';
+  const endDate = platformSettings?.special_offer_end_date || '';
+  const withinDates = (!startDate || today >= startDate) && (!endDate || today <= endDate);
+
+  const showSpecialOffer = offerEnabled && withinDates;
+  const offerTitle = platformSettings?.special_offer_title || 'NEW YEAR SPECIAL OFFER';
+  const offerDesc =
+    platformSettings?.special_offer_description ||
     platformSettings?.announcement_bar_text ||
     (campaign?.active
-      ? `✨ ${campaign.title}: ${campaign.max_couples - (campaign.approved_couples || 0)} of ${campaign.max_couples} Gold Coins remaining! ✨`
+      ? `${campaign.title}: ${campaign.max_couples - (campaign.approved_couples || 0)} of ${campaign.max_couples} Gold Coins remaining!`
       : '');
-  if (!text) return null;
+  const offerPrice = platformSettings?.special_offer_price || '';
+  const offerPlanId = platformSettings?.special_offer_plan_id || 'gold';
+
+  if (!showSpecialOffer && !offerDesc) return null;
 
   return (
-    <div className="w-full bg-gradient-to-r from-[#880e4f] via-[#ec0075] to-[#b8860b] text-white text-[11px] sm:text-xs font-extrabold py-1.5 px-3 flex items-center justify-center gap-2 relative z-30">
-      <Coins className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+    <div className="w-full bg-gradient-to-r from-[#5a0836] via-[#b80d62] to-[#8a6100] text-white py-2 px-3 pr-9 flex flex-wrap items-center justify-center gap-2 sm:gap-3 relative z-30 shadow-md border-b border-amber-300/40">
+      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-gradient-to-r from-amber-300 to-yellow-500 text-[#4a0429] text-[10px] sm:text-[11px] font-black uppercase tracking-wider shadow-xs shrink-0">
+        <Sparkles className="w-3 h-3" />
+        {showSpecialOffer ? offerTitle : 'SPECIAL OFFER'}
+      </span>
+
+      <div className="text-[11px] sm:text-xs font-bold text-amber-50 text-center truncate max-w-full sm:max-w-xl">
+        {offerDesc}
+        {showSpecialOffer && offerPrice ? (
+          <span className="ml-1.5 text-amber-300 font-extrabold">• Starting {offerPrice}</span>
+        ) : null}
+      </div>
+
       <button
         type="button"
-        onClick={() => navigate('subscriptions')}
-        className="truncate hover:underline text-center"
+        onClick={() => (showSpecialOffer ? openCheckout(offerPlanId, 3) : navigate('subscriptions'))}
+        className="px-3 py-1 rounded-full bg-white text-[#880e4f] hover:bg-amber-100 text-[10px] sm:text-[11px] font-extrabold shadow-sm transition shrink-0"
       >
-        {text}
+        View Offer →
       </button>
+
       <button
         type="button"
         onClick={() => setDismissed(true)}
         aria-label="Dismiss announcement"
-        className="absolute right-2 top-1/2 -translate-y-1/2 p-0.5 rounded-full hover:bg-white/20"
+        className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-full hover:bg-white/20"
       >
         <X className="w-3.5 h-3.5" />
       </button>

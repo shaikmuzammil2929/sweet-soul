@@ -65,8 +65,8 @@ router.put('/profile', requireUser, (req, res) => {
       profile_for = ?, creator_name = ?, gender = ?, dob = ?, height = ?, marital_status = ?, mother_tongue = ?,
       religion = ?, caste = ?, subcaste = ?, willing_any_caste = ?, show_in_recent = ?, profile_visible = ?,
       city = ?, state = ?, country = ?,
-      education = ?, college = ?, occupation = ?, annual_income = ?,
-      father_occupation = ?, mother_occupation = ?, siblings = ?, family_type = ?, family_children_status = ?,
+      education = ?, college = ?, organization = ?, occupation = ?, annual_income = ?,
+      father_occupation = ?, mother_occupation = ?, siblings = ?, family_type = ?, family_children_status = ?, family_notes = ?,
       diet = ?, disability = ?, disability_details = ?, disability_visible = ?, about_me = ?, hobbies_json = ?, interests_json = ?, preferences_json = ?, privacy_json = ?, notification_prefs_json = ?,
       updated_at = datetime('now')
     WHERE user_id = ?
@@ -89,6 +89,7 @@ router.put('/profile', requireUser, (req, res) => {
     p.country ?? cur.country ?? 'India',
     p.education ?? cur.education ?? '',
     p.college ?? cur.college ?? '',
+    p.organization ?? cur.organization ?? '',
     p.occupation ?? cur.occupation ?? '',
     p.annualIncome ?? cur.annual_income ?? '',
     p.fatherOccupation ?? cur.father_occupation ?? '',
@@ -96,6 +97,7 @@ router.put('/profile', requireUser, (req, res) => {
     p.siblings ?? cur.siblings ?? '',
     p.familyType ?? cur.family_type ?? 'Nuclear',
     p.familyChildrenStatus ?? cur.family_children_status ?? 'No Children',
+    p.familyNotes ?? cur.family_notes ?? '',
     p.diet ?? cur.diet ?? 'Vegetarian',
     p.disability ?? cur.disability ?? 'No disability',
     p.disabilityDetails ?? cur.disability_details ?? '',
@@ -161,6 +163,97 @@ router.delete('/avatar', requireUser, (req, res) => {
   res.json({ ok: true, user: buildFullUser(req.user.id) });
 });
 
+async function saveFileToS3OrDataUrl(file, folder) {
+  const awsRow = db.prepare("SELECT * FROM api_keys WHERE provider = 'aws_s3' AND active = 1 LIMIT 1").get();
+  const accessKeyId = awsRow?.key_id || process.env.AWS_ACCESS_KEY_ID;
+  const secretAccessKey = awsRow ? decryptSecret(awsRow.encrypted_secret) : process.env.AWS_SECRET_ACCESS_KEY;
+  const region = process.env.AWS_REGION || 'ap-south-2';
+  const bucket = process.env.AWS_S3_BUCKET || 'sweetsoul';
+  if (accessKeyId && secretAccessKey) {
+    try {
+      const key = `${folder}/${Date.now()}-${file.originalname.replace(/\s+/g, '_')}`;
+      const s3 = new S3Client({ region, credentials: { accessKeyId, secretAccessKey } });
+      await s3.send(new PutObjectCommand({ Bucket: bucket, Key: key, Body: file.buffer, ContentType: file.mimetype }));
+      return { url: `https://${bucket}.s3.${region}.amazonaws.com/${key}`, storage: 's3' };
+    } catch {
+      // fall through
+    }
+  }
+  return { url: `data:${file.mimetype};base64,${file.buffer.toString('base64')}`, storage: 'database' };
+}
+
+// Multi-Photo Upload, Primary Selection & Delete
+router.post('/photos', requireUser, upload.array('files', 10), async (req, res) => {
+  const files = req.files || [];
+  if (!files.length) return res.status(400).json({ error: 'No photos selected' });
+  const settings = db.prepare('SELECT max_profile_photos FROM general_settings WHERE id = 1').get();
+  const maxPhotos = Number(settings?.max_profile_photos || 6);
+
+  const prof = db.prepare('SELECT photos_json FROM user_profiles WHERE user_id = ?').get(req.user.id);
+  let photos = [];
+  try {
+    photos = JSON.parse(prof?.photos_json || '[]');
+    if (!Array.isArray(photos)) photos = [];
+  } catch {
+    photos = [];
+  }
+  if (req.user.avatar_url && !photos.includes(req.user.avatar_url)) {
+    photos.unshift(req.user.avatar_url);
+  }
+  if (photos.length + files.length > maxPhotos) {
+    return res.status(400).json({ error: `Maximum ${maxPhotos} profile photos allowed.` });
+  }
+
+  let storage = 'database';
+  for (const f of files) {
+    if (!f.mimetype.startsWith('image/')) continue;
+    const saved = await saveFileToS3OrDataUrl(f, `avatars/${req.user.id}`);
+    photos.push(saved.url);
+    storage = saved.storage;
+  }
+
+  db.prepare("UPDATE user_profiles SET photos_json = ?, updated_at = datetime('now') WHERE user_id = ?").run(
+    JSON.stringify(photos),
+    req.user.id
+  );
+  if (!req.user.avatar_url && photos[0]) {
+    db.prepare("UPDATE users SET avatar_url = ?, updated_at = datetime('now') WHERE id = ?").run(photos[0], req.user.id);
+  }
+  logAudit(req.user.member_id, 'UPLOAD_MULTI_PHOTOS', req.user.member_id, `Count=${files.length}, Storage=${storage}`);
+  res.json({ ok: true, photos, storage, user: buildFullUser(req.user.id) });
+});
+
+router.patch('/photos/primary', requireUser, (req, res) => {
+  const { photoUrl } = req.body || {};
+  if (!photoUrl) return res.status(400).json({ error: 'photoUrl is required' });
+  db.prepare("UPDATE users SET avatar_url = ?, updated_at = datetime('now') WHERE id = ?").run(photoUrl, req.user.id);
+  logAudit(req.user.member_id, 'SET_PRIMARY_PHOTO', req.user.member_id, '');
+  res.json({ ok: true, user: buildFullUser(req.user.id) });
+});
+
+router.delete('/photos', requireUser, (req, res) => {
+  const { photoUrl } = req.body || {};
+  if (!photoUrl) return res.status(400).json({ error: 'photoUrl is required' });
+  const prof = db.prepare('SELECT photos_json FROM user_profiles WHERE user_id = ?').get(req.user.id);
+  let photos = [];
+  try {
+    photos = JSON.parse(prof?.photos_json || '[]');
+    if (!Array.isArray(photos)) photos = [];
+  } catch {
+    photos = [];
+  }
+  photos = photos.filter((p) => p !== photoUrl);
+  db.prepare("UPDATE user_profiles SET photos_json = ?, updated_at = datetime('now') WHERE user_id = ?").run(
+    JSON.stringify(photos),
+    req.user.id
+  );
+  if (req.user.avatar_url === photoUrl) {
+    db.prepare("UPDATE users SET avatar_url = ?, updated_at = datetime('now') WHERE id = ?").run(photos[0] || '', req.user.id);
+  }
+  logAudit(req.user.member_id, 'DELETE_PHOTO', req.user.member_id, '');
+  res.json({ ok: true, photos, user: buildFullUser(req.user.id) });
+});
+
 // ID Proof & Age Verification (private storage, never exposed publicly)
 router.get('/id-proof', requireUser, (req, res) => {
   const row = db
@@ -169,9 +262,21 @@ router.get('/id-proof', requireUser, (req, res) => {
   res.json({ verification: row || null });
 });
 
+router.delete('/id-proof', requireUser, (req, res) => {
+  db.prepare("DELETE FROM id_verifications WHERE user_id = ? AND status != 'Approved'").run(req.user.id);
+  res.json({ ok: true });
+});
+
 router.post('/id-proof', requireUser, upload.single('file'), async (req, res) => {
   const { docType = 'Aadhaar Card', docNumber = '', dobClaimed = '' } = req.body || {};
-  if (!req.file) return res.status(400).json({ error: 'Please upload a valid ID document image' });
+  if (!req.file) return res.status(400).json({ error: 'Please upload a valid ID document image or PDF' });
+  const allowed = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
+  if (!allowed.includes(req.file.mimetype)) {
+    return res.status(400).json({ error: 'Only JPG, PNG, WebP, or PDF documents are supported' });
+  }
+  if (req.file.size > 5 * 1024 * 1024) {
+    return res.status(400).json({ error: 'Document size must be under 5 MB' });
+  }
 
   const cleanNum = String(docNumber || '').replace(/\s+/g, '');
   const masked = cleanNum.length > 4 ? `${'*'.repeat(cleanNum.length - 4)}${cleanNum.slice(-4)}` : '****';

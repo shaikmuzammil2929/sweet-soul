@@ -91,6 +91,7 @@ export function buildFullUser(userId) {
       country: profile.country || 'India',
       education: profile.education || '',
       college: profile.college || '',
+      organization: profile.organization || '',
       occupation: profile.occupation || '',
       annualIncome: profile.annual_income || '',
       fatherOccupation: profile.father_occupation || '',
@@ -98,6 +99,14 @@ export function buildFullUser(userId) {
       siblings: profile.siblings || '',
       familyType: profile.family_type || 'Nuclear',
       familyChildrenStatus: profile.family_children_status || 'No Children',
+      familyNotes: profile.family_notes || '',
+      photos: (() => {
+        try {
+          const parsed = JSON.parse(profile.photos_json || '[]');
+          if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        } catch { /* ignore */ }
+        return user.avatar_url ? [user.avatar_url] : [];
+      })(),
       diet: profile.diet || 'Vegetarian',
       disability: profile.disability || 'No disability',
       disabilityDetails: profile.disability_details || '',

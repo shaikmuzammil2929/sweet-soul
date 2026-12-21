@@ -78,6 +78,16 @@ ensurePlatformCol('launch_announcement_text', "TEXT DEFAULT 'Sweet Soul – Find
 ensurePlatformCol('contact_address', "TEXT DEFAULT 'Hyderabad, Telangana, India'");
 ensurePlatformCol('announcement_bar_text', "TEXT DEFAULT 'New Year Special – Gold Coin Gift for the First 10 Successful Couples!'");
 ensurePlatformCol('announcement_bar_enabled', 'INTEGER NOT NULL DEFAULT 1');
+ensurePlatformCol('max_profile_photos', 'INTEGER NOT NULL DEFAULT 6');
+ensurePlatformCol('header_title', "TEXT DEFAULT 'Sweet Souls Matrimony'");
+ensurePlatformCol('header_animation_enabled', 'INTEGER NOT NULL DEFAULT 1');
+ensurePlatformCol('special_offer_enabled', 'INTEGER NOT NULL DEFAULT 1');
+ensurePlatformCol('special_offer_title', "TEXT DEFAULT 'NEW YEAR SPECIAL OFFER'");
+ensurePlatformCol('special_offer_description', "TEXT DEFAULT 'Flat 30% OFF on Golden Soul & above + Gold Coin Gift for First 10 Couples!'");
+ensurePlatformCol('special_offer_price', "TEXT DEFAULT '₹999'");
+ensurePlatformCol('special_offer_plan_id', "TEXT DEFAULT 'gold'");
+ensurePlatformCol('special_offer_start_date', "TEXT DEFAULT '2026-12-20'");
+ensurePlatformCol('special_offer_end_date', "TEXT DEFAULT '2027-01-31'");
 
 // Seed defaults if empty
 const offerCount = db.prepare('SELECT COUNT(*) as c FROM offers_coupons').get().c;
@@ -114,7 +124,11 @@ router.patch('/settings', requireAdmin(), async (req, res) => {
       seo_description = ?, launch_mode_enabled = ?, launch_date = ?,
       launch_countdown_seconds = ?, launch_animation_enabled = ?,
       launch_announcement_text = ?, contact_address = ?,
-      announcement_bar_text = ?, announcement_bar_enabled = ?, updated_at = datetime('now')
+      announcement_bar_text = ?, announcement_bar_enabled = ?,
+      max_profile_photos = ?, header_title = ?, header_animation_enabled = ?,
+      special_offer_enabled = ?, special_offer_title = ?, special_offer_description = ?,
+      special_offer_price = ?, special_offer_plan_id = ?, special_offer_start_date = ?, special_offer_end_date = ?,
+      updated_at = datetime('now')
     WHERE id = 1
   `).run(
     b.platform_name ?? cur.platform_name,
@@ -133,7 +147,17 @@ router.patch('/settings', requireAdmin(), async (req, res) => {
     b.launch_announcement_text ?? cur.launch_announcement_text ?? 'Sweet Soul – Find Your Perfect Partner Here.',
     b.contact_address ?? cur.contact_address ?? 'Hyderabad, Telangana, India',
     b.announcement_bar_text ?? cur.announcement_bar_text ?? 'New Year Special – Gold Coin Gift for the First 10 Successful Couples!',
-    b.announcement_bar_enabled !== undefined ? (b.announcement_bar_enabled ? 1 : 0) : (cur.announcement_bar_enabled ?? 1)
+    b.announcement_bar_enabled !== undefined ? (b.announcement_bar_enabled ? 1 : 0) : (cur.announcement_bar_enabled ?? 1),
+    Number(b.max_profile_photos ?? cur.max_profile_photos ?? 6),
+    b.header_title ?? cur.header_title ?? 'Sweet Souls Matrimony',
+    b.header_animation_enabled !== undefined ? (b.header_animation_enabled ? 1 : 0) : (cur.header_animation_enabled ?? 1),
+    b.special_offer_enabled !== undefined ? (b.special_offer_enabled ? 1 : 0) : (cur.special_offer_enabled ?? 1),
+    b.special_offer_title ?? cur.special_offer_title ?? 'NEW YEAR SPECIAL OFFER',
+    b.special_offer_description ?? cur.special_offer_description ?? 'Flat 30% OFF on Golden Soul & above + Gold Coin Gift for First 10 Couples!',
+    b.special_offer_price ?? cur.special_offer_price ?? '₹999',
+    b.special_offer_plan_id ?? cur.special_offer_plan_id ?? 'gold',
+    b.special_offer_start_date ?? cur.special_offer_start_date ?? '2026-12-20',
+    b.special_offer_end_date ?? cur.special_offer_end_date ?? '2027-01-31'
   );
   await invalidateCache('sections:public');
   logAudit(req.admin.email, 'UPDATE_SETTINGS', 'general_settings', 'Updated platform settings');

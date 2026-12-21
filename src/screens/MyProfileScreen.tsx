@@ -50,6 +50,7 @@ export const MyProfileScreen: React.FC = () => {
     showToast,
     currentUser,
     refreshCurrentUser,
+    platformSettings,
   } = useApp();
 
   const [photoPrivacy, setPhotoPrivacy] = useState<'all' | 'subscribers' | 'request'>(
@@ -307,6 +308,76 @@ export const MyProfileScreen: React.FC = () => {
           </div>
         )}
 
+        {/* Multiple Profile Photos Gallery */}
+        <div className="bg-white/95 rounded-2xl p-4 shadow-sm border border-white space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-extrabold text-[#0c1f57]">
+                My Photos ({(currentUser?.profile?.photos || []).length} / {platformSettings.max_profile_photos || 6})
+              </h2>
+              <p className="text-[11px] text-slate-500">Upload 2–3+ photos from different angles &amp; choose your primary photo.</p>
+            </div>
+            <label className="px-3 py-1.5 rounded-full bg-sweet-btn text-white text-xs font-bold cursor-pointer flex items-center gap-1 shrink-0 shadow-xs">
+              <Camera className="w-3.5 h-3.5" /> Add Photos
+              <input
+                type="file"
+                accept="image/*"
+                multiple
+                className="hidden"
+                onChange={async (e) => {
+                  const files = Array.from(e.target.files || []);
+                  if (!files.length) return;
+                  setUploadingAvatar(true);
+                  try {
+                    const res = await api.uploadMultiPhotos(files);
+                    await refreshCurrentUser();
+                    showToast(`${files.length} photo(s) uploaded (${res.storage === 's3' ? 'AWS S3' : 'Saved'})`);
+                  } catch (err: any) {
+                    showToast(err.message || 'Upload failed');
+                  } finally {
+                    setUploadingAvatar(false);
+                    e.target.value = '';
+                  }
+                }}
+              />
+            </label>
+          </div>
+          {(currentUser?.profile?.photos || []).length > 0 && (
+            <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
+              {(currentUser?.profile?.photos || []).map((url: string, idx: number) => {
+                const isPrimary = currentUser?.avatarUrl === url || (!currentUser?.avatarUrl && idx === 0);
+                return (
+                  <div key={url + idx} className={`relative aspect-square rounded-xl overflow-hidden border-2 ${isPrimary ? 'border-[#ec0075]' : 'border-slate-200'}`}>
+                    <img src={url} alt={`Gallery ${idx + 1}`} className="w-full h-full object-cover" />
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await api.setPrimaryPhoto(url);
+                        await refreshCurrentUser();
+                        showToast('Primary photo updated!');
+                      }}
+                      className={`absolute top-1 left-1 px-1.5 py-0.5 rounded-full text-[9px] font-extrabold ${isPrimary ? 'bg-[#ec0075] text-white' : 'bg-white/90 text-[#0c1f57]'}`}
+                    >
+                      {isPrimary ? '★ Primary' : '☆ Set'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await api.deleteProfilePhoto(url);
+                        await refreshCurrentUser();
+                        showToast('Photo deleted');
+                      }}
+                      className="absolute top-1 right-1 w-5 h-5 rounded-full bg-rose-600 text-white flex items-center justify-center"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
         {previewMode ? (
           <div className="bg-white rounded-2xl p-4 border border-pink-200 space-y-2.5">
             <p className="text-xs font-bold text-[#ec0075] uppercase">Public Profile Preview</p>
@@ -487,17 +558,33 @@ export const MyProfileScreen: React.FC = () => {
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <FileCheck2 className="w-4 h-4 text-[#ec0075]" />
-                  <h2 className="text-sm font-extrabold text-[#0c1f57]">ID Proof &amp; Age Verification (Optional)</h2>
+                  <h2 className="text-sm font-extrabold text-[#0c1f57]">Upload Your ID Proof</h2>
                 </div>
-                {idProof && (
-                  <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold ${
-                    idProof.status === 'Approved' ? 'bg-emerald-50 text-emerald-700' :
-                    idProof.status === 'Rejected' ? 'bg-rose-50 text-rose-700' :
-                    'bg-amber-50 text-amber-700'
-                  }`}>
-                    {idProof.status}
-                  </span>
-                )}
+                <div className="flex items-center gap-2">
+                  {idProof && (
+                    <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold ${
+                      idProof.status === 'Approved' ? 'bg-emerald-50 text-emerald-700' :
+                      idProof.status === 'Rejected' ? 'bg-rose-50 text-rose-700' :
+                      'bg-amber-50 text-amber-700'
+                    }`}>
+                      {idProof.status === 'Approved' ? 'Verified' : idProof.status}
+                    </span>
+                  )}
+                  {idProof && idProof.status !== 'Approved' && (
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await api.deleteIdProof();
+                        setIdProof(null);
+                        setIdFile(null);
+                        showToast('ID Proof submission removed');
+                      }}
+                      className="text-[10px] font-bold text-rose-600 hover:underline"
+                    >
+                      Remove
+                    </button>
+                  )}
+                </div>
               </div>
               <p className="text-[11px] text-slate-500">
                 Upload any ONE valid ID (Aadhaar, PAN, Driving Licence, Passport, or Voter ID). Stored privately for admin age verification only and never shown publicly.

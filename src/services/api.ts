@@ -171,10 +171,21 @@ export const api = {
     fd.append('file', file);
     return request<{ ok: boolean; avatarUrl: string; storage: string; user: any }>('/api/user/upload-avatar', { method: 'POST', body: fd }, 'user');
   },
+  uploadMultiPhotos: (files: File[]) => {
+    const fd = new FormData();
+    files.forEach((f) => fd.append('files', f));
+    return request<{ ok: boolean; photos: string[]; storage: string; user: any }>('/api/user/photos', { method: 'POST', body: fd }, 'user');
+  },
+  setPrimaryPhoto: (photoUrl: string) =>
+    request<{ ok: boolean; user: any }>('/api/user/photos/primary', { method: 'PATCH', body: JSON.stringify({ photoUrl }) }, 'user'),
+  deleteProfilePhoto: (photoUrl: string) =>
+    request<{ ok: boolean; photos: string[]; user: any }>('/api/user/photos', { method: 'DELETE', body: JSON.stringify({ photoUrl }) }, 'user'),
   deleteUserAvatar: () =>
     request<{ ok: boolean; user: any }>('/api/user/avatar', { method: 'DELETE' }, 'user'),
   getIdProof: () =>
     request<{ verification: any }>('/api/user/id-proof', {}, 'user'),
+  deleteIdProof: () =>
+    request<{ ok: boolean }>('/api/user/id-proof', { method: 'DELETE' }, 'user'),
   submitIdProof: (docType: string, docNumberLast4: string, file: File) => {
     const fd = new FormData();
     fd.append('docType', docType);

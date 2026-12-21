@@ -457,6 +457,9 @@ export function initDatabase() {
   ensureColumn('user_profiles', 'disability_details', "TEXT DEFAULT ''");
   ensureColumn('user_profiles', 'disability_visible', 'INTEGER NOT NULL DEFAULT 1');
   ensureColumn('user_profiles', 'family_children_status', "TEXT DEFAULT 'No Children'");
+  ensureColumn('user_profiles', 'family_notes', "TEXT DEFAULT ''");
+  ensureColumn('user_profiles', 'organization', "TEXT DEFAULT ''");
+  ensureColumn('user_profiles', 'photos_json', "TEXT DEFAULT '[]'");
   ensureColumn('subscription_plans', 'duration_prices_json', "TEXT DEFAULT '{}'");
   ensureColumn('users', 'last_active_at', 'INTEGER DEFAULT 0');
   ensureColumn('users', 'presence_visible', 'INTEGER NOT NULL DEFAULT 1');

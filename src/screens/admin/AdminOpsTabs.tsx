@@ -672,6 +672,106 @@ export const SettingsTab: React.FC<{
                 />
               </div>
             </div>
+
+            {/* Header Title, Animation & Photo Limit Controls */}
+            <div>
+              <label className="font-bold text-[#0c1f57]">Header Brand Title</label>
+              <input
+                value={form.header_title || 'Sweet Souls Matrimony'}
+                onChange={(e) => setForm({ ...form, header_title: e.target.value })}
+                className="w-full mt-1 px-3 py-2 rounded-xl border border-slate-200 font-semibold"
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="font-bold text-[#0c1f57]">Max Profile Photos</label>
+                <input
+                  type="number"
+                  min={1}
+                  max={15}
+                  value={form.max_profile_photos ?? 6}
+                  onChange={(e) => setForm({ ...form, max_profile_photos: Number(e.target.value) })}
+                  className="w-full mt-1 px-3 py-2 rounded-xl border border-slate-200 font-semibold"
+                />
+              </div>
+              <label className="flex items-center gap-2 mt-5 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 font-bold text-[#0c1f57] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={form.header_animation_enabled !== 0}
+                  onChange={(e) => setForm({ ...form, header_animation_enabled: e.target.checked ? 1 : 0 })}
+                  className="accent-[#ec0075]"
+                />
+                <span>Header Animation</span>
+              </label>
+            </div>
+          </div>
+
+          {/* New Year Special Offer Banner Controls */}
+          <div className="rounded-2xl border border-amber-300 bg-gradient-to-r from-amber-50/70 to-pink-50/60 p-4 space-y-3">
+            <div className="flex items-center justify-between">
+              <div>
+                <h4 className="text-sm font-extrabold text-[#0c1f57]">New Year Special Offer Banner</h4>
+                <p className="text-[11px] text-slate-500">Connected directly to Checkout; automatically hides after End Date.</p>
+              </div>
+              <label className="flex items-center gap-2 text-xs font-bold text-[#0c1f57] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={form.special_offer_enabled !== 0}
+                  onChange={(e) => setForm({ ...form, special_offer_enabled: e.target.checked ? 1 : 0 })}
+                  className="accent-[#ec0075]"
+                />
+                <span>Offer Active</span>
+              </label>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 text-xs">
+              <input
+                value={form.special_offer_title || ''}
+                onChange={(e) => setForm({ ...form, special_offer_title: e.target.value })}
+                placeholder="Offer Title (e.g. NEW YEAR SPECIAL OFFER)"
+                className="px-3 py-2 rounded-xl border border-slate-200 bg-white font-semibold"
+              />
+              <input
+                value={form.special_offer_price || ''}
+                onChange={(e) => setForm({ ...form, special_offer_price: e.target.value })}
+                placeholder="Offer Price (e.g. ₹999)"
+                className="px-3 py-2 rounded-xl border border-slate-200 bg-white font-semibold"
+              />
+              <select
+                value={form.special_offer_plan_id || 'gold'}
+                onChange={(e) => setForm({ ...form, special_offer_plan_id: e.target.value })}
+                className="px-3 py-2 rounded-xl border border-slate-200 bg-white font-bold"
+              >
+                <option value="silver">Silver Souls</option>
+                <option value="gold">Golden Soul</option>
+                <option value="diamond">Diamond Soul</option>
+                <option value="platinum">Platinum Soul</option>
+                <option value="prime">Prime Soul</option>
+              </select>
+              <input
+                value={form.special_offer_description || ''}
+                onChange={(e) => setForm({ ...form, special_offer_description: e.target.value })}
+                placeholder="Offer description..."
+                className="md:col-span-3 px-3 py-2 rounded-xl border border-slate-200 bg-white font-semibold"
+              />
+              <div>
+                <label className="text-[10px] font-bold text-slate-500">Start Date</label>
+                <input
+                  type="date"
+                  value={form.special_offer_start_date || ''}
+                  onChange={(e) => setForm({ ...form, special_offer_start_date: e.target.value })}
+                  className="w-full px-3 py-1.5 rounded-xl border border-slate-200 bg-white font-semibold"
+                />
+              </div>
+              <div>
+                <label className="text-[10px] font-bold text-slate-500">End Date</label>
+                <input
+                  type="date"
+                  value={form.special_offer_end_date || ''}
+                  onChange={(e) => setForm({ ...form, special_offer_end_date: e.target.value })}
+                  className="w-full px-3 py-1.5 rounded-xl border border-slate-200 bg-white font-semibold"
+                />
+              </div>
+            </div>
           </div>
 
           {/* Launch Management Section */}

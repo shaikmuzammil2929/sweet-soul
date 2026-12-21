@@ -127,6 +127,16 @@ interface AppContextType {
     contact_address?: string;
     announcement_bar_text?: string;
     announcement_bar_enabled?: number;
+    max_profile_photos?: number;
+    header_title?: string;
+    header_animation_enabled?: number;
+    special_offer_enabled?: number;
+    special_offer_title?: string;
+    special_offer_description?: string;
+    special_offer_price?: string;
+    special_offer_plan_id?: string;
+    special_offer_start_date?: string;
+    special_offer_end_date?: string;
     timezone: string;
     logo_url: string;
     favicon_url: string;
@@ -262,6 +272,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     contact_address: 'Hyderabad, Telangana, India',
     announcement_bar_text: '✨ Grand Launch Offer: First 10 Couples Get a 22K Gold Coin Welcome Gift! ✨',
     announcement_bar_enabled: 1,
+    max_profile_photos: 6,
+    header_title: 'Sweet Souls Matrimony',
+    header_animation_enabled: 1,
+    special_offer_enabled: 1,
+    special_offer_title: 'NEW YEAR SPECIAL OFFER',
+    special_offer_description: 'Flat 30% OFF on Golden Soul & above + Gold Coin Gift for First 10 Couples!',
+    special_offer_price: '₹999',
+    special_offer_plan_id: 'gold',
+    special_offer_start_date: '2026-12-20',
+    special_offer_end_date: '2027-01-31',
     timezone: '(GMT+05:30) India Standard Time',
     logo_url: '/assets/logo.png',
     favicon_url: '/assets/logo.png',

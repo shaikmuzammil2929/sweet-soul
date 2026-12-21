@@ -41,16 +41,21 @@ export const BrandHeader: React.FC<BrandHeaderProps> = ({
           )}
         </div>
 
-        {/* Center Logo Section (uses provided image.png) */}
+        {/* Center Brand Logo & Enhanced Title */}
         <button
           onClick={() => navigate('home')}
-          className="flex items-center justify-center bg-white/95 backdrop-blur-sm px-3.5 py-1 rounded-full shadow-md border border-white/60 active:scale-95 transition"
+          className={`flex items-center justify-center gap-2 sm:gap-2.5 bg-white/95 backdrop-blur-sm px-3.5 sm:px-5 py-1.5 rounded-full shadow-lg border border-white/70 active:scale-95 transition max-w-[70%] min-w-0 ${
+            platformSettings.header_animation_enabled !== 0 ? 'animate-[pulse_4s_ease-in-out_infinite]' : ''
+          }`}
         >
           <img
             src={platformSettings.logo_url || '/assets/logo.png'}
-            alt={platformSettings.platform_name || 'Sweet Souls Matrimony'}
-            className="h-8 w-auto object-contain"
+            alt={platformSettings.header_title || platformSettings.platform_name || 'Sweet Souls Matrimony'}
+            className="h-7 sm:h-9 w-auto object-contain shrink-0"
           />
+          <span className="text-sm sm:text-lg font-extrabold tracking-tight bg-gradient-to-r from-[#0c1f57] via-[#ec0075] to-[#b8860b] bg-clip-text text-transparent truncate">
+            {platformSettings.header_title || platformSettings.platform_name || 'Sweet Souls Matrimony'}
+          </span>
         </button>
 
         {/* Right button */}
