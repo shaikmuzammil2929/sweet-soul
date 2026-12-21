@@ -21,7 +21,7 @@ function getActiveRazorpayCreds() {
   return {
     keyId: process.env.RAZORPAY_KEY_ID || '',
     keySecret: process.env.RAZORPAY_KEY_SECRET || '',
-    mode: 'test',
+    mode: (process.env.RAZORPAY_KEY_ID || '').startsWith('rzp_live_') ? 'live' : 'test',
   };
 }
 
