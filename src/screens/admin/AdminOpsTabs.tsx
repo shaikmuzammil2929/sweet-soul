@@ -18,6 +18,7 @@ import {
   Mail,
   MessageSquare,
   MousePointerClick,
+  Paperclip,
   Plus,
   Search,
   Send,
@@ -388,151 +389,341 @@ export const ReportsMonitoringTab: React.FC<{
 /* 11. SUPPORT & ENQUIRIES TAB (image copy 25.png)                            */
 /* -------------------------------------------------------------------------- */
 export const SupportEnquiriesTab: React.FC = () => {
-  const { tickets, replyTicketAdmin } = useApp();
-  const [subTab, setSubTab] = useState<'Support Tickets' | 'General Enquiries' | 'Feedback' | 'Complaint'>('Support Tickets');
+  const { showToast } = useApp();
+  const [complaints, setComplaints] = useState<any[]>([]);
+  const [adminNotifs, setAdminNotifs] = useState<any[]>([]);
+  const [statusFilter, setStatusFilter] = useState<string>('All');
+  const [categoryFilter, setCategoryFilter] = useState<string>('All');
+  const [sortOrder, setSortOrder] = useState<'newest' | 'oldest'>('newest');
   const [search, setSearch] = useState('');
-  const [selectedId, setSelectedId] = useState(tickets[0]?.id || '');
+  const [selectedId, setSelectedId] = useState('');
+  const [detail, setDetail] = useState<{ complaint: any; messages: any[]; attachments: any[]; notes: any[]; history: any[] } | null>(null);
   const [replyText, setReplyText] = useState('');
+  const [replyAttachment, setReplyAttachment] = useState<File | null>(null);
+  const [noteText, setNoteText] = useState('');
+  const [assignInput, setAssignInput] = useState('');
 
-  const visibleTickets = tickets.filter((t) => {
-    if (search && !t.subject.toLowerCase().includes(search.toLowerCase()) && !t.id.toLowerCase().includes(search.toLowerCase())) return false;
-    return true;
-  });
+  const loadComplaints = async () => {
+    try {
+      const res = await api.getAdminComplaints();
+      setComplaints(res.complaints || []);
+      setAdminNotifs(res.notifications || []);
+      if (!selectedId && res.complaints?.[0]?.id) {
+        setSelectedId(res.complaints[0].id);
+      }
+    } catch {
+      // ignore
+    }
+  };
 
-  const activeTicket = visibleTickets.find((t) => t.id === selectedId) || visibleTickets[0];
+  const loadDetail = async (id: string) => {
+    if (!id) return;
+    try {
+      const res = await api.getAdminComplaintDetail(id);
+      setDetail(res);
+      setAssignInput(res.complaint?.assigned_to || '');
+    } catch {
+      // ignore
+    }
+  };
+
+  useEffect(() => {
+    loadComplaints();
+    const timer = setInterval(() => {
+      loadComplaints();
+      if (selectedId) loadDetail(selectedId);
+    }, 4000);
+    return () => clearInterval(timer);
+  }, [selectedId]);
+
+  useEffect(() => {
+    if (selectedId) loadDetail(selectedId);
+  }, [selectedId]);
+
+  const visibleComplaints = complaints
+    .filter((t) => {
+      if (statusFilter !== 'All' && t.status !== statusFilter) return false;
+      if (categoryFilter !== 'All' && t.category !== categoryFilter) return false;
+      if (search) {
+        const q = search.toLowerCase();
+        const hit =
+          String(t.id || '').toLowerCase().includes(q) ||
+          String(t.subject || '').toLowerCase().includes(q) ||
+          String(t.customer_name || '').toLowerCase().includes(q) ||
+          String(t.customer_phone || '').toLowerCase().includes(q) ||
+          String(t.customer_email || '').toLowerCase().includes(q);
+        if (!hit) return false;
+      }
+      return true;
+    })
+    .sort((a, b) => {
+      const ta = new Date(a.created_at || 0).getTime();
+      const tb = new Date(b.created_at || 0).getTime();
+      return sortOrder === 'newest' ? tb - ta : ta - tb;
+    });
+
+  const active = detail?.complaint || visibleComplaints.find((t) => t.id === selectedId) || visibleComplaints[0];
+
+  const handleStatusChange = async (newStatus: string) => {
+    if (!active) return;
+    try {
+      await api.updateAdminComplaint(active.id, { status: newStatus });
+      showToast(`Complaint ${active.id} marked as ${newStatus}`);
+      await loadComplaints();
+      await loadDetail(active.id);
+    } catch (err: any) {
+      showToast(err.message || 'Status update failed');
+    }
+  };
+
+  const handleAssign = async () => {
+    if (!active) return;
+    try {
+      await api.updateAdminComplaint(active.id, { assignedTo: assignInput.trim() });
+      showToast(`Assigned to ${assignInput.trim() || 'Unassigned'}`);
+      await loadComplaints();
+      await loadDetail(active.id);
+    } catch (err: any) {
+      showToast(err.message || 'Failed to assign agent');
+    }
+  };
+
+  const handleSendReply = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!active || (!replyText.trim() && !replyAttachment)) return;
+    try {
+      await api.sendAdminComplaintMessage(active.id, replyText.trim(), undefined, replyAttachment);
+      setReplyText('');
+      setReplyAttachment(null);
+      await loadDetail(active.id);
+      await loadComplaints();
+      showToast('Reply sent to customer!');
+    } catch (err: any) {
+      showToast(err.message || 'Reply failed');
+    }
+  };
+
+  const handleAddNote = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!active || !noteText.trim()) return;
+    try {
+      await api.addAdminComplaintNote(active.id, noteText.trim());
+      setNoteText('');
+      await loadDetail(active.id);
+      showToast('Private internal note saved');
+    } catch (err: any) {
+      showToast(err.message || 'Failed to save note');
+    }
+  };
+
+  const countBy = (s: string) => complaints.filter((c) => c.status === s).length;
 
   return (
     <div className="space-y-4">
-      <div>
-        <h2 className="text-lg font-extrabold text-[#0c1f57]">Support & Enquiries Management</h2>
-        <p className="text-xs text-slate-500">View, respond and manage member support tickets and enquiries.</p>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 className="text-lg font-extrabold text-[#0c1f57]">Customer Support &amp; Complaints</h2>
+          <p className="text-xs text-slate-500">Live synchronized complaints, customer chat, status workflow &amp; private admin notes.</p>
+        </div>
+        {adminNotifs.length > 0 && (
+          <button
+            type="button"
+            onClick={() => api.markAdminSupportNotificationsRead().then(() => setAdminNotifs([]))}
+            className="px-3 py-1.5 rounded-full bg-[#ec0075] text-white text-xs font-bold shadow flex items-center gap-1.5"
+          >
+            <Bell className="w-3.5 h-3.5" /> {adminNotifs.length} Unread Alert{adminNotifs.length > 1 ? 's' : ''} • Clear
+          </button>
+        )}
       </div>
 
-      <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
-        <MiniKpi icon={<HelpCircle className="w-5 h-5 text-[#ec0075]" />} iconBg="bg-pink-50" label="Total Tickets" value={tickets.length} />
-        <MiniKpi icon={<CheckCircle2 className="w-5 h-5 text-emerald-600" />} iconBg="bg-emerald-50" label="Resolved" value={tickets.filter((t) => t.status === 'Resolved').length} />
-        <MiniKpi icon={<Clock className="w-5 h-5 text-amber-500" />} iconBg="bg-amber-50" label="In Progress" value={tickets.filter((t) => t.status === 'In Progress').length} />
-        <MiniKpi icon={<ShieldAlert className="w-5 h-5 text-rose-500" />} iconBg="bg-rose-50" label="Open" value={tickets.filter((t) => t.status === 'Open').length} />
-        <MiniKpi icon={<Users className="w-5 h-5 text-purple-600" />} iconBg="bg-purple-50" label="New (Today)" value={0} />
+      {/* 7 KPI Cards */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5">
+        <MiniKpi icon={<HelpCircle className="w-4 h-4 text-[#ec0075]" />} iconBg="bg-pink-50" label="Total" value={complaints.length} />
+        <MiniKpi icon={<Flag className="w-4 h-4 text-rose-600" />} iconBg="bg-rose-50" label="Submitted" value={countBy('Submitted')} />
+        <MiniKpi icon={<Eye className="w-4 h-4 text-indigo-600" />} iconBg="bg-indigo-50" label="Under Review" value={countBy('Under Review')} />
+        <MiniKpi icon={<Clock className="w-4 h-4 text-blue-600" />} iconBg="bg-blue-50" label="In Progress" value={countBy('In Progress')} />
+        <MiniKpi icon={<Mail className="w-4 h-4 text-amber-600" />} iconBg="bg-amber-50" label="Waiting Cust." value={countBy('Waiting for Customer Response')} />
+        <MiniKpi icon={<CheckCircle2 className="w-4 h-4 text-emerald-600" />} iconBg="bg-emerald-50" label="Resolved" value={countBy('Resolved') + countBy('Closed')} />
+        <MiniKpi icon={<ShieldAlert className="w-4 h-4 text-purple-600" />} iconBg="bg-purple-50" label="Reopened" value={countBy('Reopened')} />
       </div>
 
-      {/* 4 Sub-tabs with Icons matching image copy 25.png */}
-      <div className="flex flex-wrap gap-2">
-        {(
-          [
-            { id: 'Support Tickets', icon: MessageSquare },
-            { id: 'General Enquiries', icon: Mail },
-            { id: 'Feedback', icon: Star },
-            { id: 'Complaint', icon: Flag },
-          ] as const
-        ).map((t) => {
-          const Icon = t.icon;
-          return (
-            <button
-              key={t.id}
-              onClick={() => setSubTab(t.id)}
-              className={`px-3.5 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 ${
-                subTab === t.id ? 'bg-sweet-btn text-white shadow' : 'bg-white text-[#0c1f57] border border-slate-200'
-              }`}
-            >
-              <Icon className="w-3.5 h-3.5" />
-              <span>{t.id}</span>
-            </button>
-          );
-        })}
+      {/* Search, Filters & Sort */}
+      <div className="bg-white rounded-2xl p-3 border border-slate-200 flex flex-wrap gap-2 items-center text-xs">
+        <div className="flex-1 min-w-[200px] flex items-center bg-slate-50 rounded-xl px-3 py-2 border border-slate-200">
+          <Search className="w-3.5 h-3.5 text-slate-400 mr-2" />
+          <input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search ID, name, phone, email, subject..."
+            className="w-full bg-transparent focus:outline-none font-semibold"
+          />
+        </div>
+        <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="px-3 py-2 rounded-xl border border-slate-200 font-bold">
+          <option value="All">All Statuses</option>
+          {['Submitted', 'Under Review', 'In Progress', 'Waiting for Customer Response', 'Resolved', 'Closed', 'Reopened'].map((s) => (
+            <option key={s} value={s}>{s}</option>
+          ))}
+        </select>
+        <select value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)} className="px-3 py-2 rounded-xl border border-slate-200 font-bold">
+          <option value="All">All Categories</option>
+          {['Subscription & Billing', 'Payment / Razorpay Issue', 'Profile & Verification', 'Fake Profile / Misuse', 'Chat & Messaging', 'Technical Issue', 'Other'].map((c) => (
+            <option key={c} value={c}>{c}</option>
+          ))}
+        </select>
+        <select value={sortOrder} onChange={(e) => setSortOrder(e.target.value as any)} className="px-3 py-2 rounded-xl border border-slate-200 font-bold">
+          <option value="newest">Newest First</option>
+          <option value="oldest">Oldest First</option>
+        </select>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        <div className="lg:col-span-5 bg-white rounded-2xl p-3 border border-slate-200 space-y-2.5">
-          <div className="flex gap-2">
-            <div className="flex-1 flex items-center bg-slate-50 rounded-xl px-3 py-1.5 border border-slate-200">
-              <Search className="w-3.5 h-3.5 text-slate-400 mr-2" />
-              <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search by ticket ID, subject..." className="w-full bg-transparent text-xs focus:outline-none" />
-            </div>
-            <button className="px-3 py-1.5 rounded-xl bg-sweet-btn text-white text-xs font-bold inline-flex items-center gap-1">
-              <Filter className="w-3 h-3" /> Filter
-            </button>
-          </div>
-
-          {visibleTickets.map((t) => (
-            <button
-              key={t.id}
-              onClick={() => setSelectedId(t.id)}
-              className={`w-full text-left p-3 rounded-xl border transition ${
-                activeTicket?.id === t.id ? 'bg-pink-50/60 border-[#ec0075]' : 'bg-white border-slate-100 hover:bg-slate-50'
-              }`}
-            >
-              <div className="flex justify-between items-center text-xs font-extrabold text-[#0c1f57]">
-                <span>#{t.id}</span>
-                <span className={`px-2 py-0.5 rounded-full text-[10px] ${t.status === 'Resolved' ? 'bg-emerald-50 text-emerald-700' : t.status === 'In Progress' ? 'bg-blue-50 text-[#0a4bb5]' : 'bg-rose-50 text-rose-600'}`}>
-                  ● {t.status}
-                </span>
-              </div>
-              <div className="text-xs font-bold text-[#0c1f57] mt-1">{t.subject}</div>
-              <div className="text-[11px] text-slate-500 truncate">{t.createdAt} • {t.message}</div>
-            </button>
-          ))}
-        </div>
-
-        <div className="lg:col-span-7 bg-white rounded-2xl p-4 border border-slate-200 flex flex-col justify-between space-y-4">
-          {activeTicket ? (
-            <>
-              <div className="space-y-3">
-                <div className="flex flex-wrap justify-between items-center gap-2 border-b border-slate-100 pb-2.5">
-                  <div>
-                    <h3 className="text-sm font-extrabold text-[#0c1f57]">Ticket #{activeTicket.id}</h3>
-                    <p className="text-xs text-slate-500">{activeTicket.subject} • {activeTicket.category}</p>
-                  </div>
-                  <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold ${activeTicket.status === 'Resolved' ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-600'}`}>
-                    ● {activeTicket.status}
+        {/* Left: Complaints List */}
+        <div className="lg:col-span-5 bg-white rounded-2xl p-3 border border-slate-200 space-y-2 max-h-[680px] overflow-y-auto">
+          {visibleComplaints.length === 0 ? (
+            <p className="text-xs text-slate-400 text-center py-8">No complaints match your filters.</p>
+          ) : (
+            visibleComplaints.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setSelectedId(t.id)}
+                className={`w-full text-left p-3 rounded-xl border transition ${
+                  active?.id === t.id ? 'bg-pink-50/70 border-[#ec0075]' : 'bg-white border-slate-100 hover:bg-slate-50'
+                }`}
+              >
+                <div className="flex justify-between items-center text-[11px] font-extrabold text-[#0c1f57]">
+                  <span>{t.id} • {t.member_id || 'Member'}</span>
+                  <span className={`px-2 py-0.5 rounded-full text-[10px] ${
+                    t.status === 'Resolved' || t.status === 'Closed' ? 'bg-emerald-50 text-emerald-700' :
+                    t.status === 'Reopened' ? 'bg-rose-50 text-rose-600' :
+                    'bg-blue-50 text-[#0a4bb5]'
+                  }`}>
+                    {t.status}
                   </span>
                 </div>
-
-                <div className="bg-slate-50 rounded-xl p-2.5 flex flex-wrap justify-between gap-2 text-[11px] text-slate-600 border border-slate-100">
-                  <span><strong>Member:</strong> Priya Reddy (SSM10520)</span>
-                  <span><strong>Created:</strong> {activeTicket.createdAt}</span>
+                <div className="text-xs font-bold text-[#0c1f57] mt-1 truncate">{t.subject}</div>
+                <div className="text-[11px] text-slate-500 truncate">
+                  {t.customer_name || 'Customer'} • {t.customer_phone || t.customer_email || 'No contact'}
                 </div>
+                <div className="text-[10px] text-slate-400 mt-0.5">{t.category} • {t.created_at}</div>
+              </button>
+            ))
+          )}
+        </div>
 
-                <div className="text-xs font-extrabold text-[#0c1f57] flex items-center gap-1.5">
-                  <MessageSquare className="w-3.5 h-3.5 text-[#ec0075]" /> Conversation
-                </div>
-
-                <div className="bg-pink-50/60 rounded-xl p-3 text-xs text-[#0c1f57]">
-                  <strong className="block text-[11px] text-[#ec0075] mb-0.5">Member Message:</strong>
-                  {activeTicket.message}
-                </div>
-
-                {activeTicket.reply && (
-                  <div className="bg-blue-50/70 rounded-xl p-3 text-xs text-[#0c1f57]">
-                    <strong className="block text-[11px] text-[#0a4bb5] mb-0.5">Support Team:</strong>
-                    {activeTicket.reply}
+        {/* Right: Complaint Details + Live Chat + Private Notes */}
+        <div className="lg:col-span-7 bg-white rounded-2xl p-4 border border-slate-200 flex flex-col justify-between space-y-3">
+          {active ? (
+            <>
+              <div className="space-y-3">
+                <div className="flex flex-wrap justify-between items-start gap-2 border-b border-slate-100 pb-2.5">
+                  <div>
+                    <h3 className="text-sm font-extrabold text-[#0c1f57]">{active.id}: {active.subject}</h3>
+                    <p className="text-[11px] text-slate-500">
+                      {active.customer_name} ({active.member_id}) • {active.customer_phone} • {active.customer_email}
+                      {active.order_id ? ` • Order: ${active.order_id}` : ''}
+                    </p>
                   </div>
-                )}
-              </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    <select
+                      value={active.status}
+                      onChange={(e) => handleStatusChange(e.target.value)}
+                      className="px-2.5 py-1 rounded-xl border border-slate-200 text-xs font-bold bg-slate-50"
+                    >
+                      {['Submitted', 'Under Review', 'In Progress', 'Waiting for Customer Response', 'Resolved', 'Closed', 'Reopened'].map((s) => (
+                        <option key={s} value={s}>{s}</option>
+                      ))}
+                    </select>
+                    <button
+                      type="button"
+                      onClick={() => handleStatusChange('Resolved')}
+                      className="px-2.5 py-1 rounded-xl bg-emerald-600 text-white text-[11px] font-bold"
+                    >
+                      Mark Resolved
+                    </button>
+                  </div>
+                </div>
 
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  if (!replyText.trim()) return;
-                  replyTicketAdmin(activeTicket.id, replyText.trim(), 'Resolved');
-                  setReplyText('');
-                }}
-                className="flex gap-2 pt-2 border-t border-slate-100"
-              >
-                <input
-                  type="text"
-                  value={replyText}
-                  onChange={(e) => setReplyText(e.target.value)}
-                  placeholder="Type your reply..."
-                  className="flex-1 px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold"
-                />
-                <button type="submit" className="bg-sweet-btn text-white px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1">
-                  <Send className="w-3.5 h-3.5" /> Send Reply
-                </button>
-              </form>
+                {/* Agent Assignment */}
+                <div className="flex flex-wrap items-center gap-2 text-xs bg-slate-50 p-2 rounded-xl border border-slate-100">
+                  <span className="font-bold text-[#0c1f57]">Assigned Agent:</span>
+                  <input
+                    value={assignInput}
+                    onChange={(e) => setAssignInput(e.target.value)}
+                    placeholder="Agent name or email"
+                    className="flex-1 px-2.5 py-1 rounded-lg border border-slate-200 bg-white font-semibold"
+                  />
+                  <button type="button" onClick={handleAssign} className="px-3 py-1 rounded-lg bg-[#0c1f57] text-white font-bold">
+                    Assign
+                  </button>
+                </div>
+
+                {/* Live Conversation */}
+                <div className="max-h-60 overflow-y-auto space-y-2 bg-slate-50 p-3 rounded-xl border border-slate-100">
+                  {(detail?.messages || [{ id: 'init', sender_role: 'customer', sender_name: active.customer_name, message: active.message, created_at: active.created_at }]).map((m: any) => {
+                    const isAdmin = m.sender_role === 'admin';
+                    return (
+                      <div key={m.id} className={`flex flex-col ${isAdmin ? 'items-end' : 'items-start'}`}>
+                        <span className="text-[10px] font-bold text-slate-400 mb-0.5">
+                          {isAdmin ? 'Support Team' : m.sender_name || 'Customer'} • {m.created_at}
+                        </span>
+                        <div className={`max-w-[85%] rounded-2xl px-3 py-2 text-xs ${
+                          isAdmin ? 'bg-[#0c1f57] text-white' : 'bg-white border border-pink-100 text-[#0c1f57]'
+                        }`}>
+                          {m.attachment_url && (
+                            <a href={m.attachment_url} target="_blank" rel="noreferrer" className="block mb-1">
+                              <img src={m.attachment_url} alt="Attachment" className="max-h-32 rounded-lg object-cover" />
+                            </a>
+                          )}
+                          <p className="whitespace-pre-wrap">{m.message}</p>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Reply Form */}
+                <form onSubmit={handleSendReply} className="flex gap-2">
+                  <label className="p-2 rounded-xl bg-slate-100 text-[#0c1f57] cursor-pointer shrink-0" title="Attach file">
+                    <Paperclip className="w-4 h-4" />
+                    <input type="file" accept="image/*,.pdf" className="hidden" onChange={(e) => setReplyAttachment(e.target.files?.[0] || null)} />
+                  </label>
+                  <input
+                    type="text"
+                    value={replyText}
+                    onChange={(e) => setReplyText(e.target.value)}
+                    placeholder={replyAttachment ? `Attached: ${replyAttachment.name}` : 'Reply to customer in live chat...'}
+                    className="flex-1 px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold"
+                  />
+                  <button type="submit" className="bg-sweet-btn text-white px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1 shrink-0">
+                    <Send className="w-3.5 h-3.5" /> Send
+                  </button>
+                </form>
+
+                {/* Private Internal Admin Notes (Hidden from customer) */}
+                <div className="bg-amber-50/70 rounded-xl p-3 border border-amber-200 space-y-2 text-xs">
+                  <div className="font-extrabold text-amber-900">Private Internal Notes (Admin Only)</div>
+                  {(detail?.notes || []).map((n: any) => (
+                    <div key={n.id} className="bg-white rounded-lg p-2 border border-amber-100 text-[11px]">
+                      <span className="font-bold text-amber-800">{n.admin_email}</span> ({n.created_at}): {n.note}
+                    </div>
+                  ))}
+                  <form onSubmit={handleAddNote} className="flex gap-2">
+                    <input
+                      value={noteText}
+                      onChange={(e) => setNoteText(e.target.value)}
+                      placeholder="Add internal note (never visible to customer)..."
+                      className="flex-1 px-2.5 py-1.5 rounded-lg border border-amber-200 bg-white font-semibold"
+                    />
+                    <button type="submit" className="px-3 py-1.5 rounded-lg bg-amber-700 text-white font-bold">
+                      Save Note
+                    </button>
+                  </form>
+                </div>
+              </div>
             </>
           ) : (
-            <p className="text-xs text-slate-400 text-center py-8">Select a ticket to reply.</p>
+            <p className="text-xs text-slate-400 text-center py-8">Select a complaint to manage &amp; chat.</p>
           )}
         </div>
       </div>

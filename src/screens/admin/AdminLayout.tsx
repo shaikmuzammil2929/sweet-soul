@@ -68,7 +68,7 @@ export const ADMIN_NAV_ITEMS: {
   { id: 'staff', label: 'STAFF', icon: UserCog },
   { id: 'content', label: 'Content Management', icon: FileText },
   { id: 'notifications', label: 'Notifications', icon: Bell },
-  { id: 'support', label: 'Support & Enquiries', icon: HelpCircle },
+  { id: 'support', label: 'Customer Support & Complaints', icon: HelpCircle },
   { id: 'roles-permissions', label: 'Roles & Permissions', icon: Shield },
   { id: 'settings', label: 'Settings', icon: Settings },
 ];

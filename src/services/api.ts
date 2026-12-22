@@ -328,4 +328,44 @@ export const api = {
     request<{ campaign: any }>('/api/platform/campaign', { method: 'PATCH', body: JSON.stringify(payload) }, 'admin'),
   actionCampaignClaim: (id: string, status: 'Approved' | 'Rejected' | 'Pending') =>
     request<{ claim: any; approvedCount: number }>(`/api/platform/campaign/claims/${id}`, { method: 'PATCH', body: JSON.stringify({ status }) }, 'admin'),
+
+  // Centralized Customer Support & Complaint Management System
+  getMyComplaints: () => request<{ complaints: any[]; notifications: any[] }>('/api/support/my-complaints', {}, 'user'),
+  raiseComplaint: (payload: { category: string; subject: string; message: string; orderId?: string; contactInfo?: string; files?: File[] }) => {
+    const fd = new FormData();
+    fd.append('category', payload.category);
+    fd.append('subject', payload.subject);
+    fd.append('message', payload.message);
+    if (payload.orderId) fd.append('orderId', payload.orderId);
+    if (payload.contactInfo) fd.append('contactInfo', payload.contactInfo);
+    (payload.files || []).forEach((f) => fd.append('attachments', f));
+    return request<{ ok: boolean; complaint: any }>('/api/support/complaints', { method: 'POST', body: fd }, 'user');
+  },
+  getComplaintThread: (id: string) =>
+    request<{ complaint: any; messages: any[]; attachments: any[]; history: any[] }>(`/api/support/complaints/${id}`, {}, 'user'),
+  sendComplaintMessage: (id: string, message: string, attachment?: File | null) => {
+    const fd = new FormData();
+    fd.append('message', message);
+    if (attachment) fd.append('attachment', attachment);
+    return request<{ ok: boolean; message: any }>(`/api/support/complaints/${id}/messages`, { method: 'POST', body: fd }, 'user');
+  },
+  reopenComplaint: (id: string, reason: string) =>
+    request<{ ok: boolean; complaint: any }>(`/api/support/complaints/${id}/reopen`, { method: 'POST', body: JSON.stringify({ reason }) }, 'user'),
+  markSupportNotificationsRead: () => request('/api/support/notifications/read-all', { method: 'POST' }, 'user'),
+
+  getAdminComplaints: () => request<{ complaints: any[]; notifications: any[] }>('/api/support/admin/complaints', {}, 'admin'),
+  getAdminComplaintDetail: (id: string) =>
+    request<{ complaint: any; messages: any[]; attachments: any[]; notes: any[]; history: any[] }>(`/api/support/admin/complaints/${id}`, {}, 'admin'),
+  updateAdminComplaint: (id: string, payload: { status?: string; assignedTo?: string; priority?: string; reason?: string }) =>
+    request<{ complaint: any }>(`/api/support/admin/complaints/${id}`, { method: 'PATCH', body: JSON.stringify(payload) }, 'admin'),
+  sendAdminComplaintMessage: (id: string, message: string, status?: string, attachment?: File | null) => {
+    const fd = new FormData();
+    fd.append('message', message);
+    if (status) fd.append('status', status);
+    if (attachment) fd.append('attachment', attachment);
+    return request<{ ok: boolean; message: any; complaint: any }>(`/api/support/admin/complaints/${id}/messages`, { method: 'POST', body: fd }, 'admin');
+  },
+  addAdminComplaintNote: (id: string, note: string) =>
+    request<{ ok: boolean; note: any }>(`/api/support/admin/complaints/${id}/notes`, { method: 'POST', body: JSON.stringify({ note }) }, 'admin'),
+  markAdminSupportNotificationsRead: () => request('/api/support/admin/notifications/read-all', { method: 'POST' }, 'admin'),
 };

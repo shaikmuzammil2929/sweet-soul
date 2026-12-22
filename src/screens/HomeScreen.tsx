@@ -13,6 +13,7 @@ import {
   Eye,
   Filter,
   Heart,
+  HelpCircle,
   MapPin,
   Menu,
   Search,
@@ -260,7 +261,7 @@ export const HomeScreen: React.FC = () => {
               { label: 'Today Swipe', icon: UserPlus, color: 'text-purple-600', action: () => setShowSwipeModal(true) },
               { label: 'My Shortlist', icon: Star, color: 'text-amber-500', action: () => navigate('matches') },
               { label: 'Saved Searches', icon: Bookmark, color: 'text-[#0a4bb5]', action: () => navigate('matches') },
-              { label: 'Filters', icon: Filter, color: 'text-[#ec0075]', action: () => navigate('matches') },
+              { label: 'Support', icon: HelpCircle, color: 'text-[#ec0075]', action: () => navigate('support') },
             ].map((tile) => {
               const Icon = tile.icon;
               return (

@@ -17,6 +17,7 @@ import userProfileRoutes from './routes/userProfile.js';
 import matrimonyRoutes from './routes/matrimony.js';
 import staffRoutes from './routes/staff.js';
 import messagingRoutes from './routes/messaging.js';
+import supportRoutes from './routes/support.js';
 
 initDatabase();
 initRedis();
@@ -53,6 +54,7 @@ app.use('/api/matrimony', matrimonyRoutes);
 app.use('/api', matrimonyRoutes); // Exposes /api/sync directly alongside /api/matrimony/sync
 app.use('/api/staff', staffRoutes);
 app.use('/api/messaging', messagingRoutes);
+app.use('/api/support', supportRoutes);
 
 // Serve built frontend in production if dist/ exists (non-Vercel)
 const distDir = path.resolve(process.cwd(), 'dist');
