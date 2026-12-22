@@ -2,6 +2,7 @@ import express from 'express';
 import crypto from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
+import { OAuth2Client } from 'google-auth-library';
 import { db, logAudit } from '../db.js';
 import { sendOtpEmail, sendResetPasswordEmail, sendWelcomeEmail } from '../mailer.js';
 import { signUserToken, requireUser } from '../middleware/userAuth.js';
@@ -473,6 +474,52 @@ router.get('/google-callback', async (req, res) => {
     res.redirect(`https://sweetsoulsmatrimony.in/?${appSuffix}googleToken=${encodeURIComponent(token)}`);
   } catch {
     res.redirect(`https://sweetsoulsmatrimony.in/?${appSuffix}googleError=auth_failed`);
+  }
+});
+
+// 4d. Native React Native / Expo Google Sign-In ID Token Verification (google-auth-library)
+const googleOAuthClient = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
+
+router.post('/google-native', async (req, res) => {
+  const { idToken } = req.body || {};
+  if (!idToken) {
+    return res.status(400).json({ error: 'Google idToken is required' });
+  }
+  try {
+    const audiences = [
+      process.env.GOOGLE_CLIENT_ID,
+      process.env.GOOGLE_ANDROID_CLIENT_ID,
+    ].filter(Boolean);
+    const ticket = await googleOAuthClient.verifyIdToken({
+      idToken,
+      audience: audiences.length > 0 ? audiences : undefined,
+    });
+    const payload = ticket.getPayload();
+    if (!payload?.sub || !payload?.email) {
+      return res.status(401).json({ error: 'Invalid Google ID token payload' });
+    }
+    const email = payload.email.toLowerCase();
+    let user = db.prepare('SELECT * FROM users WHERE google_id = ? OR LOWER(email) = ?').get(payload.sub, email);
+    if (!user) {
+      const userId = `usr-${crypto.randomBytes(8).toString('hex')}`;
+      const memberId = `SSM${Math.floor(100000 + Math.random() * 899999)}`;
+      db.prepare(`
+        INSERT INTO users (id, member_id, full_name, email, google_id, avatar_url, email_verified, verified_badge, plan, status, active)
+        VALUES (?, ?, ?, ?, ?, ?, 1, 1, 'free', 'Active', 1)
+      `).run(userId, memberId, payload.name || email.split('@')[0], email, payload.sub, payload.picture || '');
+      db.prepare('INSERT INTO user_profiles (user_id) VALUES (?)').run(userId);
+      user = db.prepare('SELECT * FROM users WHERE id = ?').get(userId);
+      sendWelcomeEmail(email, user.full_name, memberId).catch(() => {});
+      logAudit(email, 'GOOGLE_REGISTER', memberId, 'Signed up with Google Native SDK');
+    } else {
+      if (!user.active) return res.status(403).json({ error: 'Account deactivated by Admin' });
+      db.prepare('UPDATE users SET google_id = COALESCE(google_id, ?), email_verified = 1 WHERE id = ?').run(payload.sub, user.id);
+      logAudit(email, 'GOOGLE_LOGIN', user.member_id, 'Signed in with Google Native SDK');
+    }
+    const { token } = createSession(user, req, true);
+    res.json({ status: 'success', token, user: buildFullUser(user.id) });
+  } catch (err) {
+    res.status(401).json({ error: `Google token verification failed: ${err.message}` });
   }
 });
 

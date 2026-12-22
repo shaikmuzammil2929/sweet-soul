@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  Alert,
   Animated,
   BackHandler,
   Image,
@@ -17,6 +18,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
 import Constants from 'expo-constants';
+import { GoogleSignin, statusCodes } from '@react-native-google-signin/google-signin';
 import { WebView, WebViewMessageEvent } from 'react-native-webview';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -82,6 +84,63 @@ export default function App() {
   const [expoPushToken, setExpoPushToken] = useState<string | null>(null);
   const [inAppBanner, setInAppBanner] = useState<{ title: string; body: string } | null>(null);
   const lastSyncedJwt = useRef<string | null>(null);
+
+  // 0. Configure Native Google Sign-In once on startup
+  useEffect(() => {
+    if (Platform.OS !== 'web') {
+      GoogleSignin.configure({
+        webClientId:
+          process.env.EXPO_PUBLIC_GOOGLE_CLIENT_ID ||
+          '68030438992-hlo8i737657flbhbvgu14nli7vvag9nb.apps.googleusercontent.com',
+        offlineAccess: true,
+        forceCodeForRefreshToken: true,
+        scopes: ['profile', 'email'],
+      });
+    }
+  }, []);
+
+  const handleNativeGoogleSignIn = async () => {
+    try {
+      await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
+      await GoogleSignin.signOut().catch(() => {});
+      const userInfo = await GoogleSignin.signIn();
+      const idToken = (userInfo as any)?.data?.idToken || (userInfo as any)?.idToken || null;
+      if (!idToken) {
+        Alert.alert('Google Sign-In', 'No ID token received from Google. Please try again.');
+        return;
+      }
+      const res = await fetch(`${API_BASE}/api/user/auth/google-native`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ idToken }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data?.token) {
+        Alert.alert('Google Sign-In Failed', data?.error || 'Could not verify Google account.');
+        return;
+      }
+      if (expoPushToken) {
+        syncPushTokenToBackend(data.token, expoPushToken);
+      }
+      const nextUrl = `${API_BASE}/?app=1&googleToken=${encodeURIComponent(data.token)}`;
+      webViewRef.current?.injectJavaScript(`window.location.href = ${JSON.stringify(nextUrl)}; true;`);
+    } catch (error: any) {
+      if (error?.code === statusCodes.SIGN_IN_CANCELLED) {
+        return;
+      } else if (error?.code === statusCodes.IN_PROGRESS) {
+        return;
+      } else if (error?.code === statusCodes.PLAY_SERVICES_NOT_AVAILABLE) {
+        Alert.alert('Google Play Services', 'Google Play Services is not available or outdated.');
+      } else if (String(error?.code) === '10' || String(error?.message || '').includes('DEVELOPER_ERROR')) {
+        Alert.alert(
+          'Google Sign-In Config (DEVELOPER_ERROR)',
+          'SHA-1 fingerprint or Web Client ID mismatch in Google Cloud Console.'
+        );
+      } else {
+        Alert.alert('Google Sign-In Error', error?.message || 'Unable to sign in with Google.');
+      }
+    }
+  };
 
   // 1. Register Expo Push Notifications & listeners (In-App + External)
   useEffect(() => {
@@ -187,6 +246,8 @@ export default function App() {
         setAppReady(true);
       } else if (msg?.type === 'AUTH_TOKEN' && msg.token && expoPushToken) {
         syncPushTokenToBackend(msg.token, expoPushToken);
+      } else if (msg?.type === 'GOOGLE_SIGNIN_REQUEST') {
+        handleNativeGoogleSignIn();
       }
     } catch {
       // ignore non-JSON messages

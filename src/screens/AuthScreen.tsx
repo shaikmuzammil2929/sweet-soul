@@ -685,7 +685,13 @@ export const AuthScreen: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => {
-                            window.location.href = `/api/user/auth/google-oauth-start${isApp ? '?app=1' : ''}`;
+                            if ((window as any).ReactNativeWebView) {
+                              (window as any).ReactNativeWebView.postMessage(
+                                JSON.stringify({ type: 'GOOGLE_SIGNIN_REQUEST' })
+                              );
+                            } else {
+                              window.location.href = `/api/user/auth/google-oauth-start${isApp ? '?app=1' : ''}`;
+                            }
                           }}
                           className="w-full max-w-[310px] bg-white border border-slate-300 hover:bg-slate-50 text-[#0c1f57] font-bold text-xs py-2.5 px-4 rounded-full shadow-xs flex items-center justify-center gap-2.5"
                         >
