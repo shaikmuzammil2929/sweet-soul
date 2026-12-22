@@ -35,9 +35,9 @@ router.get('/config', (_req, res) => {
   });
 });
 
-// Create Razorpay Order on backend (validates plan + 1M/3M/6M duration server-side)
+// Create Razorpay Order / Hosted Payment Link on backend (validates plan + 1M/3M/6M duration server-side)
 router.post('/create-order', async (req, res) => {
-  const { planId, durationMonths = 1, memberId = 'SS1245689', memberName = 'Member' } = req.body || {};
+  const { planId, durationMonths = 1, memberId = 'SS1245689', memberName = 'Member', email = '', phone = '', hosted = false } = req.body || {};
   const plan = db.prepare('SELECT * FROM subscription_plans WHERE id = ? AND active = 1').get(planId);
   if (!plan || plan.price <= 0) {
     return res.status(400).json({ error: 'Invalid paid subscription plan' });
@@ -56,6 +56,45 @@ router.post('/create-order', async (req, res) => {
 
   try {
     const razorpay = new Razorpay({ key_id: creds.keyId, key_secret: creds.keySecret });
+    const txnId = `txn-${Date.now()}`;
+
+    if (hosted) {
+      const cleanPhone = String(phone || '').replace(/\D/g, '').slice(-10);
+      const pl = await razorpay.paymentLink.create({
+        amount: totalAmount * 100,
+        currency: 'INR',
+        description: `Sweet Souls - ${plan.name} (${durKey} Month${durKey === '1' ? '' : 's'})`,
+        reference_id: txnId,
+        customer: {
+          name: memberName || 'Sweet Souls Member',
+          ...(email ? { email } : {}),
+          ...(cleanPhone.length === 10 ? { contact: `+91${cleanPhone}` } : {}),
+        },
+        notify: { sms: false, email: false },
+        callback_url: 'https://sweetsoulsmatrimony.in/api/payments/payment-link-callback',
+        callback_method: 'get',
+        notes: { txnId, planId: plan.id, durationMonths: durKey, memberId, memberName },
+      });
+
+      db.prepare(`
+        INSERT INTO payment_transactions
+        (id, razorpay_order_id, member_id, member_name, plan_id, amount, currency, status, mode)
+        VALUES (?, ?, ?, ?, ?, ?, 'INR', 'created', ?)
+      `).run(txnId, pl.id, memberId, memberName, plan.id, totalAmount, creds.mode);
+
+      return res.json({
+        transactionId: txnId,
+        orderId: pl.id,
+        paymentLinkUrl: pl.short_url,
+        amount: totalAmount * 100,
+        currency: 'INR',
+        keyId: creds.keyId,
+        mode: creds.mode,
+        planName: `${plan.name} (${durKey} Month${durKey === '1' ? '' : 's'})`,
+        durationMonths: Number(durKey),
+      });
+    }
+
     const order = await razorpay.orders.create({
       amount: totalAmount * 100, // paise
       currency: 'INR',
@@ -63,7 +102,6 @@ router.post('/create-order', async (req, res) => {
       notes: { planId: plan.id, durationMonths: durKey, memberId, memberName },
     });
 
-    const txnId = `txn-${Date.now()}`;
     db.prepare(`
       INSERT INTO payment_transactions
       (id, razorpay_order_id, member_id, member_name, plan_id, amount, currency, status, mode)
@@ -163,6 +201,52 @@ router.post('/callback', express.urlencoded({ extended: true }), (req, res) => {
     return res.redirect('https://sweetsoulsmatrimony.in/?app=1&paymentError=verification_failed');
   }
   res.redirect(`https://sweetsoulsmatrimony.in/?app=1&paymentSuccess=1&plan=${encodeURIComponent(result.transaction?.plan_id || '')}`);
+});
+
+// Razorpay Payment Link Callback (GET) for Android WebView hosted checkout
+router.get('/payment-link-callback', (req, res) => {
+  const {
+    razorpay_payment_id,
+    razorpay_payment_link_id,
+    razorpay_payment_link_reference_id = '',
+    razorpay_payment_link_status,
+    razorpay_signature,
+  } = req.query;
+
+  if (!razorpay_payment_id || !razorpay_payment_link_id || !razorpay_signature || razorpay_payment_link_status !== 'paid') {
+    return res.redirect('https://sweetsoulsmatrimony.in/?app=1&paymentError=cancelled');
+  }
+
+  const creds = getActiveRazorpayCreds();
+  const payload = `${razorpay_payment_link_id}|${razorpay_payment_link_reference_id}|${razorpay_payment_link_status}|${razorpay_payment_id}`;
+  const expected = crypto.createHmac('sha256', creds.keySecret).update(payload).digest('hex');
+
+  if (expected.length !== String(razorpay_signature).length || !crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(String(razorpay_signature)))) {
+    return res.redirect('https://sweetsoulsmatrimony.in/?app=1&paymentError=invalid_signature');
+  }
+
+  db.prepare(`
+    UPDATE payment_transactions
+    SET razorpay_payment_id = ?, razorpay_signature = ?, method = 'Razorpay', status = 'paid', updated_at = datetime('now')
+    WHERE razorpay_order_id = ?
+  `).run(String(razorpay_payment_id), String(razorpay_signature), String(razorpay_payment_link_id));
+
+  const txn = db.prepare('SELECT * FROM payment_transactions WHERE razorpay_order_id = ?').get(String(razorpay_payment_link_id));
+  if (txn?.plan_id && txn?.member_id) {
+    const targetUser = db.prepare('SELECT id FROM users WHERE member_id = ? OR id = ?').get(txn.member_id, txn.member_id);
+    const planRow = db.prepare('SELECT * FROM subscription_plans WHERE id = ?').get(txn.plan_id);
+    db.prepare("UPDATE users SET plan = ?, updated_at = datetime('now') WHERE member_id = ? OR id = ?").run(txn.plan_id, txn.member_id, txn.member_id);
+    if (targetUser && planRow) {
+      db.prepare("UPDATE user_subscriptions SET status = 'expired' WHERE user_id = ? AND status = 'active'").run(targetUser.id);
+      const expiresAt = new Date(Date.now() + (Number(planRow.validity_days) || 90) * 86400000).toISOString();
+      db.prepare(`
+        INSERT INTO user_subscriptions (id, user_id, plan_id, plan_name, price_paid, expires_at, status)
+        VALUES (?, ?, ?, ?, ?, ?, 'active')
+      `).run(`sub-${Date.now()}`, targetUser.id, planRow.id, planRow.name, txn.amount, expiresAt);
+    }
+  }
+  logAudit('payment_gateway', 'PAYMENT_LINK_VERIFIED', String(razorpay_payment_id), `Link=${razorpay_payment_link_id}`);
+  res.redirect(`https://sweetsoulsmatrimony.in/?app=1&paymentSuccess=1&plan=${encodeURIComponent(txn?.plan_id || '')}`);
 });
 
 // Razorpay Webhook with HMAC verification

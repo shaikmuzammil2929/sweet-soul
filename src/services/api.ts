@@ -46,10 +46,19 @@ export const api = {
   getPublicSections: () => request<{ source: string; sections: Record<string, any> }>('/api/sections/public'),
   getPublicPlans: () => request<{ source: string; plans: any[] }>('/api/plans/public'),
   getPaymentConfig: () => request<{ configured: boolean; keyId: string; mode: string }>('/api/payments/config'),
-  createRazorpayOrder: (payload: { planId: string; durationMonths?: number; memberId?: string; memberName?: string }) =>
+  createRazorpayOrder: (payload: {
+    planId: string;
+    durationMonths?: number;
+    memberId?: string;
+    memberName?: string;
+    email?: string;
+    phone?: string;
+    hosted?: boolean;
+  }) =>
     request<{
       transactionId: string;
       orderId: string;
+      paymentLinkUrl?: string;
       amount: number;
       currency: string;
       keyId: string;

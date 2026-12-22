@@ -80,11 +80,12 @@ export const CheckoutScreen: React.FC = () => {
   const accountEmail = billingEmail || currentUser?.email || onboarding.email || 'member@sweetsouls.in';
   const accountPhone = billingPhone || currentUser?.phone || onboarding.phone || '9840123456';
 
-  // Background pre-warm Razorpay order so clicking Proceed to Pay opens instantly
+  // Background pre-warm Razorpay order/payment-link so clicking Proceed to Pay opens instantly
+  const isAppEnv = typeof window !== 'undefined' && (window.location.search.includes('app=1') || Boolean((window as any).ReactNativeWebView));
   const prefetchedOrderRef = useRef<{ key: string; order: any } | null>(null);
   useEffect(() => {
     if (!plan?.id || plan.id === 'free') return;
-    const cacheKey = `${plan.id}:${checkoutDurationMonths}:${accountId}`;
+    const cacheKey = `${plan.id}:${checkoutDurationMonths}:${accountId}:${isAppEnv ? 'app' : 'web'}`;
     if (prefetchedOrderRef.current?.key === cacheKey) return;
     let cancelled = false;
     api
@@ -93,6 +94,9 @@ export const CheckoutScreen: React.FC = () => {
         durationMonths: checkoutDurationMonths,
         memberId: accountId,
         memberName: accountName,
+        email: accountEmail,
+        phone: accountPhone,
+        hosted: isAppEnv,
       })
       .then((order) => {
         if (!cancelled) prefetchedOrderRef.current = { key: cacheKey, order };
@@ -101,7 +105,7 @@ export const CheckoutScreen: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, [plan?.id, checkoutDurationMonths, accountId, accountName]);
+  }, [plan?.id, checkoutDurationMonths, accountId, accountName, accountEmail, accountPhone, isAppEnv]);
 
   const handlePayNow = async () => {
     if (processing) return; // Prevent duplicate payment submission
@@ -113,7 +117,7 @@ export const CheckoutScreen: React.FC = () => {
     setProcessing(true);
     setErrorMsg('');
     try {
-      const cacheKey = `${plan.id}:${checkoutDurationMonths}:${accountId}`;
+      const cacheKey = `${plan.id}:${checkoutDurationMonths}:${accountId}:${isAppEnv ? 'app' : 'web'}`;
       const cached = prefetchedOrderRef.current?.key === cacheKey ? prefetchedOrderRef.current.order : null;
       const order =
         cached ||
@@ -122,8 +126,17 @@ export const CheckoutScreen: React.FC = () => {
           durationMonths: checkoutDurationMonths,
           memberId: accountId,
           memberName: accountName,
+          email: accountEmail,
+          phone: accountPhone,
+          hosted: isAppEnv,
         }));
       prefetchedOrderRef.current = null;
+
+      // Inside Android WebView app, navigate directly to Razorpay Hosted Payment Link (avoids checkout.js spinner hang)
+      if (order.paymentLinkUrl) {
+        window.location.href = order.paymentLinkUrl;
+        return;
+      }
 
       if (!window.Razorpay) {
         await new Promise<void>((resolve, reject) => {
