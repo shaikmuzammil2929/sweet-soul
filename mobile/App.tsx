@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   Alert,
   Animated,
+  AppState,
   BackHandler,
   Image,
   Linking,
@@ -200,6 +201,18 @@ export default function App() {
     return () => sub.remove();
   }, []);
 
+  // 2.6 Refresh WebView user/subscription when returning from external UPI / Razorpay browser
+  const openedExternalPayment = useRef(false);
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'active' && openedExternalPayment.current) {
+        openedExternalPayment.current = false;
+        webViewRef.current?.injectJavaScript(`window.location.href = '${API_BASE}/?app=1'; true;`);
+      }
+    });
+    return () => sub.remove();
+  }, []);
+
   // 3. Bridge JWT from WebView -> Register Expo Push Token on shared backend
   const syncPushTokenToBackend = async (jwtToken: string, pushToken: string) => {
     if (!jwtToken || !pushToken || lastSyncedJwt.current === `${jwtToken}:${pushToken}`) return;
@@ -333,6 +346,7 @@ export default function App() {
             javaScriptCanOpenWindowsAutomatically
             domStorageEnabled
             cacheEnabled
+            cacheMode="LOAD_NO_CACHE"
             androidLayerType="hardware"
             mixedContentMode="compatibility"
             allowsBackForwardNavigationGestures
@@ -352,6 +366,11 @@ export default function App() {
             onNavigationStateChange={(navState) => setCanGoBack(navState.canGoBack)}
             onShouldStartLoadWithRequest={(req) => {
               const url = req.url || '';
+              if (url.startsWith('https://rzp.io/') || url.startsWith('https://pages.razorpay.com/')) {
+                openedExternalPayment.current = true;
+                Linking.openURL(url).catch(() => {});
+                return false;
+              }
               if (url.startsWith('intent://')) {
                 const schemeMatch = url.match(/scheme=([^;]+)/);
                 const fallbackMatch = url.match(/S\.browser_fallback_url=([^;]+)/);
