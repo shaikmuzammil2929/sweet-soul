@@ -535,7 +535,7 @@ export const OnboardingScreen: React.FC = () => {
             <div>
               <label className="text-[11px] font-bold text-[#0c1f57]/75 block mb-1.5">Drinking Habit</label>
               <div className="flex flex-wrap gap-2">
-                {(['Non-Alcoholic', 'Alcoholic'] as const).map((habit) => (
+                {(['Non-Alcoholic', 'Occasionally', 'Alcoholic'] as const).map((habit) => (
                   <button
                     key={habit}
                     type="button"

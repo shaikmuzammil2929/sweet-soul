@@ -913,6 +913,7 @@ export const MyProfileScreen: React.FC = () => {
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 font-bold"
                   >
                     <option value="Non-Alcoholic">Non-Alcoholic</option>
+                    <option value="Occasionally">Occasionally</option>
                     <option value="Alcoholic">Alcoholic</option>
                   </select>
                 </div>

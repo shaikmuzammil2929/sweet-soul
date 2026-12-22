@@ -268,7 +268,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     tagline: 'Find Your Perfect Life Partner',
     admin_email: 'sweetsoulsmatrimony69@gmail.com',
     support_email: 'sweetsoulsmatrimony69@gmail.com',
-    contact_number: '81215 89725',
+    contact_number: '7989133869',
     contact_address: 'Hyderabad, Telangana, India',
     announcement_bar_text: '✨ Grand Launch Offer: First 10 Couples Get a 22K Gold Coin Welcome Gift! ✨',
     announcement_bar_enabled: 1,

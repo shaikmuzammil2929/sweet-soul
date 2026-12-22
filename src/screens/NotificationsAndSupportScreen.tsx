@@ -97,7 +97,7 @@ export const SupportScreen: React.FC = () => {
     setMessage('');
   };
 
-  const cleanPhone = (platformSettings.contact_number || '81215 89725').replace(/\D/g, '');
+  const cleanPhone = (platformSettings.contact_number || '7989133869').replace(/\D/g, '');
   const waPhone = cleanPhone.startsWith('91') ? cleanPhone : `91${cleanPhone}`;
 
   return (
