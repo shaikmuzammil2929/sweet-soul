@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   AlertCircle,
   ArrowRight,
@@ -80,6 +80,29 @@ export const CheckoutScreen: React.FC = () => {
   const accountEmail = billingEmail || currentUser?.email || onboarding.email || 'member@sweetsouls.in';
   const accountPhone = billingPhone || currentUser?.phone || onboarding.phone || '9840123456';
 
+  // Background pre-warm Razorpay order so clicking Proceed to Pay opens instantly
+  const prefetchedOrderRef = useRef<{ key: string; order: any } | null>(null);
+  useEffect(() => {
+    if (!plan?.id || plan.id === 'free') return;
+    const cacheKey = `${plan.id}:${checkoutDurationMonths}:${accountId}`;
+    if (prefetchedOrderRef.current?.key === cacheKey) return;
+    let cancelled = false;
+    api
+      .createRazorpayOrder({
+        planId: plan.id,
+        durationMonths: checkoutDurationMonths,
+        memberId: accountId,
+        memberName: accountName,
+      })
+      .then((order) => {
+        if (!cancelled) prefetchedOrderRef.current = { key: cacheKey, order };
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [plan?.id, checkoutDurationMonths, accountId, accountName]);
+
   const handlePayNow = async () => {
     if (processing) return; // Prevent duplicate payment submission
     if (!agreed) {
@@ -90,12 +113,17 @@ export const CheckoutScreen: React.FC = () => {
     setProcessing(true);
     setErrorMsg('');
     try {
-      const order = await api.createRazorpayOrder({
-        planId: plan.id,
-        durationMonths: checkoutDurationMonths,
-        memberId: accountId,
-        memberName: accountName,
-      });
+      const cacheKey = `${plan.id}:${checkoutDurationMonths}:${accountId}`;
+      const cached = prefetchedOrderRef.current?.key === cacheKey ? prefetchedOrderRef.current.order : null;
+      const order =
+        cached ||
+        (await api.createRazorpayOrder({
+          planId: plan.id,
+          durationMonths: checkoutDurationMonths,
+          memberId: accountId,
+          memberName: accountName,
+        }));
+      prefetchedOrderRef.current = null;
 
       if (!window.Razorpay) {
         throw new Error('Razorpay Checkout script not loaded. Please check your connection.');

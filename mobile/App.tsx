@@ -357,7 +357,12 @@ export default function App() {
                 url.startsWith('mailto:') ||
                 url.startsWith('whatsapp:') ||
                 url.startsWith('upi:') ||
-                url.startsWith('intent:')
+                url.startsWith('intent:') ||
+                url.startsWith('tez:') ||
+                url.startsWith('phonepe:') ||
+                url.startsWith('paytmmp:') ||
+                url.startsWith('gpay:') ||
+                url.startsWith('bhim:')
               ) {
                 Linking.openURL(url).catch(() => {});
                 return false;
