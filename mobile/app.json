@@ -1,8 +1,8 @@
 {
   "expo": {
     "name": "Sweet Souls Matrimony",
-    "slug": "sweet-souls-matrimony",
-    "owner": "sweet-soul",
+    "slug": "sweetsoul01",
+    "owner": "sweet-soul01s-team",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -52,11 +52,6 @@
         }
       ],
       "expo-asset"
-    ],
-    "extra": {
-      "eas": {
-        "projectId": "1401e014-238b-4fcf-a939-c12dc6f1e01f"
-      }
-    }
+    ]
   }
 }
