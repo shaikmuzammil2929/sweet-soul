@@ -53,6 +53,11 @@
       ],
       "expo-asset",
       "@react-native-google-signin/google-signin"
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "c9b14708-87eb-4a94-82d2-4672125d3117"
+      }
+    }
   }
 }
