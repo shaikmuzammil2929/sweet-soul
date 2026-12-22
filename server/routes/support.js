@@ -182,11 +182,18 @@ router.post('/complaints', requireUser, upload.array('attachments', 4), async (r
   const custPhone = contactInfo?.trim() || req.user.phone || '';
   const custEmail = req.user.email || '';
 
-  db.prepare(`
-    INSERT INTO support_tickets
-    (id, user_id, member_id, customer_name, customer_phone, customer_email, category, subject, message, order_id, status, updated_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Submitted', datetime('now'))
-  `).run(id, req.user.id, req.user.member_id || '', custName, custPhone, custEmail, category, subject.trim(), message.trim(), orderId.trim());
+  const ticketCols = new Set(db.prepare('PRAGMA table_info(support_tickets)').all().map((c) => c.name));
+  const cols = ['id', 'user_id', 'member_id', 'customer_name', 'customer_phone', 'customer_email', 'category', 'subject', 'message', 'order_id', 'status', 'updated_at'];
+  const vals = [id, req.user.id, req.user.member_id || '', custName, custPhone, custEmail, category, subject.trim(), message.trim(), orderId.trim(), 'Submitted'];
+  if (ticketCols.has('member_name')) { cols.push('member_name'); vals.push(custName); }
+  if (ticketCols.has('email')) { cols.push('email'); vals.push(custEmail); }
+  if (ticketCols.has('phone')) { cols.push('phone'); vals.push(custPhone); }
+  if (ticketCols.has('messages_json')) {
+    cols.push('messages_json');
+    vals.push(JSON.stringify([{ sender: 'customer', text: message.trim(), timestamp: new Date().toISOString() }]));
+  }
+  const placeholders = cols.map((c) => (c === 'updated_at' ? "datetime('now')" : '?')).join(', ');
+  db.prepare(`INSERT INTO support_tickets (${cols.join(', ')}) VALUES (${placeholders})`).run(...vals);
 
   db.prepare(`
     INSERT INTO support_status_history (id, ticket_id, old_status, new_status, changed_by, reason)
