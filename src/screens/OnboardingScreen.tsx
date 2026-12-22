@@ -195,11 +195,13 @@ export const OnboardingScreen: React.FC = () => {
   const [customProfession, setCustomProfession] = useState('');
   const [showWelcomePopup, setShowWelcomePopup] = useState(false);
 
-  // Step 7 Hobbies & Eating Habit (before Photo Upload)
+  // Step 7 Hobbies & Food / Habits (before Photo Upload)
   const [activeInterestTab, setActiveInterestTab] = useState('Hobbies & Interests');
   const [selectedInterests, setSelectedInterests] = useState<string[]>(onboarding.interests || []);
   const [showAllChips, setShowAllChips] = useState(false);
   const [customHobby, setCustomHobby] = useState('');
+  const [drinkingHabit, setDrinkingHabit] = useState('Non-Alcoholic');
+  const [smokingHabit, setSmokingHabit] = useState('Non-Smoker');
 
   // Step 8 Multi-Photo Upload
   const fileRef = useRef<HTMLInputElement | null>(null);
@@ -251,6 +253,8 @@ export const OnboardingScreen: React.FC = () => {
         siblings: siblingsInfo,
         familyNotes,
         diet: onboarding.diet,
+        drinkingHabit,
+        smokingHabit,
         aboutMe: onboarding.aboutMe,
         preferences: {
           interests: selectedInterests,
@@ -358,6 +362,8 @@ export const OnboardingScreen: React.FC = () => {
       disabilityDetails,
       disabilityVisible,
       familyChildrenStatus,
+      drinkingHabit,
+      smokingHabit,
     });
     setSaving(false);
     setShowWelcomePopup(true);
@@ -498,28 +504,72 @@ export const OnboardingScreen: React.FC = () => {
             </div>
           </div>
 
-          <div className="bg-white rounded-3xl p-4 border border-pink-100 shadow-xs space-y-3">
+          <div className="bg-white rounded-3xl p-4 border border-pink-100 shadow-xs space-y-4">
             <div className="flex items-center gap-2.5">
               <div className="w-9 h-9 rounded-full bg-pink-50 text-[#ec0075] flex items-center justify-center">
                 <Utensils className="w-4 h-4" />
               </div>
-              <h2 className="text-sm font-extrabold text-[#0c1f57]">Select eating habit</h2>
+              <h2 className="text-sm font-extrabold text-[#0c1f57]">Food &amp; Habits</h2>
             </div>
-            <div className="flex flex-wrap gap-2">
-              {(['Vegetarian', 'Non-Vegetarian', 'Eggetarian'] as const).map((habit) => (
-                <button
-                  key={habit}
-                  type="button"
-                  onClick={() => updateOnboarding({ diet: habit })}
-                  className={`px-4 py-2 rounded-full text-xs font-extrabold border transition ${
-                    onboarding.diet === habit
-                      ? 'bg-sweet-btn text-white border-transparent shadow-sm'
-                      : 'bg-white text-[#0c1f57] border-pink-200'
-                  }`}
-                >
-                  {habit}
-                </button>
-              ))}
+
+            <div>
+              <label className="text-[11px] font-bold text-[#0c1f57]/75 block mb-1.5">Eating Habit</label>
+              <div className="flex flex-wrap gap-2">
+                {(['Vegetarian', 'Non-Vegetarian', 'Eggetarian'] as const).map((habit) => (
+                  <button
+                    key={habit}
+                    type="button"
+                    onClick={() => updateOnboarding({ diet: habit })}
+                    className={`px-4 py-2 rounded-full text-xs font-extrabold border transition ${
+                      onboarding.diet === habit
+                        ? 'bg-sweet-btn text-white border-transparent shadow-sm'
+                        : 'bg-white text-[#0c1f57] border-pink-200'
+                    }`}
+                  >
+                    {habit}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <label className="text-[11px] font-bold text-[#0c1f57]/75 block mb-1.5">Drinking Habit</label>
+              <div className="flex flex-wrap gap-2">
+                {(['Non-Alcoholic', 'Alcoholic'] as const).map((habit) => (
+                  <button
+                    key={habit}
+                    type="button"
+                    onClick={() => setDrinkingHabit(habit)}
+                    className={`px-4 py-2 rounded-full text-xs font-extrabold border transition ${
+                      drinkingHabit === habit
+                        ? 'bg-sweet-btn text-white border-transparent shadow-sm'
+                        : 'bg-white text-[#0c1f57] border-pink-200'
+                    }`}
+                  >
+                    {habit}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <label className="text-[11px] font-bold text-[#0c1f57]/75 block mb-1.5">Smoking Habit</label>
+              <div className="flex flex-wrap gap-2">
+                {(['Non-Smoker', 'Smoker'] as const).map((habit) => (
+                  <button
+                    key={habit}
+                    type="button"
+                    onClick={() => setSmokingHabit(habit)}
+                    className={`px-4 py-2 rounded-full text-xs font-extrabold border transition ${
+                      smokingHabit === habit
+                        ? 'bg-sweet-btn text-white border-transparent shadow-sm'
+                        : 'bg-white text-[#0c1f57] border-pink-200'
+                    }`}
+                  >
+                    {habit}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
         </div>

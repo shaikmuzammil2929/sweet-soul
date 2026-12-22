@@ -108,6 +108,8 @@ export function buildFullUser(userId) {
         return user.avatar_url ? [user.avatar_url] : [];
       })(),
       diet: profile.diet || 'Vegetarian',
+      smokingHabit: profile.smoking_habit || 'Non-Smoker',
+      drinkingHabit: profile.drinking_habit || 'Non-Alcoholic',
       disability: profile.disability || 'No disability',
       disabilityDetails: profile.disability_details || '',
       disabilityVisible: profile.disability_visible !== 0,

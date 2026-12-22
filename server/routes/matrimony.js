@@ -80,8 +80,8 @@ function mapDbUserToMemberProfile(row) {
     motherOccupation: row.mother_occupation || '',
     siblings: row.siblings || '',
     diet: row.diet || 'Vegetarian',
-    smoking: 'Non-Smoker',
-    drinking: 'Non-Drinker',
+    smoking: row.smoking_habit || 'Non-Smoker',
+    drinking: row.drinking_habit || 'Non-Alcoholic',
     hobbies: (() => {
       try {
         const h = JSON.parse(row.hobbies_json || '[]');
@@ -141,7 +141,7 @@ router.get('/matches', (req, res) => {
              p.mother_tongue, p.religion, p.caste, p.subcaste, p.willing_any_caste,
              p.show_in_recent, p.profile_visible, p.city, p.state, p.country,
              p.education, p.occupation, p.annual_income, p.father_occupation,
-             p.mother_occupation, p.siblings, p.family_type, p.diet, p.about_me, p.preferences_json
+             p.mother_occupation, p.siblings, p.family_type, p.diet, p.smoking_habit, p.drinking_habit, p.about_me, p.preferences_json
       FROM users u
       JOIN user_profiles p ON u.id = p.user_id
       WHERE u.active = 1 AND COALESCE(p.profile_visible, 1) = 1
@@ -221,7 +221,7 @@ router.get('/sync', (req, res) => {
            p.mother_tongue, p.religion, p.caste, p.subcaste, p.willing_any_caste,
            p.show_in_recent, p.profile_visible, p.city, p.state, p.country,
            p.education, p.occupation, p.annual_income, p.father_occupation,
-           p.mother_occupation, p.siblings, p.family_type, p.diet, p.about_me,
+           p.mother_occupation, p.siblings, p.family_type, p.diet, p.smoking_habit, p.drinking_habit, p.about_me,
            p.hobbies_json, p.interests_json, p.preferences_json
     FROM users u
     JOIN user_profiles p ON u.id = p.user_id

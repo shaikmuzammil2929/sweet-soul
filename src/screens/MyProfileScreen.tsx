@@ -100,6 +100,9 @@ export const MyProfileScreen: React.FC = () => {
     disability: currentUser?.profile?.disability || 'No disability',
     disabilityDetails: currentUser?.profile?.disabilityDetails || '',
     disabilityVisible: currentUser?.profile?.disabilityVisible !== false,
+    diet: currentUser?.profile?.diet || onboarding.diet || 'Vegetarian',
+    drinkingHabit: currentUser?.profile?.drinkingHabit || 'Non-Alcoholic',
+    smokingHabit: currentUser?.profile?.smokingHabit || 'Non-Smoker',
     hobbies: (currentUser?.profile?.interests || currentUser?.profile?.hobbies || onboarding.interests || []) as string[],
     aboutMe: currentUser?.profile?.aboutMe || onboarding.aboutMe || '',
   });
@@ -195,6 +198,9 @@ export const MyProfileScreen: React.FC = () => {
           disability: editForm.disability,
           disabilityDetails: editForm.disabilityDetails,
           disabilityVisible: editForm.disabilityVisible,
+          diet: editForm.diet,
+          drinkingHabit: editForm.drinkingHabit,
+          smokingHabit: editForm.smokingHabit,
           interests: editForm.hobbies,
           hobbies: editForm.hobbies,
           aboutMe: editForm.aboutMe,
@@ -454,6 +460,9 @@ export const MyProfileScreen: React.FC = () => {
                     disability: currentUser?.profile?.disability || 'No disability',
                     disabilityDetails: currentUser?.profile?.disabilityDetails || '',
                     disabilityVisible: currentUser?.profile?.disabilityVisible !== false,
+                    diet: currentUser?.profile?.diet || onboarding.diet || 'Vegetarian',
+                    drinkingHabit: currentUser?.profile?.drinkingHabit || 'Non-Alcoholic',
+                    smokingHabit: currentUser?.profile?.smokingHabit || 'Non-Smoker',
                     hobbies: (currentUser?.profile?.interests || currentUser?.profile?.hobbies || onboarding.interests || []) as string[],
                     aboutMe: currentUser?.profile?.aboutMe || onboarding.aboutMe || '',
                   });
@@ -881,6 +890,42 @@ export const MyProfileScreen: React.FC = () => {
                   >
                     Add
                   </button>
+                </div>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
+                <div className="space-y-1">
+                  <label className="text-[10px] font-bold text-slate-500">Eating Habit</label>
+                  <select
+                    value={editForm.diet}
+                    onChange={(e) => setEditForm({ ...editForm, diet: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 font-bold"
+                  >
+                    <option value="Vegetarian">Vegetarian</option>
+                    <option value="Non-Vegetarian">Non-Vegetarian</option>
+                    <option value="Eggetarian">Eggetarian</option>
+                  </select>
+                </div>
+                <div className="space-y-1">
+                  <label className="text-[10px] font-bold text-slate-500">Drinking Habit</label>
+                  <select
+                    value={editForm.drinkingHabit}
+                    onChange={(e) => setEditForm({ ...editForm, drinkingHabit: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 font-bold"
+                  >
+                    <option value="Non-Alcoholic">Non-Alcoholic</option>
+                    <option value="Alcoholic">Alcoholic</option>
+                  </select>
+                </div>
+                <div className="space-y-1">
+                  <label className="text-[10px] font-bold text-slate-500">Smoking Habit</label>
+                  <select
+                    value={editForm.smokingHabit}
+                    onChange={(e) => setEditForm({ ...editForm, smokingHabit: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 font-bold"
+                  >
+                    <option value="Non-Smoker">Non-Smoker</option>
+                    <option value="Smoker">Smoker</option>
+                  </select>
                 </div>
               </div>
               <textarea rows={2} placeholder="About Me" value={editForm.aboutMe} onChange={(e) => setEditForm({ ...editForm, aboutMe: e.target.value })} className="w-full px-3 py-2 rounded-xl border border-slate-200 font-semibold resize-none" />

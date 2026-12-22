@@ -67,7 +67,7 @@ router.put('/profile', requireUser, (req, res) => {
       city = ?, state = ?, country = ?,
       education = ?, college = ?, organization = ?, occupation = ?, annual_income = ?,
       father_occupation = ?, mother_occupation = ?, siblings = ?, family_type = ?, family_children_status = ?, family_notes = ?,
-      diet = ?, disability = ?, disability_details = ?, disability_visible = ?, about_me = ?, hobbies_json = ?, interests_json = ?, preferences_json = ?, privacy_json = ?, notification_prefs_json = ?,
+      diet = ?, smoking_habit = ?, drinking_habit = ?, disability = ?, disability_details = ?, disability_visible = ?, about_me = ?, hobbies_json = ?, interests_json = ?, preferences_json = ?, privacy_json = ?, notification_prefs_json = ?,
       updated_at = datetime('now')
     WHERE user_id = ?
   `).run(
@@ -99,6 +99,8 @@ router.put('/profile', requireUser, (req, res) => {
     p.familyChildrenStatus ?? cur.family_children_status ?? 'No Children',
     p.familyNotes ?? cur.family_notes ?? '',
     p.diet ?? cur.diet ?? 'Vegetarian',
+    p.smokingHabit ?? p.smoking ?? cur.smoking_habit ?? 'Non-Smoker',
+    p.drinkingHabit ?? p.drinking ?? cur.drinking_habit ?? 'Non-Alcoholic',
     p.disability ?? cur.disability ?? 'No disability',
     p.disabilityDetails ?? cur.disability_details ?? '',
     p.disabilityVisible !== undefined ? (p.disabilityVisible ? 1 : 0) : (cur.disability_visible ?? 1),
