@@ -176,6 +176,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const hasReset = new URLSearchParams(window.location.search).get('resetToken');
     if (hasReset) return 'auth';
     if (path.startsWith('/admin') || path.startsWith('/staff')) return 'admin';
+    if (path.startsWith('/privacy') || path.startsWith('/terms')) return 'static-page';
     if (path.startsWith('/login') || path.startsWith('/register')) return 'auth';
     if (path.startsWith('/home')) return getUserToken() ? 'home' : 'auth';
     if (path.startsWith('/matches')) return getUserToken() ? 'matches' : 'auth';
@@ -195,7 +196,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [history, setHistory] = useState<ScreenName[]>([]);
   const [selectedProfileId, setSelectedProfileId] = useState<string>('');
   const [selectedChatId, setSelectedChatId] = useState<string>('');
-  const [staticSlug, setStaticSlug] = useState<string>('about');
+  const [staticSlug, setStaticSlug] = useState<string>(() => {
+    if (typeof window !== 'undefined') {
+      const p = window.location.pathname.toLowerCase();
+      if (p.startsWith('/privacy')) return 'privacy';
+      if (p.startsWith('/terms')) return 'terms';
+    }
+    return 'about';
+  });
   const [drawerOpen, setDrawerOpen] = useState(false);
 
   const [isAuthenticated, setIsAuthenticated] = useState(false);
