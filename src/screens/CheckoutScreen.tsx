@@ -126,7 +126,13 @@ export const CheckoutScreen: React.FC = () => {
       prefetchedOrderRef.current = null;
 
       if (!window.Razorpay) {
-        throw new Error('Razorpay Checkout script not loaded. Please check your connection.');
+        await new Promise<void>((resolve, reject) => {
+          const s = document.createElement('script');
+          s.src = 'https://checkout.razorpay.com/v1/checkout.js';
+          s.onload = () => resolve();
+          s.onerror = () => reject(new Error('Razorpay Checkout script failed to load.'));
+          document.head.appendChild(s);
+        });
       }
 
       const isUpiPreferred = ['upi', 'gpay', 'phonepe', 'paytm'].includes(selectedTile);
@@ -202,6 +208,8 @@ export const CheckoutScreen: React.FC = () => {
       });
 
       rzp.open();
+      // Reset button spinner once Razorpay modal is handed off so WebView back/UPI switch never leaves button stuck
+      setTimeout(() => setProcessing(false), 1200);
     } catch (err: any) {
       setProcessing(false);
       setErrorMsg(err.message || 'Unable to initiate payment');
