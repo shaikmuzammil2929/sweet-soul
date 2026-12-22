@@ -93,11 +93,16 @@ ensureTicketCol('member_id', "TEXT DEFAULT ''");
 ensureTicketCol('customer_name', "TEXT DEFAULT ''");
 ensureTicketCol('customer_phone', "TEXT DEFAULT ''");
 ensureTicketCol('customer_email', "TEXT DEFAULT ''");
+ensureTicketCol('category', "TEXT NOT NULL DEFAULT 'General'");
+ensureTicketCol('subject', "TEXT NOT NULL DEFAULT ''");
+ensureTicketCol('message', "TEXT NOT NULL DEFAULT ''");
 ensureTicketCol('order_id', "TEXT DEFAULT ''");
+ensureTicketCol('status', "TEXT NOT NULL DEFAULT 'Submitted'");
 ensureTicketCol('priority', "TEXT NOT NULL DEFAULT 'Normal'");
 ensureTicketCol('assigned_to', "TEXT DEFAULT ''");
 ensureTicketCol('reply', "TEXT DEFAULT ''");
 ensureTicketCol('reopen_reason', "TEXT DEFAULT ''");
+ensureTicketCol('created_at', "TEXT NOT NULL DEFAULT ''");
 ensureTicketCol('updated_at', "TEXT NOT NULL DEFAULT ''");
 
 async function uploadAttachmentToS3OrBase64(file, ticketId) {
