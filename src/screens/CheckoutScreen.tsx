@@ -135,6 +135,7 @@ export const CheckoutScreen: React.FC = () => {
         });
       }
 
+      const isApp = typeof window !== 'undefined' && (window.location.search.includes('app=1') || Boolean((window as any).ReactNativeWebView));
       const isUpiPreferred = ['upi', 'gpay', 'phonepe', 'paytm'].includes(selectedTile);
       const rzp = new window.Razorpay({
         key: order.keyId,
@@ -143,6 +144,12 @@ export const CheckoutScreen: React.FC = () => {
         name: 'Sweet Souls Matrimony',
         description: `${plan.name} (${durationLabel})`,
         order_id: order.orderId,
+        ...(isApp
+          ? {
+              redirect: true,
+              callback_url: 'https://sweetsoulsmatrimony.in/api/payments/callback',
+            }
+          : {}),
         prefill: {
           name: accountName,
           email: accountEmail,

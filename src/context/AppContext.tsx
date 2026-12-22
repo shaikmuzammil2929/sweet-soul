@@ -421,6 +421,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         const nextUrl = params.toString() ? `${window.location.pathname}?${params.toString()}` : window.location.pathname;
         window.history.replaceState({}, '', nextUrl);
       }
+      if (params.get('paymentSuccess') === '1') {
+        params.delete('paymentSuccess');
+        params.delete('plan');
+        const nextUrl = params.toString() ? `${window.location.pathname}?${params.toString()}` : window.location.pathname;
+        window.history.replaceState({}, '', nextUrl);
+        setTimeout(() => showToast('Payment verified! Your membership plan is now active.'), 600);
+      }
+      if (params.get('paymentError')) {
+        params.delete('paymentError');
+        const nextUrl = params.toString() ? `${window.location.pathname}?${params.toString()}` : window.location.pathname;
+        window.history.replaceState({}, '', nextUrl);
+        setTimeout(() => showToast('Payment was cancelled or could not be verified.'), 600);
+      }
     }
     refreshPublicConfig();
     refreshCurrentUser();

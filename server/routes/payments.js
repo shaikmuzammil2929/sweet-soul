@@ -85,13 +85,7 @@ router.post('/create-order', async (req, res) => {
   }
 });
 
-// Verify Razorpay Payment Signature on backend
-router.post('/verify', (req, res) => {
-  const { razorpay_order_id, razorpay_payment_id, razorpay_signature, method = 'Razorpay' } = req.body || {};
-  if (!razorpay_order_id || !razorpay_payment_id || !razorpay_signature) {
-    return res.status(400).json({ error: 'Missing Razorpay verification fields' });
-  }
-
+function verifyAndActivatePayment({ razorpay_order_id, razorpay_payment_id, razorpay_signature, method = 'Razorpay' }) {
   const creds = getActiveRazorpayCreds();
   const expected = crypto
     .createHmac('sha256', creds.keySecret)
@@ -107,12 +101,12 @@ router.post('/verify', (req, res) => {
       UPDATE payment_transactions SET status = 'failed', updated_at = datetime('now')
       WHERE razorpay_order_id = ?
     `).run(razorpay_order_id);
-    return res.status(400).json({ verified: false, error: 'Invalid payment signature' });
+    return { verified: false, error: 'Invalid payment signature' };
   }
 
   const existingTxn = db.prepare('SELECT * FROM payment_transactions WHERE razorpay_order_id = ?').get(razorpay_order_id);
   if (existingTxn?.status === 'paid') {
-    return res.json({ verified: true, duplicate: true, transaction: existingTxn });
+    return { verified: true, duplicate: true, transaction: existingTxn };
   }
 
   db.prepare(`
@@ -144,7 +138,31 @@ router.post('/verify', (req, res) => {
     }
   }
   logAudit('payment_gateway', 'PAYMENT_VERIFIED', razorpay_payment_id, `Order=${razorpay_order_id}`);
-  res.json({ verified: true, transaction: txn });
+  return { verified: true, transaction: txn };
+}
+
+// Verify Razorpay Payment Signature on backend
+router.post('/verify', (req, res) => {
+  const { razorpay_order_id, razorpay_payment_id, razorpay_signature, method = 'Razorpay' } = req.body || {};
+  if (!razorpay_order_id || !razorpay_payment_id || !razorpay_signature) {
+    return res.status(400).json({ error: 'Missing Razorpay verification fields' });
+  }
+  const result = verifyAndActivatePayment({ razorpay_order_id, razorpay_payment_id, razorpay_signature, method });
+  if (!result.verified) return res.status(400).json(result);
+  res.json(result);
+});
+
+// Razorpay Hosted Redirect Callback (eliminates iframe spinner hang in Android WebView)
+router.post('/callback', express.urlencoded({ extended: true }), (req, res) => {
+  const { razorpay_order_id, razorpay_payment_id, razorpay_signature } = req.body || {};
+  if (!razorpay_order_id || !razorpay_payment_id || !razorpay_signature) {
+    return res.redirect('https://sweetsoulsmatrimony.in/?app=1&paymentError=cancelled');
+  }
+  const result = verifyAndActivatePayment({ razorpay_order_id, razorpay_payment_id, razorpay_signature, method: 'Razorpay' });
+  if (!result.verified) {
+    return res.redirect('https://sweetsoulsmatrimony.in/?app=1&paymentError=verification_failed');
+  }
+  res.redirect(`https://sweetsoulsmatrimony.in/?app=1&paymentSuccess=1&plan=${encodeURIComponent(result.transaction?.plan_id || '')}`);
 });
 
 // Razorpay Webhook with HMAC verification
