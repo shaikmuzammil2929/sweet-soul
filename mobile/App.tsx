@@ -352,12 +352,23 @@ export default function App() {
             onNavigationStateChange={(navState) => setCanGoBack(navState.canGoBack)}
             onShouldStartLoadWithRequest={(req) => {
               const url = req.url || '';
+              if (url.startsWith('intent://')) {
+                const schemeMatch = url.match(/scheme=([^;]+)/);
+                const fallbackMatch = url.match(/S\.browser_fallback_url=([^;]+)/);
+                const scheme = schemeMatch ? schemeMatch[1] : 'upi';
+                const cleanUrl = `${scheme}://${url.slice('intent://'.length).split('#Intent;')[0]}`;
+                Linking.openURL(cleanUrl).catch(() => {
+                  if (fallbackMatch?.[1]) {
+                    Linking.openURL(decodeURIComponent(fallbackMatch[1])).catch(() => {});
+                  }
+                });
+                return false;
+              }
               if (
                 url.startsWith('tel:') ||
                 url.startsWith('mailto:') ||
                 url.startsWith('whatsapp:') ||
                 url.startsWith('upi:') ||
-                url.startsWith('intent:') ||
                 url.startsWith('tez:') ||
                 url.startsWith('phonepe:') ||
                 url.startsWith('paytmmp:') ||

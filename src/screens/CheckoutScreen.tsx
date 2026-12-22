@@ -154,8 +154,8 @@ export const CheckoutScreen: React.FC = () => {
                 display: {
                   blocks: {
                     upi: {
-                      name: 'Pay via UPI / QR Code',
-                      instruments: [{ method: 'upi' }],
+                      name: 'Pay via UPI ID / QR Code',
+                      instruments: [{ method: 'upi', flows: ['collect', 'qr'] }],
                     },
                   },
                   sequence: ['block.upi'],
