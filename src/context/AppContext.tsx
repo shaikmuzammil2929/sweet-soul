@@ -185,7 +185,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (path.startsWith('/profile')) return getUserToken() ? 'my-profile' : 'auth';
     if (path.startsWith('/plans') || path.startsWith('/subscriptions')) return getUserToken() ? 'subscriptions' : 'auth';
     if (path.startsWith('/support')) return getUserToken() ? 'support' : 'auth';
-    return getUserToken() ? 'home' : 'auth';
+    return 'splash';
   };
   const initialResetToken =
     typeof window !== 'undefined'
@@ -364,7 +364,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setIsAuthenticated(true);
         const hasReset = typeof window !== 'undefined' && window.location.search.includes('resetToken');
         if (!hasReset) {
-          setScreen((prev) => (prev === 'splash' || prev === 'auth' ? 'home' : prev));
+          setScreen((prev) => (prev === 'auth' ? 'home' : prev));
         }
       }
     } catch {

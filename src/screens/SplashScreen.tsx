@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 
@@ -7,6 +7,8 @@ const TAGLINE = 'Find Your Perfect Partner Here';
 export const SplashScreen: React.FC = () => {
   const { navigate, isAuthenticated } = useApp();
   const [typedCount, setTypedCount] = useState(0);
+  const authRef = useRef(isAuthenticated);
+  authRef.current = isAuthenticated;
 
   useEffect(() => {
     const typeTimer = setInterval(() => {
@@ -20,19 +22,18 @@ export const SplashScreen: React.FC = () => {
     }, 65);
 
     const navTimer = setTimeout(() => {
-      navigate(isAuthenticated ? 'home' : 'auth');
-    }, 5200);
+      navigate(authRef.current ? 'home' : 'auth');
+    }, 5500);
 
     return () => {
       clearInterval(typeTimer);
       clearTimeout(navTimer);
     };
-  }, [isAuthenticated, navigate]);
+  }, []);
 
   return (
     <div
-      onClick={() => navigate(isAuthenticated ? 'home' : 'auth')}
-      className="relative w-full h-full min-h-[100dvh] lg:min-h-[calc(100dvh-2rem)] flex items-center justify-center overflow-hidden cursor-pointer select-none bg-gradient-to-br from-[#06184c] via-[#132f7a] to-[#5e0f4c]"
+      className="relative w-full h-full min-h-[100dvh] lg:min-h-[calc(100dvh-2rem)] flex items-center justify-center overflow-hidden select-none bg-gradient-to-br from-[#06184c] via-[#132f7a] to-[#5e0f4c]"
     >
       <style>{`
         @keyframes splashCoupleCloser {
