@@ -20,7 +20,6 @@ import {
 import { AdminPanelScreen } from './screens/AdminPanelScreen';
 import { BottomNav } from './components/BottomNav';
 import { DesktopSidebar } from './components/DesktopSidebar';
-import { LaunchEntranceModal } from './components/LaunchEntranceModal';
 import { TodayMatchesSwipeModal } from './components/TodayMatchesSwipeModal';
 import { InterestAcceptedModal } from './components/InterestAcceptedModal';
 import { AnnouncementBar, GoldCoinPopup } from './components/GoldCoinBanner';
@@ -94,7 +93,6 @@ const AppRouter: React.FC = () => {
       </div>
 
       <ToastBanner message={toast} />
-      <LaunchEntranceModal />
     </div>
   );
 };
