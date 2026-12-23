@@ -53,7 +53,7 @@ export const InterestsScreen: React.FC = () => {
             }`}
           >
             <Download className="w-3.5 h-3.5 shrink-0" />
-            <span className="truncate">Received ({receivedList.length + 9})</span>
+            <span className="truncate">Received ({receivedList.length})</span>
           </button>
           <button
             onClick={() => setTab('sent')}
@@ -62,7 +62,7 @@ export const InterestsScreen: React.FC = () => {
             }`}
           >
             <Send className="w-3.5 h-3.5 shrink-0" />
-            <span className="truncate">Sent ({sentList.length + 7})</span>
+            <span className="truncate">Sent ({sentList.length})</span>
           </button>
           <button
             onClick={() => setTab('accepted')}
@@ -71,7 +71,7 @@ export const InterestsScreen: React.FC = () => {
             }`}
           >
             <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-            <span className="truncate">Accepted ({acceptedList.length + 3})</span>
+            <span className="truncate">Accepted ({acceptedList.length})</span>
           </button>
         </div>
 
