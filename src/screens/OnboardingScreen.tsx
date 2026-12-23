@@ -342,31 +342,39 @@ export const OnboardingScreen: React.FC = () => {
 
   const handleFinishAll = async () => {
     setSaving(true);
-    updateOnboarding({ interests: selectedInterests });
-    if (idFile && getUserToken()) {
-      setUploadingId(true);
-      try {
-        await api.submitIdProof(idDocType, idLast4, idFile);
-      } catch { /* ignore optional id upload failure */ }
-      setUploadingId(false);
+    try {
+      updateOnboarding({ interests: selectedInterests });
+      if (idFile && getUserToken()) {
+        setUploadingId(true);
+        try {
+          await api.submitIdProof(idDocType, idLast4, idFile);
+        } catch (err: any) {
+          showToast(err?.message || 'ID proof upload skipped; you can retry in My Profile.');
+        } finally {
+          setUploadingId(false);
+        }
+      }
+      await persistProfileToBackend({
+        interests: selectedInterests,
+        college: onboarding.college,
+        organization: onboarding.company,
+        fatherOccupation,
+        motherOccupation,
+        siblings: siblingsInfo,
+        familyNotes,
+        disability,
+        disabilityDetails,
+        disabilityVisible,
+        familyChildrenStatus,
+        drinkingHabit,
+        smokingHabit,
+      });
+      setShowWelcomePopup(true);
+    } catch (err: any) {
+      showToast(err?.message || 'Could not complete registration. Please try again.');
+    } finally {
+      setSaving(false);
     }
-    await persistProfileToBackend({
-      interests: selectedInterests,
-      college: onboarding.college,
-      organization: onboarding.company,
-      fatherOccupation,
-      motherOccupation,
-      siblings: siblingsInfo,
-      familyNotes,
-      disability,
-      disabilityDetails,
-      disabilityVisible,
-      familyChildrenStatus,
-      drinkingHabit,
-      smokingHabit,
-    });
-    setSaving(false);
-    setShowWelcomePopup(true);
   };
 
   const generateBio = () => {
@@ -381,6 +389,53 @@ export const OnboardingScreen: React.FC = () => {
       prev.includes(item) ? prev.filter((x) => x !== item) : [...prev, item]
     );
   };
+
+  // Registration Completed Welcome Modal (must render before early step returns)
+  if (showWelcomePopup) {
+    return (
+      <div className="fixed inset-0 z-50 bg-[#0c1f57]/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div className="w-full max-w-md rounded-[32px] bg-gradient-to-b from-white via-[#fff5fb] to-[#fde5f3] p-6 shadow-2xl border-2 border-pink-200 text-center space-y-4 animate-bounce-once">
+          <div className="w-20 h-20 mx-auto rounded-full bg-emerald-500 text-white flex items-center justify-center shadow-lg shadow-emerald-500/30">
+            <CheckCircle2 className="w-11 h-11" />
+          </div>
+          <h2 className="text-xl font-extrabold text-[#0c1f57]">
+            Welcome to Sweet Souls Matrimony!
+          </h2>
+          <p className="text-xs font-semibold text-[#0c1f57]/75">
+            Your profile has been successfully created and saved.
+          </p>
+          <div className="bg-white rounded-2xl p-3 border border-pink-200 shadow-xs">
+            <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#ec0075]">
+              Your Registration Number
+            </span>
+            <p className="text-lg font-extrabold text-[#0c1f57] tracking-wide mt-0.5">
+              {currentUser?.memberId || 'SSM000001'}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setShowWelcomePopup(false);
+              navigate('subscriptions');
+            }}
+            className="w-full bg-sweet-btn text-white font-extrabold text-sm py-3.5 rounded-full shadow-lg shadow-pink-500/30"
+          >
+            Explore Membership Plans
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setShowWelcomePopup(false);
+              navigate('home');
+            }}
+            className="w-full text-xs font-bold text-[#0c1f57]/70 hover:underline py-1"
+          >
+            Continue to Home
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   // STEP 6: Congratulations Screen
   if (step === 6) {
@@ -1320,50 +1375,6 @@ export const OnboardingScreen: React.FC = () => {
           </p>
         </div>
       </div>
-
-      {showWelcomePopup && (
-        <div className="fixed inset-0 z-50 bg-[#0c1f57]/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-md rounded-[32px] bg-gradient-to-b from-white via-[#fff5fb] to-[#fde5f3] p-6 shadow-2xl border-2 border-pink-200 text-center space-y-4 animate-bounce-once">
-            <div className="w-20 h-20 mx-auto rounded-full bg-emerald-500 text-white flex items-center justify-center shadow-lg shadow-emerald-500/30">
-              <CheckCircle2 className="w-11 h-11" />
-            </div>
-            <h2 className="text-xl font-extrabold text-[#0c1f57]">
-              Welcome to Sweet Souls Matrimony!
-            </h2>
-            <p className="text-xs font-semibold text-[#0c1f57]/75">
-              Your profile has been successfully created and saved.
-            </p>
-            <div className="bg-white rounded-2xl p-3 border border-pink-200 shadow-xs">
-              <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#ec0075]">
-                Your Registration Number
-              </span>
-              <p className="text-lg font-extrabold text-[#0c1f57] tracking-wide mt-0.5">
-                {currentUser?.memberId || 'SSM000001'}
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => {
-                setShowWelcomePopup(false);
-                navigate('subscriptions');
-              }}
-              className="w-full bg-sweet-btn text-white font-extrabold text-sm py-3.5 rounded-full shadow-lg shadow-pink-500/30"
-            >
-              Explore Membership Plans
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setShowWelcomePopup(false);
-                navigate('home');
-              }}
-              className="w-full text-xs font-bold text-[#0c1f57]/70 hover:underline py-1"
-            >
-              Continue to Home
-            </button>
-          </div>
-        </div>
-      )}
     </div>
   );
 };
