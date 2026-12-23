@@ -28,7 +28,7 @@
         "backgroundColor": "#fdf2f8"
       },
       "package": "com.sweetsouls.matrimony",
-      "versionCode": 2,
+      "versionCode": 5,
       "permissions": [
         "INTERNET",
         "POST_NOTIFICATIONS",

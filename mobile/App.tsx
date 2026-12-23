@@ -233,26 +233,10 @@ export default function App() {
     }
   };
 
-  // Safety fallback: never stay stuck on splash longer than 3.5s even on slow network
+  // Immediately hand off OS splash to the live animated WebView splash screen
   useEffect(() => {
-    const fallback = setTimeout(() => setAppReady(true), 3500);
-    return () => clearTimeout(fallback);
+    SplashScreen.hideAsync().catch(() => {});
   }, []);
-
-  // Seamless full-bleed splash fade-out ONLY after React inside WebView paints (APP_READY)
-  useEffect(() => {
-    if (!appReady) return;
-    const timer = setTimeout(() => {
-      Animated.timing(fadeAnim, {
-        toValue: 0,
-        duration: 280,
-        useNativeDriver: true,
-      }).start(({ finished }) => {
-        if (finished) setSplashDone(true);
-      });
-    }, 600);
-    return () => clearTimeout(timer);
-  }, [appReady, fadeAnim]);
 
   const handleWebMessage = (event: WebViewMessageEvent) => {
     try {
@@ -402,23 +386,6 @@ export default function App() {
               return true;
             }}
           />
-        )}
-
-        {!splashDone && !offlineError && (
-          <Animated.View
-            pointerEvents="none"
-            onLayout={() => {
-              // Hand off from OS splash to full-bleed JS splash immediately with zero white flash
-              SplashScreen.hideAsync().catch(() => {});
-            }}
-            style={[styles.splashOverlay, { opacity: fadeAnim }]}
-          >
-            <Image
-              source={require('./assets/splash.png')}
-              style={styles.splashImage}
-              resizeMode="cover"
-            />
-          </Animated.View>
         )}
       </SafeAreaView>
     </SafeAreaProvider>
