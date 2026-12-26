@@ -44,16 +44,16 @@ export const BrandHeader: React.FC<BrandHeaderProps> = ({
         {/* Center Brand Logo & Enhanced Title */}
         <button
           onClick={() => navigate('home')}
-          className={`flex items-center justify-center gap-2 sm:gap-2.5 bg-white/95 backdrop-blur-sm px-3.5 sm:px-5 py-1.5 rounded-full shadow-lg border border-white/70 active:scale-95 transition max-w-[70%] min-w-0 ${
+          className={`flex items-center justify-center gap-1.5 sm:gap-2.5 bg-white/95 backdrop-blur-sm px-3 sm:px-5 py-1.5 rounded-full shadow-lg border border-white/70 active:scale-95 transition max-w-[calc(100%-84px)] min-w-0 ${
             platformSettings.header_animation_enabled !== 0 ? 'animate-[pulse_4s_ease-in-out_infinite]' : ''
           }`}
         >
           <img
             src={platformSettings.logo_url || '/assets/logo.png'}
             alt={platformSettings.header_title || platformSettings.platform_name || 'Sweet Souls Matrimony'}
-            className="h-7 sm:h-9 w-auto object-contain shrink-0"
+            className="h-6 sm:h-8 w-auto object-contain shrink-0"
           />
-          <span className="text-sm sm:text-lg font-extrabold tracking-tight bg-gradient-to-r from-[#0c1f57] via-[#ec0075] to-[#b8860b] bg-clip-text text-transparent truncate">
+          <span className="text-[12px] sm:text-base font-extrabold tracking-tight bg-gradient-to-r from-[#0c1f57] via-[#ec0075] to-[#b8860b] bg-clip-text text-transparent whitespace-nowrap">
             {platformSettings.header_title || platformSettings.platform_name || 'Sweet Souls Matrimony'}
           </span>
         </button>

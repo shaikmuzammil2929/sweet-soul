@@ -29,13 +29,13 @@ export const AnnouncementBar: React.FC = () => {
   if (!showSpecialOffer && !offerDesc) return null;
 
   return (
-    <div className="w-full bg-gradient-to-r from-[#5a0836] via-[#b80d62] to-[#8a6100] text-white py-2 px-3 pr-9 flex flex-wrap items-center justify-center gap-2 sm:gap-3 relative z-30 shadow-md border-b border-amber-300/40">
+    <div className="w-full bg-gradient-to-r from-[#5a0836] via-[#b80d62] to-[#8a6100] text-white py-2 px-3 pr-9 flex flex-wrap items-center justify-center gap-1.5 sm:gap-3 relative z-30 shadow-md border-b border-amber-300/40">
       <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-gradient-to-r from-amber-300 to-yellow-500 text-[#4a0429] text-[10px] sm:text-[11px] font-black uppercase tracking-wider shadow-xs shrink-0">
         <Sparkles className="w-3 h-3" />
         {showSpecialOffer ? offerTitle : 'SPECIAL OFFER'}
       </span>
 
-      <div className="text-[11px] sm:text-xs font-bold text-amber-50 text-center truncate max-w-full sm:max-w-xl">
+      <div className="text-[11px] sm:text-xs font-bold text-amber-50 text-center leading-snug max-w-full sm:max-w-2xl">
         {offerDesc}
         {showSpecialOffer && offerPrice ? (
           <span className="ml-1.5 text-amber-300 font-extrabold">• Starting {offerPrice} (+18% GST)</span>

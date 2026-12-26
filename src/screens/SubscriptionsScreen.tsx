@@ -22,7 +22,7 @@ declare global {
 }
 
 export const SubscriptionsScreen: React.FC = () => {
-  const { plans, currentPlan, upgradePlan, navigate, openCheckout, showToast, sections } = useApp();
+  const { plans, currentPlan, isAuthenticated, upgradePlan, navigate, openCheckout, showToast, sections } = useApp();
   const [selectedPlan, setSelectedPlan] = useState<PlanTier>('gold');
   const [durationMonths, setDurationMonths] = useState<1 | 3 | 6>(3);
   const [agreed, setAgreed] = useState(false);
@@ -152,7 +152,7 @@ export const SubscriptionsScreen: React.FC = () => {
                           Most Popular
                         </span>
                       )}
-                      {currentPlan === plan.id && (
+                      {isAuthenticated && currentPlan === plan.id && (
                         <span className="bg-emerald-100 text-emerald-700 text-[10px] font-bold px-2 py-0.5 rounded-md">
                           Current
                         </span>
@@ -162,6 +162,9 @@ export const SubscriptionsScreen: React.FC = () => {
                       {plan.description}
                     </p>
                     <div className="flex flex-wrap gap-1.5 mt-1.5">
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-sky-50 text-[#0c1f57] border border-sky-200">
+                        {Number(plan.limits?.profileViews || 0)} Profile Views
+                      </span>
                       <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
                         Number(plan.limits?.contactViews || 0) > 0
                           ? 'bg-amber-50 text-amber-800 border border-amber-200'
@@ -170,8 +173,8 @@ export const SubscriptionsScreen: React.FC = () => {
                         {Number(plan.limits?.contactViews || 0) >= 999
                           ? 'Unlimited Mobile Views'
                           : Number(plan.limits?.contactViews || 0) > 0
-                          ? `${plan.limits.contactViews} Mobile Views`
-                          : 'Mobile Views Locked'}
+                          ? `${plan.limits.contactViews} Contact Views`
+                          : 'Contact Views Locked'}
                       </span>
                       <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
                         plan.permissions?.personalChat ?? plan.limits?.chatAccess

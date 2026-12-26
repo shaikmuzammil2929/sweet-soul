@@ -29,11 +29,11 @@ const FAQS = [
   },
   {
     q: 'How does profile & ID verification work?',
-    a: 'Every member confirms 18+ eligibility, verifies their email/phone, and can upload a government ID proof (Aadhaar, PAN, Driving Licence, Passport, or Voter ID) which is reviewed privately by our admin team and never shown publicly.',
+    a: 'Every member verifies their email/mobile via OTP during registration. Members can also submit a government ID proof (Aadhaar, PAN, Driving Licence, Passport, or Voter ID), which is manually reviewed by our admin team (Pending / Verified / Rejected) and stored privately—never displayed publicly.',
   },
   {
-    q: 'Are GST and plan durations included in pricing?',
-    a: 'Yes. All paid membership plans clearly display base price, plan validity (1, 3, or 6 months), and applicable 18% GST before checkout. Free Soul allows profile creation and initial browsing at ₹0.',
+    q: 'Are GST, plan durations, and the Refund Policy clear?',
+    a: 'Yes. Free Soul is a 7-day free trial (₹0). All paid plans clearly show base price, validity (1, 3, or 6 months), and 18% GST before checkout. Paid membership fees are non-refundable once contact views or chat benefits are utilized; duplicate or failed Razorpay charges without plan activation are refunded in full within 5–7 business days.',
   },
   {
     q: 'How do I contact customer support or raise a complaint?',
@@ -48,7 +48,7 @@ export const LandingHomeScreen: React.FC = () => {
   const phoneRaw = String(platformSettings?.contact_number || '7989133869').replace(/\D/g, '');
   const phoneDisplay = phoneRaw.length === 10 ? `+91 ${phoneRaw}` : `+${phoneRaw}`;
   const supportEmail = platformSettings?.support_email || 'sweetsoulsmatrimony69@gmail.com';
-  const address = platformSettings?.contact_address || 'Hyderabad, Telangana, India (Serving AP, Telangana, Pan-India & NRI 24x7 Online)';
+  const address = platformSettings?.contact_address || 'Sweet Souls Matrimony Services, Hyderabad, Telangana – 500001, India (24x7 Online Service)';
 
   return (
     <div className="flex flex-col min-h-[100dvh] bg-sweet-canvas text-[#0c1f57]">
@@ -320,10 +320,10 @@ export const LandingHomeScreen: React.FC = () => {
                 <Sparkles className="w-3.5 h-3.5" /> Grand Launch Celebration
               </span>
               <h3 className="text-base font-extrabold text-[#0c1f57]">
-                First 10 Verified Married Couples Receive a 22K Gold Coin Welcome Gift
+                First 10 Verified Married Couples Receive a 1g 22K Hallmarked Gold Coin Gift
               </h3>
-              <p className="text-xs text-[#0c1f57]/75">
-                Register your profile, get verified, and submit your wedding confirmation with consent to claim once matched through Sweet Souls Matrimony.
+              <p className="text-xs text-[#0c1f57]/75 leading-relaxed">
+                <strong>Offer Terms:</strong> Valid until <strong>31 March 2027</strong> for the first 10 verified couples who meet and marry through Sweet Souls Matrimony. Gift: <strong>1 gram 22K Gold Coin</strong> (worth approx. ₹7,500–₹8,500 depending on market rate). <strong>How to Claim:</strong> Both partners must hold verified accounts, email wedding/marriage registration proof within 60 days of marriage to <span className="font-bold">sweetsoulsmatrimony69@gmail.com</span> or via Customer Support, and consent to verification.
               </p>
             </div>
             <button
@@ -408,9 +408,21 @@ export const LandingHomeScreen: React.FC = () => {
           </div>
         </div>
         <div className="max-w-6xl mx-auto border-t border-white/15 mt-6 pt-4 text-center text-[11px] text-white/70">
-          © {new Date().getFullYear()} Sweet Souls Matrimony. Strictly for 18+ genuine matrimonial matchmaking.
+          © {new Date().getFullYear()} Sweet Souls Matrimony Services (Hyderabad, Telangana – 500001). Strictly for 18+ genuine matrimonial matchmaking.
         </div>
       </footer>
+
+      {/* Visible Floating WhatsApp Button */}
+      <a
+        href={`https://wa.me/91${phoneRaw.slice(-10)}?text=${encodeURIComponent('Hello Sweet Souls Matrimony, I need assistance.')}`}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label="Chat on WhatsApp"
+        className="fixed bottom-5 right-5 z-40 inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-xl border border-white/30 transition"
+      >
+        <MessageCircle className="w-4 h-4" />
+        <span>WhatsApp</span>
+      </a>
     </div>
   );
 };

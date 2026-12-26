@@ -113,7 +113,7 @@ export const INITIAL_PLANS: SubscriptionPlan[] = [
     price: 4999,
     validityLabel: '3 Months',
     validityDays: 90,
-    description: 'Recommended! Unlimited profile views, 75 contact numbers, priority matches & chat.',
+    description: 'Recommended! Up to 1,000 profile views, 75 contact numbers, priority matches & chat.',
     mostPopular: true,
     active: true,
     durationPrices: { '1': 1999, '3': 4999, '6': 8999 },

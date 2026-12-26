@@ -610,49 +610,51 @@ export const StaticPageScreen: React.FC = () => {
       title: aboutSec.heading || 'About Sweet Souls Matrimony',
       body: [
         aboutSec.body ||
-          'Sweet Souls Matrimony is a 24x7 online matrimonial platform based in Hyderabad, Telangana, dedicated to helping individuals and families find compatible life partners with dignity, privacy, and verified profiles.',
+          'Sweet Souls Matrimony (operated by Sweet Souls Matrimony Services, Hyderabad, Telangana – 500001, India) is a 24x7 online matrimonial platform dedicated to helping individuals and families find compatible life partners with dignity and privacy.',
         'Service Areas & Communities: We serve brides and grooms across Telangana, Andhra Pradesh, major Indian cities, and global NRI communities across Telugu, Hindu, Muslim, Christian, and all Indian backgrounds.',
-        'Verification Process: Every registrant must confirm 18+ eligibility, verify their email/mobile number, and may submit a government-issued ID proof (Aadhaar, PAN, Driving Licence, Passport, or Voter ID). ID proofs are stored privately for admin review only and are never displayed publicly.',
-        'Grievance & Support Contact: Call or WhatsApp +91 7989133869 or email sweetsoulsmatrimony69@gmail.com (24x7 online support).',
+        'Profile Verification Process: Every registrant verifies their email or mobile number via OTP and confirms 18+ eligibility. Members may also submit a government ID proof (Aadhaar, PAN, Driving Licence, Passport, or Voter ID) which is manually reviewed by our admin team (Pending / Verified / Rejected) and never displayed publicly.',
+        'Business & Grievance Contact: Sweet Souls Matrimony Services, Hyderabad, Telangana – 500001, India • Grievance Officer: +91 7989133869 • Email: sweetsoulsmatrimony69@gmail.com (24x7 online support).',
       ],
     },
     stories: {
-      title: 'Success Stories & Grand Launch Offer',
+      title: 'Success Stories & Grand Launch Gold Coin Offer',
       body: [
         'At Sweet Souls Matrimony, we publish only genuine, verified couple stories shared with explicit family consent.',
-        'Grand Launch Celebration: Our first 10 verified couples who meet and marry through Sweet Souls Matrimony are eligible to receive a 22K Gold Coin Welcome Gift upon submitting wedding confirmation.',
-        'Want to share your Sweet Souls journey? Contact our support team at sweetsoulsmatrimony69@gmail.com or +91 7989133869.',
+        'Grand Launch 22K Gold Coin Offer Terms: Valid until 31 March 2027 for the first 10 verified couples who meet and marry through Sweet Souls Matrimony. Each eligible couple receives a 1 gram 22K hallmarked Gold Coin.',
+        'How to Claim: Both partners must maintain verified profiles, submit marriage registration/wedding proof within 60 days of marriage to sweetsoulsmatrimony69@gmail.com or via Customer Support, and consent to verification.',
       ],
     },
     terms: {
-      title: 'Terms of Service',
+      title: 'Terms of Service (Effective: 26 December 2026)',
       body: [
         termsSec.termsText ||
           '1. Eligibility (18+ Only): Membership on Sweet Souls Matrimony is strictly restricted to individuals aged 18 years or older (21+ for grooms as per applicable Indian law) who are legally eligible to marry and seeking genuine matrimonial alliances.',
         '2. Profile Authenticity & Verification: Members must provide accurate personal, educational, career, and family details. Fake profiles, commercial solicitation, harassment, or misrepresentation result in immediate account suspension.',
         '3. Privacy & Member-Only Access: Member profiles and contact information are strictly visible only to registered, logged-in members according to their active plan limits.',
         '4. Subscriptions & Billing: Paid plans carry clear validity durations (1, 3, or 6 months) and attract 18% GST. Plan benefits expire at the end of the selected term.',
-        '5. Grievance Redressal: For any policy violation, account issue, or dispute, contact our Grievance Officer at sweetsoulsmatrimony69@gmail.com or +91 7989133869.',
+        '5. Grievance Redressal: Sweet Souls Matrimony Services, Hyderabad, Telangana – 500001, India. Grievance Officer: sweetsoulsmatrimony69@gmail.com | +91 7989133869.',
       ],
     },
     privacy: {
-      title: 'Privacy Policy',
+      title: 'Privacy Policy (Effective: 26 December 2026)',
       body: [
         termsSec.privacyText ||
-          '1. Information We Collect: We collect profile details (name, age, education, profession, family details, preferences), contact details (email, phone), and optional government ID proofs strictly for matchmaking and account verification.',
-        '2. Restricted Profile Access: Full member profiles are never exposed to unregistered visitors. Contact numbers and personal chats are unlocked only for logged-in members within their plan quotas.',
-        '3. Private ID Proof Storage: Uploaded ID documents are stored privately with restricted admin-only access and are never shown on public or member-facing profiles.',
-        '4. Data Protection & Deletion: We never sell or rent your personal data to third-party marketers. You may request profile deactivation or data deletion anytime via My Profile or by emailing sweetsoulsmatrimony69@gmail.com.',
+          '1. Information We Collect: Sweet Souls Matrimony Services collects profile details (name, age, education, profession, family details, preferences), contact details (email, phone), and optional government ID proofs strictly for matchmaking and account verification.',
+        '2. Cookies & Local Storage: We use essential session tokens and local storage to keep you securely signed in, preserve registration progress, and remember display preferences. We do not use third-party advertising trackers.',
+        '3. Restricted Profile & ID Access: Full member profiles are hidden from unregistered visitors. Uploaded ID proofs are stored privately with restricted admin-only access and are never shown on public or member-facing profiles.',
+        '4. Data Retention: Your profile and account data are retained while your account remains active. Upon a deletion request, your personal profile and uploaded documents are deleted or anonymized within 30 days, except billing records required by Indian tax law.',
+        '5. Your Rights & Grievance Contact: You have the right to access, correct, deactivate, or request deletion of your personal data at any time via My Profile or by contacting our Grievance Officer at sweetsoulsmatrimony69@gmail.com or +91 7989133869 (Hyderabad, Telangana – 500001, India).',
       ],
     },
     refund: {
       title: 'Refund & Cancellation Policy',
       body: [
         termsSec.refundText ||
-          '1. Plan Cancellation: You may stop using or deactivate your profile at any time; active paid plans remain valid until their expiry date without automatic hidden renewals.',
-        '2. Refund Eligibility: Once a paid membership plan is activated and contact views or chat benefits have been utilized, subscription fees are non-refundable.',
-        '3. Failed or Duplicate Payments: If an amount is debited due to a network error or duplicate Razorpay transaction without plan activation, a full refund is processed to the original payment method within 5–7 business days.',
-        '4. Billing Support: For payment assistance, raise a ticket in Customer Support & Complaints or email sweetsoulsmatrimony69@gmail.com with your Order/Payment ID.',
+          '1. Free Trial: Free Soul is a 7-day free trial (₹0) with no payment required.',
+        '2. Paid Plan Cancellation: You may deactivate or stop using your profile at any time; active paid plans remain valid until their expiry date without automatic hidden renewals.',
+        '3. Refund Eligibility: Paid membership fees are non-refundable once the plan is activated and profile/contact views or chat benefits have been utilized.',
+        '4. Failed or Duplicate Payments: If an amount is debited due to a network error or duplicate Razorpay transaction without plan activation, a full refund is processed to the original payment method within 5–7 business days.',
+        '5. Billing Support: Raise a ticket in Customer Support & Complaints or email sweetsoulsmatrimony69@gmail.com / call +91 7989133869 with your Order/Payment ID.',
       ],
     },
   };
