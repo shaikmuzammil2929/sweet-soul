@@ -29,7 +29,7 @@ const FAQS = [
   },
   {
     q: 'How does profile & ID verification work?',
-    a: 'Every member verifies their email/mobile via OTP during registration. Members can also submit a government ID proof (Aadhaar, PAN, Driving Licence, Passport, or Voter ID), which is manually reviewed by our admin team (Pending / Verified / Rejected) and stored privately—never displayed publicly.',
+    a: 'All registrants verify their email or mobile via OTP. Submitting a government ID proof (Aadhaar, PAN, Driving Licence, Passport, or Voter ID) is optional—only profiles whose submitted ID is manually reviewed and approved by our admin team receive the Verified badge. ID proofs are stored privately and never shown publicly.',
   },
   {
     q: 'Are GST, plan durations, and the Refund Policy clear?',
@@ -128,12 +128,13 @@ export const LandingHomeScreen: React.FC = () => {
             <span>24x7 Online Matrimony Service • Trusted Family Matchmaking</span>
           </div>
           <h1 className="text-3xl sm:text-4xl font-extrabold leading-tight text-[#0c1f57]">
-            Find Your Life Partner with Verified, Privacy-First Matchmaking
+            Find Your Life Partner with Privacy-First Matchmaking
           </h1>
           <p className="text-sm sm:text-base text-[#0c1f57]/80 leading-relaxed">
-            Sweet Souls Matrimony connects verified 18+ brides and grooms across{' '}
-            <strong>Telangana, Andhra Pradesh, Pan-India, and NRI communities</strong>. Every profile
-            undergoes screening, and member details stay strictly private until you register and log in.
+            Sweet Souls Matrimony connects 18+ brides and grooms across{' '}
+            <strong>Telangana, Andhra Pradesh, Pan-India, and NRI communities</strong>. Every registrant
+            completes email/phone OTP verification, and members who submit an optional government ID
+            approved by our admin team earn the <strong>Verified</strong> badge. Member profiles stay strictly private until you register and log in.
           </p>
 
           <div className="flex flex-wrap gap-3 pt-1">
@@ -167,8 +168,8 @@ export const LandingHomeScreen: React.FC = () => {
           <div className="grid grid-cols-3 gap-2.5 pt-2">
             <div className="bg-white rounded-2xl p-3 border border-pink-100 shadow-2xs">
               <ShieldCheck className="w-5 h-5 text-emerald-600 mb-1" />
-              <p className="text-xs font-extrabold">ID Verified</p>
-              <p className="text-[11px] text-[#0c1f57]/70">Manual admin ID review</p>
+              <p className="text-xs font-extrabold">Optional ID Badge</p>
+              <p className="text-[11px] text-[#0c1f57]/70">Verified badge on admin approval</p>
             </div>
             <div className="bg-white rounded-2xl p-3 border border-pink-100 shadow-2xs">
               <Lock className="w-5 h-5 text-[#ec0075] mb-1" />
@@ -205,8 +206,8 @@ export const LandingHomeScreen: React.FC = () => {
             {[
               { step: '01', title: 'Register & Verify Email', desc: 'Create your account with email OTP or Google Sign-In (18+ only).' },
               { step: '02', title: 'Complete Family & Career Profile', desc: 'Add education, profession, family background, lifestyle, and photos.' },
-              { step: '03', title: 'Submit ID Proof Privately', desc: 'Admin verifies your ID privately to issue a Verified badge (never shared publicly).' },
-              { step: '04', title: 'Connect with Compatible Matches', desc: 'Send interests, chat safely, and connect with verified families.' },
+              { step: '03', title: 'Optional ID Proof for Verified Badge', desc: 'ID submission is optional; profiles whose ID proof is approved by our admin team receive the Verified badge.' },
+              { step: '04', title: 'Connect Safely with Members', desc: 'Send interests, chat safely, and connect with registered families.' },
             ].map((item) => (
               <div key={item.step} className="bg-sweet-canvas rounded-2xl p-4 border border-pink-100 space-y-1.5">
                 <span className="inline-block px-2.5 py-0.5 rounded-full bg-pink-100 text-[#ec0075] text-[11px] font-extrabold">

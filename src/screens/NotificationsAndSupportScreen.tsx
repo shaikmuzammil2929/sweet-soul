@@ -612,7 +612,7 @@ export const StaticPageScreen: React.FC = () => {
         aboutSec.body ||
           'Sweet Souls Matrimony (operated by Sweet Souls Matrimony Services, Hyderabad, Telangana – 500001, India) is a 24x7 online matrimonial platform dedicated to helping individuals and families find compatible life partners with dignity and privacy.',
         'Service Areas & Communities: We serve brides and grooms across Telangana, Andhra Pradesh, major Indian cities, and global NRI communities across Telugu, Hindu, Muslim, Christian, and all Indian backgrounds.',
-        'Profile Verification Process: Every registrant verifies their email or mobile number via OTP and confirms 18+ eligibility. Members may also submit a government ID proof (Aadhaar, PAN, Driving Licence, Passport, or Voter ID) which is manually reviewed by our admin team (Pending / Verified / Rejected) and never displayed publicly.',
+        'Profile Verification Process: Every registrant verifies their email or mobile number via OTP and confirms 18+ eligibility. Submitting a government ID proof (Aadhaar, PAN, Driving Licence, Passport, or Voter ID) is optional—only profiles whose ID proof is manually reviewed and approved by our admin team receive the Verified badge. ID proofs are stored privately and never displayed publicly.',
         'Business & Grievance Contact: Sweet Souls Matrimony Services, Hyderabad, Telangana – 500001, India • Grievance Officer: +91 7989133869 • Email: sweetsoulsmatrimony69@gmail.com (24x7 online support).',
       ],
     },

@@ -672,32 +672,27 @@ export const AuthScreen: React.FC = () => {
                 {(() => {
                   const isApp = typeof window !== 'undefined' && (window.location.search.includes('app=1') || Boolean((window as any).ReactNativeWebView));
                   return (
-                    <>
-                      {!isApp && <div ref={googleBtnRef} className={`${gsiRendered ? 'min-h-[40px]' : 'hidden'} flex items-center justify-center`} />}
-                      {(isApp || !gsiRendered) && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if ((window as any).ReactNativeWebView) {
-                              (window as any).ReactNativeWebView.postMessage(
-                                JSON.stringify({ type: 'GOOGLE_SIGNIN_REQUEST' })
-                              );
-                            } else {
-                              window.location.href = `/api/user/auth/google-oauth-start${isApp ? '?app=1' : ''}`;
-                            }
-                          }}
-                          className="w-full max-w-[310px] bg-white border border-slate-300 hover:bg-slate-50 text-[#0c1f57] font-bold text-xs py-2.5 px-4 rounded-full shadow-xs flex items-center justify-center gap-2.5"
-                        >
-                          <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24">
-                            <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"/>
-                            <path fill="#34A853" d="M12 24c3.3 0 6.08-1.09 8.1-2.96l-3.88-3.05c-1.09.73-2.48 1.16-4.22 1.16-3.24 0-5.99-2.19-6.97-5.13H1.02v3.14C3.03 21.15 7.21 24 12 24Z"/>
-                            <path fill="#FBBC05" d="M5.03 14.02c-.25-.73-.39-1.52-.39-2.32s.14-1.59.39-2.32V6.24H1.02C.37 7.54 0 9.01 0 11.7s.37 4.16 1.02 5.46l4.01-3.14Z"/>
-                            <path fill="#EA4335" d="M12 4.85c1.8 0 3.41.62 4.68 1.83l3.51-3.51C18.07 1.19 15.3 0 12 0 7.21 0 3.03 2.85 1.02 6.24l4.01 3.14c.98-2.94 3.73-5.13 6.97-5.13Z"/>
-                          </svg>
-                          <span>Continue with Google</span>
-                        </button>
-                      )}
-                    </>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if ((window as any).ReactNativeWebView) {
+                          (window as any).ReactNativeWebView.postMessage(
+                            JSON.stringify({ type: 'GOOGLE_SIGNIN_REQUEST' })
+                          );
+                        } else {
+                          window.location.href = `/api/user/auth/google-oauth-start${isApp ? '?app=1' : ''}`;
+                        }
+                      }}
+                      className="w-full max-w-[310px] bg-white border border-slate-300 hover:bg-slate-50 text-[#0c1f57] font-bold text-xs py-2.5 px-4 rounded-full shadow-xs flex items-center justify-center gap-2.5"
+                    >
+                      <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24">
+                        <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"/>
+                        <path fill="#34A853" d="M12 24c3.3 0 6.08-1.09 8.1-2.96l-3.88-3.05c-1.09.73-2.48 1.16-4.22 1.16-3.24 0-5.99-2.19-6.97-5.13H1.02v3.14C3.03 21.15 7.21 24 12 24Z"/>
+                        <path fill="#FBBC05" d="M5.03 14.02c-.25-.73-.39-1.52-.39-2.32s.14-1.59.39-2.32V6.24H1.02C.37 7.54 0 9.01 0 11.7s.37 4.16 1.02 5.46l4.01-3.14Z"/>
+                        <path fill="#EA4335" d="M12 4.85c1.8 0 3.41.62 4.68 1.83l3.51-3.51C18.07 1.19 15.3 0 12 0 7.21 0 3.03 2.85 1.02 6.24l4.01 3.14c.98-2.94 3.73-5.13 6.97-5.13Z"/>
+                      </svg>
+                      <span>Continue with Google</span>
+                    </button>
                   );
                 })()}
               </div>
