@@ -1,6 +1,7 @@
 export type PlanTier = 'free' | 'silver' | 'gold' | 'diamond' | 'platinum' | 'prime' | string;
 
 export type ScreenName =
+  | 'landing'
   | 'splash'
   | 'auth'
   | 'onboarding'

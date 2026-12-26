@@ -1,6 +1,7 @@
 import React from 'react';
 import { AppProvider, useApp } from './context/AppContext';
 import { SplashScreen } from './screens/SplashScreen';
+import { LandingHomeScreen } from './screens/LandingHomeScreen';
 import { AuthScreen } from './screens/AuthScreen';
 import { OnboardingScreen } from './screens/OnboardingScreen';
 import { HomeScreen } from './screens/HomeScreen';
@@ -39,6 +40,8 @@ const AppRouter: React.FC = () => {
 
   const renderScreen = () => {
     switch (screen) {
+      case 'landing':
+        return <LandingHomeScreen />;
       case 'splash':
         return <SplashScreen />;
       case 'auth':
@@ -78,13 +81,13 @@ const AppRouter: React.FC = () => {
     <div className="min-h-[100dvh] w-full bg-gradient-to-br from-[#e7effd] via-[#f7e9f6] to-[#fce7f3] lg:py-4 lg:px-4 flex flex-col items-center">
       {/* Responsive Mobile + Desktop App Container */}
       <div className="relative w-full max-w-7xl min-h-[100dvh] lg:min-h-[calc(100dvh-2rem)] bg-sweet-canvas lg:rounded-[28px] lg:shadow-[0_24px_60px_rgba(12,31,87,0.14)] lg:border lg:border-white overflow-x-hidden flex flex-col lg:flex-row">
-        {screen !== 'splash' && screen !== 'auth' && screen !== 'onboarding' && (
+        {screen !== 'splash' && screen !== 'landing' && screen !== 'auth' && screen !== 'onboarding' && (
           <DesktopSidebar />
         )}
         <div className="flex-1 min-w-0 flex flex-col">
-          {screen !== 'splash' && <AnnouncementBar />}
+          {screen !== 'splash' && screen !== 'landing' && <AnnouncementBar />}
           {renderScreen()}
-          {screen !== 'splash' && screen !== 'auth' && screen !== 'onboarding' && <BottomNav />}
+          {screen !== 'splash' && screen !== 'landing' && screen !== 'auth' && screen !== 'onboarding' && <BottomNav />}
         </div>
         <TodayMatchesSwipeModal />
         <InterestAcceptedModal />

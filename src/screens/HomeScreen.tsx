@@ -141,10 +141,10 @@ export const HomeScreen: React.FC = () => {
             </button>
             <div className="min-w-0">
               <h1 className="text-[19px] font-extrabold text-white leading-tight truncate">
-                {homeSec.greetingPrefix || 'Hello,'} {currentUser?.fullName || 'Member'} 👋
+                {homeSec.greetingPrefix || 'Hello,'} {currentUser?.fullName || ''} 👋
               </h1>
               <div className="flex items-center gap-1.5 mt-0.5 text-[11px] font-semibold text-white/90">
-                <span>Member ID: {currentUser?.memberId || 'SSM000001'} •</span>
+                <span>Member ID: {currentUser?.memberId || 'Pending'} •</span>
                 <span className="px-2 py-0.5 rounded-md bg-[#ec0075] text-white text-[10px] font-extrabold uppercase">
                   {activePlanObj.name}
                 </span>

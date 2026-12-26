@@ -78,7 +78,7 @@ export const AuthScreen: React.FC = () => {
   const [resetNewPass, setResetNewPass] = useState('');
   const [resetConfirmPass, setResetConfirmPass] = useState('');
 
-  const [acceptedTerms, setAcceptedTerms] = useState(true);
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [gsiRendered, setGsiRendered] = useState(false);
@@ -304,17 +304,10 @@ export const AuthScreen: React.FC = () => {
           </div>
 
           <div className="bg-white rounded-3xl p-4 shadow-md border border-pink-100 space-y-3">
-            <p className="text-xs font-extrabold text-[#0c1f57]">10,000+ profiles registered in last 24 hours</p>
-            <div className="flex items-center gap-3">
-              <div className="flex -space-x-2">
-                {profiles.slice(0, 3).map((p) => (
-                  <img key={p.id} src={p.photos[0]} alt={p.name} className="w-9 h-9 rounded-full object-cover border-2 border-white" />
-                ))}
-              </div>
-              <p className="text-[11px] font-medium text-[#0c1f57]/75 leading-snug">
-                Just a few more details before we show you the best matches
-              </p>
-            </div>
+            <p className="text-xs font-extrabold text-[#0c1f57]">Verified 18+ Profiles • Private &amp; Secure</p>
+            <p className="text-[11px] font-medium text-[#0c1f57]/75 leading-snug">
+              Just a few quick details to set up your profile and show compatible verified matches
+            </p>
             <button
               type="button"
               onClick={() => { setErrorMsg(''); setView('register'); }}
@@ -505,18 +498,18 @@ export const AuthScreen: React.FC = () => {
   return (
     <div className="relative flex flex-col min-h-[100dvh] lg:min-h-[760px] md:max-w-lg md:mx-auto md:my-6 md:rounded-[32px] md:shadow-2xl md:border md:border-pink-100 bg-sweet-canvas overflow-hidden">
       {/* Top Wave Header with Logo */}
-      <div className="relative bg-sweet-header pt-4 pb-8 px-4 flex justify-center items-center z-20">
-        <div className="bg-white/95 backdrop-blur-sm px-4 py-1.5 rounded-full shadow-md border border-white/60">
+      <div className="relative bg-sweet-header py-3.5 px-4 flex justify-center items-center z-20 shrink-0">
+        <div className="bg-white/95 backdrop-blur-sm px-4 py-2 rounded-full shadow-md border border-white/60 max-w-[85%] flex items-center justify-center">
           <img
             src={platformSettings.logo_url || '/assets/logo.png'}
             alt={platformSettings.platform_name}
-            className="h-9 w-auto object-contain"
+            className="h-8 sm:h-9 w-auto max-w-full object-contain"
           />
         </div>
       </div>
 
       {/* Hero Couple Image */}
-      <div className="relative -mt-4 h-52 sm:h-56 w-full overflow-hidden shrink-0">
+      <div className="relative h-48 sm:h-54 w-full overflow-hidden shrink-0">
         <img
           src={authSec.heroImageUrl || PHOTOS.coupleHero}
           alt="Happy Couple"
@@ -531,7 +524,7 @@ export const AuthScreen: React.FC = () => {
           {view === 'login' && (
             <div className="text-center mb-3 space-y-1">
               <span className="inline-block px-3 py-0.5 rounded-full bg-pink-50 border border-pink-200 text-[10px] font-extrabold uppercase tracking-wider text-[#ec0075]">
-                Sweet Soul • Where Hearts Connect and Forever Begins
+                Sweet Souls • Where Hearts Connect and Forever Begins
               </span>
             </div>
           )}

@@ -610,36 +610,49 @@ export const StaticPageScreen: React.FC = () => {
       title: aboutSec.heading || 'About Sweet Souls Matrimony',
       body: [
         aboutSec.body ||
-          'Sweet Souls Matrimony is a trusted matchmaking platform designed to help individuals and families find compatible life partners with dignity, privacy, and verified profiles.',
-        'Every profile undergoes verification checks, and our smart preference matching ensures meaningful connections.',
+          'Sweet Souls Matrimony is a 24x7 online matrimonial platform based in Hyderabad, Telangana, dedicated to helping individuals and families find compatible life partners with dignity, privacy, and verified profiles.',
+        'Service Areas & Communities: We serve brides and grooms across Telangana, Andhra Pradesh, major Indian cities, and global NRI communities across Telugu, Hindu, Muslim, Christian, and all Indian backgrounds.',
+        'Verification Process: Every registrant must confirm 18+ eligibility, verify their email/mobile number, and may submit a government-issued ID proof (Aadhaar, PAN, Driving Licence, Passport, or Voter ID). ID proofs are stored privately for admin review only and are never displayed publicly.',
+        'Grievance & Support Contact: Call or WhatsApp +91 7989133869 or email sweetsoulsmatrimony69@gmail.com (24x7 online support).',
       ],
     },
     stories: {
-      title: 'Success Stories',
+      title: 'Success Stories & Grand Launch Offer',
       body: [
-        'Karthik & Divya (Chennai) — "We connected on Sweet Souls Matrimony in October and our families met within two weeks. Thank you for making our journey effortless!"',
-        'Rohan & Sneha (Bengaluru) — "The verified badges and detailed family sections gave our parents complete confidence."',
+        'At Sweet Souls Matrimony, we publish only genuine, verified couple stories shared with explicit family consent.',
+        'Grand Launch Celebration: Our first 10 verified couples who meet and marry through Sweet Souls Matrimony are eligible to receive a 22K Gold Coin Welcome Gift upon submitting wedding confirmation.',
+        'Want to share your Sweet Souls journey? Contact our support team at sweetsoulsmatrimony69@gmail.com or +91 7989133869.',
       ],
     },
     terms: {
-      title: 'Terms & Conditions',
+      title: 'Terms of Service',
       body: [
         termsSec.termsText ||
-          '1. Members must be 18+ (female) or 21+ (male) and legally eligible for marriage. Subscription plans are valid for the selected duration with defined profile and contact view quotas.',
+          '1. Eligibility (18+ Only): Membership on Sweet Souls Matrimony is strictly restricted to individuals aged 18 years or older (21+ for grooms as per applicable Indian law) who are legally eligible to marry and seeking genuine matrimonial alliances.',
+        '2. Profile Authenticity & Verification: Members must provide accurate personal, educational, career, and family details. Fake profiles, commercial solicitation, harassment, or misrepresentation result in immediate account suspension.',
+        '3. Privacy & Member-Only Access: Member profiles and contact information are strictly visible only to registered, logged-in members according to their active plan limits.',
+        '4. Subscriptions & Billing: Paid plans carry clear validity durations (1, 3, or 6 months) and attract 18% GST. Plan benefits expire at the end of the selected term.',
+        '5. Grievance Redressal: For any policy violation, account issue, or dispute, contact our Grievance Officer at sweetsoulsmatrimony69@gmail.com or +91 7989133869.',
       ],
     },
     privacy: {
       title: 'Privacy Policy',
       body: [
         termsSec.privacyText ||
-          'Your personal details, photos, and contact numbers are protected with strict role-based and subscription-based access controls.',
+          '1. Information We Collect: We collect profile details (name, age, education, profession, family details, preferences), contact details (email, phone), and optional government ID proofs strictly for matchmaking and account verification.',
+        '2. Restricted Profile Access: Full member profiles are never exposed to unregistered visitors. Contact numbers and personal chats are unlocked only for logged-in members within their plan quotas.',
+        '3. Private ID Proof Storage: Uploaded ID documents are stored privately with restricted admin-only access and are never shown on public or member-facing profiles.',
+        '4. Data Protection & Deletion: We never sell or rent your personal data to third-party marketers. You may request profile deactivation or data deletion anytime via My Profile or by emailing sweetsoulsmatrimony69@gmail.com.',
       ],
     },
     refund: {
-      title: 'Refund Policy',
+      title: 'Refund & Cancellation Policy',
       body: [
         termsSec.refundText ||
-          'Subscription fees are non-refundable once contact views or chat benefits have been utilized. Duplicate transactions are refunded within 5–7 business days.',
+          '1. Plan Cancellation: You may stop using or deactivate your profile at any time; active paid plans remain valid until their expiry date without automatic hidden renewals.',
+        '2. Refund Eligibility: Once a paid membership plan is activated and contact views or chat benefits have been utilized, subscription fees are non-refundable.',
+        '3. Failed or Duplicate Payments: If an amount is debited due to a network error or duplicate Razorpay transaction without plan activation, a full refund is processed to the original payment method within 5–7 business days.',
+        '4. Billing Support: For payment assistance, raise a ticket in Customer Support & Complaints or email sweetsoulsmatrimony69@gmail.com with your Order/Payment ID.',
       ],
     },
   };

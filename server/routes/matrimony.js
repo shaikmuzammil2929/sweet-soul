@@ -97,7 +97,22 @@ function mapDbUserToMemberProfile(row) {
     photos: row.avatar_url ? [row.avatar_url] : [],
     verified: Boolean(row.verified_badge),
     plan: row.plan || 'free',
-    matchPercent: 88,
+    matchPercent: (() => {
+      const checks = [
+        Boolean(row.avatar_url),
+        Boolean(row.verified_badge),
+        Boolean(row.education),
+        Boolean(row.occupation),
+        Boolean(row.city),
+        Boolean(row.about_me && String(row.about_me).trim().length > 15),
+        Boolean(row.mother_tongue),
+        Boolean(row.family_type),
+        Boolean(row.annual_income),
+        Boolean(row.hobbies_json && row.hobbies_json !== '[]'),
+      ];
+      const filled = checks.filter(Boolean).length;
+      return Math.min(98, 50 + filled * 5);
+    })(),
     phone: row.phone || '',
     profileFor: row.profile_for || 'Myself',
     creatorName: relInfo.creatorName,

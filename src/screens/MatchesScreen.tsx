@@ -133,7 +133,7 @@ export const MatchesScreen: React.FC = () => {
         <div className="flex items-center justify-between">
           <h1 className="text-[22px] font-extrabold text-[#0c1f57]">Matches</h1>
           <span className="px-3 py-1 rounded-full bg-pink-100/80 text-[#ec0075] text-[11px] font-extrabold">
-            {filteredProfiles.length === profiles.length ? 128 : filteredProfiles.length} Matches Found
+            {filteredProfiles.length} {filteredProfiles.length === 1 ? 'Match' : 'Matches'} Found
           </span>
         </div>
 

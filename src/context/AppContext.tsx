@@ -170,22 +170,50 @@ const DEFAULT_FILTERS: MatchFilters = {
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const PROTECTED_SCREENS: ScreenName[] = [
+    'onboarding',
+    'home',
+    'matches',
+    'profile-detail',
+    'interests',
+    'chats',
+    'chat-thread',
+    'checkout',
+    'my-profile',
+    'notifications',
+    'support',
+  ];
+
   const getInitialScreen = (): ScreenName => {
-    if (typeof window === 'undefined') return 'splash';
+    if (typeof window === 'undefined') return 'landing';
     const path = window.location.pathname.toLowerCase();
-    const hasReset = new URLSearchParams(window.location.search).get('resetToken');
+    const params = new URLSearchParams(window.location.search);
+    const hasReset = params.get('resetToken');
+    const isMobileApp = params.get('app') === '1' || Boolean((window as any).ReactNativeWebView);
     if (hasReset) return 'auth';
     if (path.startsWith('/admin') || path.startsWith('/staff')) return 'admin';
-    if (path.startsWith('/privacy') || path.startsWith('/terms')) return 'static-page';
+    if (
+      path.startsWith('/about') ||
+      path.startsWith('/privacy') ||
+      path.startsWith('/terms') ||
+      path.startsWith('/refund') ||
+      path.startsWith('/stories')
+    ) {
+      return 'static-page';
+    }
     if (path.startsWith('/login') || path.startsWith('/register')) return 'auth';
+    if (path.startsWith('/membership') || path.startsWith('/plans') || path.startsWith('/subscriptions')) {
+      return 'subscriptions';
+    }
     if (path.startsWith('/home')) return getUserToken() ? 'home' : 'auth';
     if (path.startsWith('/matches')) return getUserToken() ? 'matches' : 'auth';
     if (path.startsWith('/interests')) return getUserToken() ? 'interests' : 'auth';
     if (path.startsWith('/chats')) return getUserToken() ? 'chats' : 'auth';
     if (path.startsWith('/profile')) return getUserToken() ? 'my-profile' : 'auth';
-    if (path.startsWith('/plans') || path.startsWith('/subscriptions')) return getUserToken() ? 'subscriptions' : 'auth';
+    if (path.startsWith('/checkout')) return getUserToken() ? 'checkout' : 'auth';
     if (path.startsWith('/support')) return getUserToken() ? 'support' : 'auth';
-    return 'splash';
+    if (isMobileApp) return 'splash';
+    return 'landing';
   };
   const initialResetToken =
     typeof window !== 'undefined'
@@ -202,6 +230,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const p = window.location.pathname.toLowerCase();
       if (p.startsWith('/privacy')) return 'privacy';
       if (p.startsWith('/terms')) return 'terms';
+      if (p.startsWith('/refund')) return 'refund';
+      if (p.startsWith('/stories')) return 'stories';
+      if (p.startsWith('/about')) return 'about';
     }
     return 'about';
   });
@@ -286,7 +317,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     header_animation_enabled: 1,
     special_offer_enabled: 1,
     special_offer_title: 'NEW YEAR SPECIAL OFFER',
-    special_offer_description: 'Flat 30% OFF on Golden Soul & above + Gold Coin Gift for First 10 Couples!',
+    special_offer_description: 'Membership plans starting ₹999/month (+18% GST) • First 10 Verified Couples receive a 22K Gold Coin Welcome Gift!',
     special_offer_price: '₹999',
     special_offer_plan_id: 'gold',
     special_offer_start_date: '2026-12-20',
@@ -392,6 +423,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const refreshMatchesFromDb = async () => {
+    if (!getUserToken()) {
+      setProfiles([]);
+      setRecentDbProfiles([]);
+      return;
+    }
     try {
       const [relRes, matchRes, recentRes] = await Promise.all([
         api.getReligions(),
@@ -539,6 +575,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     nextScreen: ScreenName,
     options?: { profileId?: string; chatId?: string; staticSlug?: string }
   ) => {
+    const resolvedScreen: ScreenName =
+      PROTECTED_SCREENS.includes(nextScreen) && !getUserToken() ? 'auth' : nextScreen;
+    if (resolvedScreen !== nextScreen) {
+      showToast('Please sign in or register to continue.');
+    }
+
     if (options?.profileId) {
       setSelectedProfileId(options.profileId);
       setMatchesViewed((prev) => prev + 1);
@@ -557,9 +599,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setStaticSlug(options.staticSlug);
     }
     setHistory((prev) => [...prev.slice(-15), screen]);
-    setScreen(nextScreen);
+    setScreen(resolvedScreen);
     if (typeof window !== 'undefined') {
+      const slugForUrl = options?.staticSlug || staticSlug;
+      const staticPathMap: Record<string, string> = {
+        about: '/about',
+        terms: '/terms',
+        privacy: '/privacy',
+        refund: '/refund',
+        stories: '/stories',
+      };
       const routeMap: Partial<Record<ScreenName, string>> = {
+        landing: '/',
         admin: window.location.pathname.startsWith('/staff') ? '/staff' : '/admin',
         auth: '/login',
         home: '/home',
@@ -567,9 +618,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         interests: '/interests',
         chats: '/chats',
         'my-profile': '/profile',
-        subscriptions: '/plans',
+        subscriptions: '/membership',
+        checkout: '/checkout',
+        support: '/support',
+        'static-page': staticPathMap[slugForUrl] || '/about',
       };
-      const targetPath = routeMap[nextScreen] || '/';
+      const targetPath = routeMap[resolvedScreen] || '/';
       if (window.location.pathname !== targetPath) {
         window.history.pushState({}, '', targetPath);
       }
@@ -577,6 +631,37 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setDrawerOpen(false);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const staticTitles: Record<string, string> = {
+      about: 'About Us | Sweet Souls Matrimony',
+      terms: 'Terms of Service | Sweet Souls Matrimony',
+      privacy: 'Privacy Policy | Sweet Souls Matrimony',
+      refund: 'Refund & Cancellation Policy | Sweet Souls Matrimony',
+      stories: 'Success Stories | Sweet Souls Matrimony',
+    };
+    const titleMap: Partial<Record<ScreenName, string>> = {
+      landing: 'Sweet Souls Matrimony | Trusted 24x7 Online Matrimony Service',
+      splash: 'Sweet Souls Matrimony',
+      auth: 'Login & Register | Sweet Souls Matrimony',
+      onboarding: 'Complete Your Profile | Sweet Souls Matrimony',
+      home: 'Member Dashboard | Sweet Souls Matrimony',
+      matches: 'Verified Matches | Sweet Souls Matrimony',
+      'profile-detail': 'Member Profile | Sweet Souls Matrimony',
+      interests: 'Interests | Sweet Souls Matrimony',
+      chats: 'Messages | Sweet Souls Matrimony',
+      'chat-thread': 'Conversation | Sweet Souls Matrimony',
+      subscriptions: 'Membership Plans & Pricing | Sweet Souls Matrimony',
+      checkout: 'Secure Checkout | Sweet Souls Matrimony',
+      'my-profile': 'My Profile | Sweet Souls Matrimony',
+      notifications: 'Notifications | Sweet Souls Matrimony',
+      support: 'Customer Support & Complaints | Sweet Souls Matrimony',
+      admin: 'Admin Panel | Sweet Souls Matrimony',
+      'static-page': staticTitles[staticSlug] || 'Sweet Souls Matrimony',
+    };
+    document.title = titleMap[screen] || 'Sweet Souls Matrimony';
+  }, [screen, staticSlug]);
 
   const goBack = () => {
     setHistory((prev) => {
@@ -680,6 +765,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const openCheckout = (planId: PlanTier, durationMonths: 1 | 3 | 6 = 3) => {
+    if (!getUserToken()) {
+      showToast('Please sign in or register before proceeding to checkout.');
+      navigate('auth');
+      return;
+    }
     setCheckoutPlanId(planId);
     setCheckoutDurationMonths(durationMonths);
     navigate('checkout');

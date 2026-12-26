@@ -25,7 +25,7 @@ export const SubscriptionsScreen: React.FC = () => {
   const { plans, currentPlan, upgradePlan, navigate, openCheckout, showToast, sections } = useApp();
   const [selectedPlan, setSelectedPlan] = useState<PlanTier>('gold');
   const [durationMonths, setDurationMonths] = useState<1 | 3 | 6>(3);
-  const [agreed, setAgreed] = useState(true);
+  const [agreed, setAgreed] = useState(false);
   const [processing] = useState(false);
   const [receipt, setReceipt] = useState<{
     plan: PlanTier;
@@ -244,6 +244,20 @@ export const SubscriptionsScreen: React.FC = () => {
           </span>
         </label>
 
+        {/* Clear Pricing + GST Summary */}
+        {selectedPlan !== 'free' && (
+          <div className="bg-pink-50/80 border border-pink-100 rounded-2xl px-3.5 py-2 text-[11px] font-semibold text-[#0c1f57] flex flex-wrap items-center justify-between gap-2">
+            <span>
+              {chosen.name} ({durationMonths === 1 ? '1 Month' : `${durationMonths} Months`}):{' '}
+              <strong>₹{getPlanPrice(chosen).toLocaleString('en-IN')}</strong> + 18% GST (₹
+              {Math.round(getPlanPrice(chosen) * 0.18).toLocaleString('en-IN')})
+            </span>
+            <span className="font-extrabold text-[#ec0075]">
+              Total: ₹{(getPlanPrice(chosen) + Math.round(getPlanPrice(chosen) * 0.18)).toLocaleString('en-IN')}
+            </span>
+          </div>
+        )}
+
         {/* Primary CTA */}
         <button
           disabled={processing}
@@ -267,7 +281,7 @@ export const SubscriptionsScreen: React.FC = () => {
 
         <div className="flex items-center justify-center gap-1.5 text-[11px] font-semibold text-[#0c1f57]/60">
           <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-          <span>Secured by Razorpay (Test Mode)</span>
+          <span>Secured by Razorpay (256-bit Encrypted)</span>
         </div>
       </div>
 

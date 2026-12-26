@@ -4,7 +4,7 @@ import { useApp } from '../context/AppContext';
 import { api } from '../services/api';
 
 export const AnnouncementBar: React.FC = () => {
-  const { platformSettings, campaign, openCheckout, navigate } = useApp();
+  const { platformSettings, campaign, navigate } = useApp();
   const [dismissed, setDismissed] = useState(false);
 
   if (dismissed || !platformSettings?.announcement_bar_enabled) return null;
@@ -38,13 +38,13 @@ export const AnnouncementBar: React.FC = () => {
       <div className="text-[11px] sm:text-xs font-bold text-amber-50 text-center truncate max-w-full sm:max-w-xl">
         {offerDesc}
         {showSpecialOffer && offerPrice ? (
-          <span className="ml-1.5 text-amber-300 font-extrabold">• Starting {offerPrice}</span>
+          <span className="ml-1.5 text-amber-300 font-extrabold">• Starting {offerPrice} (+18% GST)</span>
         ) : null}
       </div>
 
       <button
         type="button"
-        onClick={() => (showSpecialOffer ? openCheckout(offerPlanId, 3) : navigate('subscriptions'))}
+        onClick={() => navigate('subscriptions')}
         className="px-3 py-1 rounded-full bg-white text-[#880e4f] hover:bg-amber-100 text-[10px] sm:text-[11px] font-extrabold shadow-sm transition shrink-0"
       >
         View Offer →

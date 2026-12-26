@@ -36,6 +36,7 @@ export const CheckoutScreen: React.FC = () => {
     plans,
     checkoutPlanId,
     checkoutDurationMonths,
+    isAuthenticated,
     currentUser,
     onboarding,
     upgradePlan,
@@ -48,10 +49,10 @@ export const CheckoutScreen: React.FC = () => {
   const [method, setMethod] = useState<PaymentRecord['method']>('UPI');
   const [selectedTile, setSelectedTile] = useState<string>('upi');
   const [editingBilling, setEditingBilling] = useState(false);
-  const [billingName, setBillingName] = useState(currentUser?.fullName || onboarding.fullName || 'Sweet Souls Member');
-  const [billingEmail, setBillingEmail] = useState(currentUser?.email || onboarding.email || 'member@sweetsouls.in');
-  const [billingPhone, setBillingPhone] = useState(currentUser?.phone || onboarding.phone || '9840123456');
-  const [agreed, setAgreed] = useState(true);
+  const [billingName, setBillingName] = useState(currentUser?.fullName || '');
+  const [billingEmail, setBillingEmail] = useState(currentUser?.email || '');
+  const [billingPhone, setBillingPhone] = useState(currentUser?.phone || '');
+  const [agreed, setAgreed] = useState(false);
   const [processing, setProcessing] = useState(false);
   const [status, setStatus] = useState<'idle' | 'success' | 'failed'>('idle');
   const [errorMsg, setErrorMsg] = useState('');
@@ -75,16 +76,16 @@ export const CheckoutScreen: React.FC = () => {
   const gstAmount = Math.round(basePrice * 0.18);
   const totalPayable = basePrice + gstAmount;
 
-  const accountName = billingName || currentUser?.fullName || onboarding.fullName || 'Sweet Souls Member';
-  const accountId = currentUser?.memberId || 'SSM000001';
-  const accountEmail = billingEmail || currentUser?.email || onboarding.email || 'member@sweetsouls.in';
-  const accountPhone = billingPhone || currentUser?.phone || onboarding.phone || '9840123456';
+  const accountName = billingName || currentUser?.fullName || '';
+  const accountId = currentUser?.memberId || '';
+  const accountEmail = billingEmail || currentUser?.email || '';
+  const accountPhone = billingPhone || currentUser?.phone || '';
 
-  // Background pre-warm Razorpay order/payment-link so clicking Proceed to Pay opens instantly
+  // Background pre-warm Razorpay order/payment-link ONLY for authenticated users
   const isAppEnv = typeof window !== 'undefined' && (window.location.search.includes('app=1') || Boolean((window as any).ReactNativeWebView));
   const prefetchedOrderRef = useRef<{ key: string; order: any } | null>(null);
   useEffect(() => {
-    if (!plan?.id || plan.id === 'free') return;
+    if (!isAuthenticated || !currentUser || !plan?.id || plan.id === 'free') return;
     const cacheKey = `${plan.id}:${checkoutDurationMonths}:${accountId}:${isAppEnv ? 'app' : 'web'}`;
     if (prefetchedOrderRef.current?.key === cacheKey) return;
     let cancelled = false;
